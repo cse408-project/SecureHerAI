@@ -1,5 +1,7 @@
 # SecureHerAI
 
+**Start here for testing** · [Test guide for web and Android on Windows](TEST_GUIDE.md)
+
 SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and maps. The repository contains an Expo client, a Spring Boot API, and an optional local speech worker.
 
 ## Welcome and sign-in
@@ -59,16 +61,11 @@ Choose a starting point and destination, then select a travel mode to calculate 
 
 ### Optional speech worker
 
-Run this from the repository root in PowerShell with Python 3.12 installed:
+On Windows, run `.\secureherai-api\speech\start.cmd` from the repository root. It reuses an installed worker or creates a Python 3.12 environment. Keep the terminal open. On other platforms, install `speech/requirements.txt` in a virtual environment and run `python -m uvicorn app:app --host 127.0.0.1 --port 8090` from `secureherai-api/speech`.
 
-```powershell
-cd secureherai-api/speech
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8090
-```
+With the local Spring profile, a missing or blank `SPEECH_URL` defaults to `http://127.0.0.1:8090`. Set `SPEECH_ENABLED=false` to disable voice processing. Other profiles require an explicit worker URL. Restart the API after changing its environment. [Local service readiness](http://localhost:8080/api/isOk?services) checks the database and speech worker without sending audio.
 
-Set `SPEECH_URL=http://127.0.0.1:8090` in the backend environment and restart the API. The first startup downloads the multilingual Whisper Small weights. The CPU worker detects speech language automatically. Set `WHISPER_MODEL` in the worker environment to compare another multilingual checkpoint, including the previous `sha1779/Faster_BengaliRegionalASR` model. Emergency audio stays within your app infrastructure. [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
+The first startup downloads the multilingual Whisper Small weights. The CPU worker detects speech language automatically. Set `WHISPER_MODEL` in the worker environment to compare another multilingual checkpoint, including the previous `sha1779/Faster_BengaliRegionalASR` model. Emergency audio stays within your app infrastructure. [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
 
 Use **Overview → Voice SOS → Practice phrase** to check your normal or quiet voice without creating an alert. **Start listening** arms voice SOS on the dashboard for up to 30 seconds, with short recordings separated by a check. Say the phrase when the status reads **Listening now**. Cancelling or leaving the dashboard ends the listening session. A request already accepted by the API can still create an alert. Whispered speech has yet to be validated across microphones and background noise. Manual SOS remains available while speech is disabled or the worker is starting.
 
@@ -78,7 +75,7 @@ The image runs the Spring Boot API using the existing Supabase database. Build t
 
 ### Contact SMS, nearby notices and trips
 
-- After signing in, choose Home in Saved places, add a trusted contact, and review your emergency profile. Enter your NID manually or review the digits after a consented Gemini scan. For optional NID storage, set a stable server-only `EMERGENCY_NID_KEY` generated with `openssl rand -base64 32`. Keep a private backup. The local Spring profile reads `secureherai-api/.local/safety.env` before `.env` and `.env.local`. Existing environment variables take precedence.
+- After signing in, choose Home in Saved places, add a trusted contact, and review your emergency profile. Enter your NID manually or check the digits after scanning your card. For optional NID storage, set a stable server-only `EMERGENCY_NID_KEY` generated with `openssl rand -base64 32`. Keep a private backup. The local Spring profile reads `secureherai-api/.local/safety.env` before `.env` and `.env.local`. Existing environment variables take precedence.
 - Enable **Text trusted contacts during SOS** and select eligible contacts. Set `ANDROID_DIRECT_SMS_ENABLED=true` before Android prebuild and `SOS_SMS_ANDROID_RELAY_ENABLED=true` on the API. On Android, choose a default SMS SIM, grant SMS and notification permissions, sync contacts and link this phone in Settings. Online SOS from either platform uses Firebase push to wake the paired phone. Offline Android uses its synced numbers. Carrier charges apply. [Android SEND_SMS](https://developer.android.com/reference/android/Manifest.permission#SEND_SMS)
 - To test nearby notices, enable `NEARBY_NOTICES_ENABLED=true` and opt in separately as a sender and recipient. The recipient enters **Going outside** to establish coarse presence. Enable the PostGIS extension before applying V11 to activate its spatial index. The service can also use the indexed coordinate grid. [Supabase PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)
 - Create a separate private Supabase bucket for `MEDIA_S3_DOCUMENT_BUCKET` when using S3. Responder applicants upload a supporting document and administrators review it in the app. Application decisions remain with administrators. [Supabase private buckets](https://supabase.com/docs/guides/storage/buckets/fundamentals)
@@ -129,9 +126,15 @@ Mark generated audio entries with `"synthetic": true`. For fabricated PDFs, use 
 
 ### Identity verification
 
-Ordinary **Scan NID** suggests a number and discards the image. Saving the number alone never earns a badge. Save your full name and birth date in Settings, then the NID in Emergency profile. Open **Settings > Identity verification**, consent and choose a clear JPEG or PNG. This submits a separate encrypted copy for a maximum of seven days. Withdrawal, a decision, or editing the name, birth date or NID removes the pending copy from the application. Protect the database backups and keep the server encryption key separate.
+**Optional CPU OCR backup.** With Node.js 24 on the API host, run `npm ci --prefix secureherai-api/ocr` from the repository root, then restart Spring from `secureherai-api`. The install prepares English and Bengali data locally. Use `LOCAL_OCR_DIRECTORY` for a different worker directory or `LOCAL_OCR_ENABLED=false` to disable it. The Java-only Docker image requires Node and this directory added separately. Run `./mvnw "-Docr.integration=true" test` from the API folder to include the synthetic card check.
 
-Gemini 3.1 Flash-Lite can extract the name, date of birth and NID. Spring compares all three with the saved details. A full match earns the green **NID checked** badge and removes the review photo. Incomplete comparisons and manual requests go to **Settings > Review identities**. Reviewers compare the saved fields directly against the submitted document. There is no government lookup. Staff permissions require separate administrator approval.
+Open **Settings ? Edit profile**. Use **Personal** for your name, birth date, phone and photo, **Medical** for optional information for assigned responders, and **National ID** for your number and review status. All sections share one save action.
+
+Under **National ID**, type the number or use **Scan ID**. Check the digits. To verify your details, select **Request verification** before saving. One photo works for both steps. With a saved number, choose **Add ID photo** to request review. Sharing with Google is optional and requires explicit consent. Without it, the API can use CPU recognition. If cloud comparison returns no fields, the reviewer can receive local suggestions. OCR reads the first PDF page only. Check all pages manually. OCR alone cannot approve a user or responder.
+
+A scan by itself does not submit a review. A review photo is encrypted for up to seven days and removed on a decision, withdrawal or a change to name, birth date or NID. Protect database backups and keep the encryption key separate.
+
+Gemini 3.1 Flash-Lite can extract the name, date of birth and NID. Spring compares all three with the saved details. A full match earns the green **NID checked** badge and removes the review photo. Incomplete comparisons and manual requests go to **Admin dashboard ? Identity reviews**. Reviewers compare the saved fields directly against the submitted document. There is no government lookup. Staff permissions require separate administrator approval.
 
 Keep `GEMINI_API_KEY` on the backend. On an unpaid project, use manual review for personal documents. You can test Gemini with a generated sample by replacing `speech clips.json` in the benchmark command above with `probe synthetic`. This checks the cheaper 2.5 Flash-Lite model first and tries 3.1 Flash-Lite if necessary. The probe prints only model availability and match status.
 

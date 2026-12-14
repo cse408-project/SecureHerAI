@@ -71,7 +71,7 @@ export default function SosEvidence() {
         void attachments.discard();
         back();
       }} />} />
-    {error && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
+    {!!(error) && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
     {files.length ? <Panel>
       <Text style={styles.heading}>Saved attachments</Text>
       {files.map((item, index) => <View key={item.id} style={styles.row}>
@@ -83,7 +83,7 @@ export default function SosEvidence() {
         </>}
       </View>)}
     </Panel> : !canEdit ? <Panel><Text style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
-    {id && canEdit && <>
+    {!!(id && canEdit) && <>
       <ReportAttachments attachments={attachments} disabled={busy} startAudio={record === "1"} />
       <Panel>
         <View style={styles.row}>
@@ -94,6 +94,6 @@ export default function SosEvidence() {
           onPress={() => { void save(); }} />
       </Panel>
     </>}
-    {view && <AttachmentViewer reference={view} onClose={() => setView(undefined)} />}
+    {!!(view) && <AttachmentViewer reference={view} onClose={() => setView(undefined)} />}
   </SafetyScreen>;
 }

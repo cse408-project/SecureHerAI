@@ -65,6 +65,7 @@ function adjustedLevel(current: ActivityLevel, cell?: AreaCell): ActivityLevel {
 }
 
 export function shouldNotify(previous: TripCheck, next: TripCheck) {
+  if (previous.level === "YELLOW" && next.level === "RED") return true;
   return previous.level !== next.level && (next.level === "YELLOW" || next.level === "RED")
     && Date.now() - (previous.lastNotification ?? 0) >= 180000;
 }

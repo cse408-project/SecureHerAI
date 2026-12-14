@@ -1,3 +1,4 @@
+import CancelSos from "../../components/CancelSos";
 import { AccountRole } from "../../components/AccountRole";
 import { AssignedTeam } from "../../components/Verification";
 import SafetySetup from "../../components/SafetySetup";
@@ -57,6 +58,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [listening, setListening] = useState(false);
+  const [locationAllowed, setLocationAllowed] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const attempt = useRef<string | null>(null);
   const inFlight = useRef(false);
@@ -124,6 +126,9 @@ export default function Home() {
       .then(({ settings }) => setPhrase(settings.sosKeyword)).catch(() => {});
     const owner = user?.userId;
     let focused = true;
+    void Location.getForegroundPermissionsAsync().then(permission => {
+      if (focused) setLocationAllowed(permission.granted);
+    }).catch(() => { if (focused) setLocationAllowed(false); });
     const checkDevice = async () => {
       if (!owner || (Platform.OS !== "android" && Platform.OS !== "web")) return;
       const result = await reconcileDeviceSos(owner, locationCapture.current?.cached()).catch(() => null);
@@ -174,6 +179,7 @@ export default function Home() {
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") { cancelVoice(); stopLocation(); }
+      else void Location.getForegroundPermissionsAsync().then(permission => setLocationAllowed(permission.granted)).catch(() => setLocationAllowed(false));
     });
     return () => { subscription.remove(); stopLocation(); };
   }, [cancelVoice, stopLocation]);
@@ -184,12 +190,14 @@ export default function Home() {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) {
+        setLocationAllowed(false);
         setError("Location is unavailable. You can still send SOS.");
         return;
       }
       stopLocation();
       locationCapture.current = prepareSosLocation();
-      setStatus("Location access enabled for SOS.");
+      setLocationAllowed(true);
+      setError("");
     } catch {
       setError("Location is unavailable. You can still send SOS.");
     } finally {
@@ -440,13 +448,12 @@ export default function Home() {
 
   return <SafetyScreen>
     <PageTitle title="Safety overview" description={user?.fullName ? `Welcome, ${user.fullName.trim().split(/\s+/)[0]}.` : undefined}
-      action={user ? <View style={styles.row}>
+      action={user && user.role !== "USER" ? <View style={styles.row}>
         <AccountRole role={user.role} />
         {user.role === "ADMIN" && <Action title="Admin dashboard" primary icon="admin-panel-settings" onPress={() => router.push("/admin")} />}
         {user.role === "RESPONDER" && <Action title="Responder inbox" primary icon="badge"
           onPress={() => router.push({ pathname:"/(tabs)/sos",params:{view:"response"} })} />}
       </View> : undefined} />
-    {!active && !localSos && user && <SafetySetup />}
     <View style={[home.grid, desktop && home.desktopGrid]}>
       <Panel style={[home.emergency, desktop && home.main]}>
         <View style={home.cardTop}>
@@ -455,7 +462,7 @@ export default function Home() {
             {active ? (active.status === "ACTIVE" ? "Responder assigned" : "Waiting for response") : alertStatusKnown ? "No active SOS" : "Alert status unconfirmed"}
           </Text>
         </View>
-        <Text accessibilityRole="header" aria-level={2} style={home.emergencyTitle}>{active ? "Your SOS alert" : "Emergency SOS"}</Text>
+        <Text accessibilityRole="header" aria-level={2} style={home.emergencyTitle}>{active ? "Your SOS alert" : confirming ? "Confirm your SOS" : "Emergency SOS"}</Text>
         {active ? <>
           <Text style={styles.body}>{active.status === "ACTIVE" ? "A responder accepted your alert." : "Alert recorded. Waiting for a responder."}</Text>
           <Text accessibilityLiveRegion="polite" style={styles.body}>
@@ -463,7 +470,7 @@ export default function Home() {
               locationStatus?.alertId === active.id ? locationStatus.text : "Location unavailable"}
           </Text>
           {active.status === "ACTIVE" && <AssignedTeam alertId={active.id} />}
-          <LiveLocation key={active.id} alertId={active.id} />
+          <LiveLocation key={"location-" + active.id} alertId={active.id} />
           <Action title="Capture or view evidence" icon="attach-file"
             onPress={() => router.push({ pathname: "/sos-evidence", params: { id: active.id } })} />
           <Action title="Request more responders" icon="group-add" disabled={busy} onPress={() => {
@@ -476,7 +483,7 @@ export default function Home() {
           }} />
           <Action title="View alert history" icon="history" onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "alerts" } })} primary />
           <Action title={`Call ${emergencyNumber}`} icon="call" onPress={() => { void callEmergency(); }} />
-          <Action title="Cancel SOS" disabled={busy} onPress={() => {
+          <CancelSos key={"cancel-" + active.id} disabled={busy} onConfirm={() => {
             setBusy(true);
             void api.cancelAlert(active.id).then((result) => {
               if (!result.success) throw new Error(result.message ?? "The alert could not be cancelled.");
@@ -486,15 +493,17 @@ export default function Home() {
             }).catch((cause) => setError(messageFrom(cause, "Cancellation failed."))).finally(() => setBusy(false));
           }} />
         </> : <>
-          <Text style={styles.body}>Send an alert to your trusted contacts and available SecureHerAI responders.</Text>
+          <Text style={styles.body}>{confirming
+            ? "Send now to alert your trusted contacts and available responders. Recording is optional."
+            : "Alert your trusted contacts and available responders. You’ll confirm before sending."}</Text>
           <View style={[styles.row, home.cardActions]}>
             {confirming ? <>
               <Action title={busy ? "Sending SOS..." : attempt.current ? "Retry SOS" : "Send SOS now"} disabled={busy}
-                onPress={() => { void sendManual(); }} variant="danger" icon="emergency" />
+                onPress={() => { void sendManual(); }} style={home.send} variant="danger" icon="emergency" />
               <Action title="Send SOS and record audio" icon="mic-none" disabled={busy}
                 onPress={() => { void sendManual(true); }} />
               <Action title="Back" disabled={busy} onPress={() => { confirm(false); attempt.current = null; stopLocation(); }} />
-            </> : <Action title="Send SOS" disabled={busy && !listening} onPress={() => {
+            </> : <Action title="Send SOS" style={home.send} disabled={busy && !listening} onPress={() => {
               if (listening) cancelVoice();
               stopLocation();
               locationCapture.current = prepareSosLocation();
@@ -502,11 +511,15 @@ export default function Home() {
               setVoice(false);
             }} variant="danger" icon="emergency" />}
             <Action title={`Call ${emergencyNumber}`} icon="call" onPress={() => { void callEmergency(); }} />
-            {confirming && error && <Action title="Copy SOS message" icon="content-copy" onPress={() => {
+            {!!(confirming && error) && <Action title="Copy SOS message" icon="content-copy" onPress={() => {
               void Clipboard.setStringAsync(sosTextFromPhone).then(() => setStatus("SOS message copied."))
                 .catch(() => setError("Could not copy the SOS message."));
             }} />}
-            <Action title="Enable SOS location" icon="my-location" disabled={locationLoading} onPress={() => { void enableSosLocation(); }} />
+          </View>
+          <View style={home.location}>
+            <MaterialIcons name={locationAllowed ? "location-on" : "location-off"} size={19} color={palette.muted} />
+            <Text style={[home.detail, { flexGrow: 1, flexBasis: 146 }]}>{locationAllowed ? "SOS includes your location when available." : "You can send an SOS without location."}</Text>
+            {!locationAllowed && <Action title="Enable SOS location" variant="quiet" disabled={locationLoading} onPress={() => { void enableSosLocation(); }} />}
           </View>
         </>}
         {status ? <Text accessibilityLiveRegion="polite" selectable style={styles.body}>{status}</Text> : null}
@@ -530,15 +543,18 @@ export default function Home() {
         </>}
         {error && !voice ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       </Panel>
-      <Panel style={desktop && home.side}>
-        <IconTile icon="mic-none" />
-        <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
+      <Panel style={[desktop && home.side, desktop && !!active && { alignSelf: "flex-start" }]}>
+        <View style={styles.row}>
+          <IconTile icon="mic-none" />
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
+        </View>
         <Text style={styles.body}>{phrase ? `Say your phrase “${phrase}” after you start listening.` :
           "Say your saved SOS phrase after you start listening. You can edit it in Settings."}</Text>
-        <Text style={styles.body}>Start listening arms voice SOS for up to 30 seconds on this screen. Practice checks your phrase without sending an alert.</Text>
+        <Text style={styles.body}>Listening lasts up to 30 seconds on this screen. Practice checks your phrase without sending an alert.</Text>
         {listening ? <Text style={styles.label} accessibilityLiveRegion="polite">{recording ? "Listening now" : "Checking the last clip"}</Text> : null}
+        <View style={[styles.row, desktop && { marginTop: "auto" }]}>
         <Action title={listening ? "Cancel listening" : "Start listening"}
-          icon={listening ? "stop" : "mic"} primary style={desktop ? home.listen : undefined}
+          icon={listening ? "stop" : "mic"} primary style={home.listen}
           disabled={!listening && (Boolean(active) || busy)} onPress={() => {
             if (listening) {
               cancelVoice();
@@ -547,17 +563,19 @@ export default function Home() {
             }
             void listen();
           }} />
-        <Action title="Practice phrase" disabled={busy || listening} onPress={() => { void listen(true); }} />
+        <Action title="Practice phrase" style={home.listen} disabled={busy || listening} onPress={() => { void listen(true); }} />
+        </View>
         {practiceResult && voice ? <Text accessibilityLiveRegion="polite" style={styles.body}>{practiceResult}</Text> : null}
         {error && voice ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       </Panel>
     </View>
+    {!active && !localSos && user && <SafetySetup />}
     <SmsFallbackReminder owner={user?.userId} />
     <TripCard />
     <View style={home.shortcuts}>
       <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Quick actions</Text>
       <View style={home.shortcutGrid}>
-        <Shortcut title="Share my location" detail="Send a location link" icon="share" disabled={locationLoading} onPress={() => { void shareLocation(); }} />
+        <Shortcut title="Share location" detail="Send a location link" icon="share" disabled={locationLoading} onPress={() => { void shareLocation(); }} />
         <Shortcut title="Trusted contacts" detail="Manage your safety contacts" icon="people-outline" onPress={() => router.push("/(tabs)/contacts")} />
         {user?.role === "USER" && <Shortcut title="Responder access" detail="Apply or check your application" icon="badge" onPress={() => router.push("/responder-access")} />}
         <Shortcut title="File a report" detail="Document an incident" icon="description" onPress={() => router.push("/reports/submit")} />
@@ -584,14 +602,16 @@ function Shortcut({ title, detail, icon, onPress, disabled }: {
 const home = StyleSheet.create({
   grid: { gap: 16 },
   desktopGrid: { flexDirection: "row", alignItems: "stretch" },
-  main: { flex: 1.55, padding: 26, minWidth: 0 },
+  main: { flex: 1.25, padding: 26, minWidth: 0 },
   side: { flex: 1, padding: 26, minWidth: 0 },
   emergency: { backgroundColor: palette.dangerPale, borderColor: palette.dangerLine },
   emergencyTitle: { fontSize: 26, lineHeight: 31, fontWeight: "800", color: palette.ink, letterSpacing: -0.65 },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   alertState: { color: palette.danger, fontWeight: "700", fontSize: 13, flexShrink: 1, textAlign: "right" },
   cardActions: { marginTop: 4 },
-  listen: { alignSelf: "flex-start" },
+  send: { minHeight: 54, flexGrow: 1, flexBasis: 120 },
+  location: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, borderTopWidth: 1, borderColor: palette.dangerLine, paddingTop: 12 },
+  listen: { flexGrow: 1, flexBasis: 145 },
   shortcuts: { gap: 12 },
   shortcutGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   shortcut: { flexDirection: "row", alignItems: "center", flexGrow: 1, flexBasis: 220, minWidth: 0, padding: 14, gap: 12,

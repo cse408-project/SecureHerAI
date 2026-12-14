@@ -147,7 +147,7 @@ export default function ReportDetailsScreen() {
         </View>
       </View>)}
     </Panel> : null}
-    {preview && <AttachmentViewer reference={preview} onClose={() => setPreview(undefined)} />}
+    {!!(preview) && <AttachmentViewer reference={preview} onClose={() => setPreview(undefined)} />}
     <LocationSelectionModal visible={picking} onClose={() => setPicking(false)} onLocationSelect={setLocation}
       initialLocation={location ?? report?.location} />
   </SafetyScreen>;

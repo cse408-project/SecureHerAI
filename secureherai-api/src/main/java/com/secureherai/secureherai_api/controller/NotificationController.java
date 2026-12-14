@@ -30,6 +30,7 @@ public class NotificationController {
     
     private final NotificationService notificationService;
     private final JwtService jwtService;
+    private final com.secureherai.secureherai_api.service.NearbyNoticeService nearby;
     
     /**
      * Get all notifications for the authenticated user
@@ -61,7 +62,7 @@ public class NotificationController {
                     notifications, notifications.size(), unreadCount));
             } else {
                 // Return paginated notifications
-                Pageable pageable = PageRequest.of(page, size);
+                Pageable pageable = PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
                 Page<NotificationResponseDto> notificationsPage = notificationService.getUserNotifications(userId, pageable);
                 long unreadCount = notificationService.countUnreadNotifications(userId);
                 
@@ -83,7 +84,9 @@ public class NotificationController {
      */
     @GetMapping("/unread")
     public ResponseEntity<NotificationListResponseDto> getUnreadNotifications(
-            @RequestHeader("Authorization") String authHeader) {
+            @RequestHeader("Authorization") String authHeader,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) Integer size) {
         
         try {
             // Extract token and validate
@@ -95,11 +98,11 @@ public class NotificationController {
             
             UUID userId = jwtService.extractUserId(token);
             
-            List<NotificationResponseDto> unreadNotifications = notificationService.getUnreadNotifications(userId);
-            
+            Pageable paging = size == null ? Pageable.unpaged()
+                    : PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
+            Page<NotificationResponseDto> unread = notificationService.getUnreadNotifications(userId, paging);
             return ResponseEntity.ok(NotificationListResponseDto.success(
-                unreadNotifications, unreadNotifications.size(), unreadNotifications.size()));
-                
+                unread.getContent(), unread.getTotalElements(), unread.getTotalElements()));
         } catch (Exception e) {
             log.error("Error fetching unread notifications", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -133,7 +136,8 @@ public class NotificationController {
             
             Map<String, Object> response = Map.of(
                 "success", true,
-                "unreadCount", unreadCount
+                "unreadCount", unreadCount,
+                "nearby", nearby.notices(userId, null)
             );
             
             return ResponseEntity.ok(response);

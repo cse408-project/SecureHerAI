@@ -11,7 +11,7 @@ export default function DatePicker({ value, onDateChange, label, required, allow
         min={minDate ? localDate(minDate) : undefined} max={upper ? localDate(upper) : undefined}
         style={{ display: "block", marginTop: 6, minHeight: 46, padding: "10px 12px", width: "100%",
           color: palette.ink, backgroundColor: palette.paper, border: `1px solid ${palette.line}`,
-          borderRadius: 8, font: "400 15px system-ui", boxSizing: "border-box" }} />
+          borderRadius: 8, font: "400 16px system-ui", boxSizing: "border-box" }} />
     </label>
   </View>;
 }

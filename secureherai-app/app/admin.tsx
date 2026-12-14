@@ -66,18 +66,18 @@ export default function AdminDashboard() {
     <View style={{flexDirection:desktop?"row":"column",gap:16}}>
       <Panel style={desktop && {flex:1}}>
         <Text style={styles.heading}>Access and publication</Text>
-        <Text style={styles.body}>{stats ? stats.responders+" responders with access" : "Responder access"}</Text>
+        <Text style={styles.body}>{stats?.responders != null ? stats.responders+" responders with access" : "Responder access"}</Text>
         <Action title="Manage responders" icon="groups" onPress={() => router.push({pathname:"/responder-access",params:{view:"active"}})} />
-        <Text style={styles.body}>{stats ? stats.published+" published summaries" : "Published summaries"}</Text>
+        <Text style={styles.body}>{stats?.published != null ? stats.published+" published summaries" : "Published summaries"}</Text>
         <Action title="View public archive" icon="history" onPress={() => router.push("/archive")} />
       </Panel>
       <Panel style={desktop && {flex:1}}>
         <Text style={styles.heading}>Account lookup</Text>
-        <Text style={styles.body}>{stats ? stats.accounts+" enabled accounts. " : ""}Use the complete sign-in email to check access.</Text>
+        <Text style={styles.body}>{stats?.accounts != null ? stats.accounts+" enabled accounts. " : ""}Use the complete sign-in email to check access.</Text>
         <Field label="Account email" value={email} editable={!busy} autoCapitalize="none" keyboardType="email-address"
           onChangeText={value=>{setEmail(value);setAccount(undefined);setLookupError("");}} />
         <Action title="Find account" primary icon="search" disabled={busy || !email.trim()} onPress={() => { void lookup(); }} />
-        {lookupError && <Text style={styles.error}>{lookupError}</Text>}
+        {!!(lookupError) && <Text style={styles.error}>{lookupError}</Text>}
         {account && (account.role ? <>
           <Text style={styles.label}>{account.fullName}</Text>
           <AccountRole role={account.role} />

@@ -20,7 +20,7 @@ const OTPInput: React.FC<OTPInputProps> = ({
 }) => {
   return (
     <View className="mb-6">
-      {label && (
+      {!!(label) && (
         <Text className="text-sm font-medium text-gray-700 mb-3 text-center">
           {label}
         </Text>

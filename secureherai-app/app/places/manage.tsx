@@ -3,7 +3,7 @@ import type { Setup } from "../../components/SafetySetup";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Action, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
+import { Action, EmptyState, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import { listSavedPlaces, type SavedPlace } from "../../services/savedPlaces";
 
 export default function SavedPlacesScreen() {
@@ -49,11 +49,8 @@ export default function SavedPlacesScreen() {
       </View>} />
     {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
     {!places && !error ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading saved places...</Text> : null}
-    {places?.length === 0 ? <Panel>
-      <IconTile icon="bookmark-outline" />
-      <Text style={styles.heading}>No saved places</Text>
-      <Text style={styles.body}>Add a place to find it again on the map.</Text>
-    </Panel> : null}
+    {places?.length === 0 && <EmptyState icon="bookmark-outline" title="No saved places"
+      message="Add your home or a place you visit often. Saved places appear as pink rings on your safety map." />}
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
       {places?.map((place) => <Panel key={place.id} style={{ flexBasis: desktop ? "31%" : "100%", flexGrow: 1 }}>
         <IconTile icon={place.id === homeId ? "home" : "place"} />

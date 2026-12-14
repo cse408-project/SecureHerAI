@@ -24,16 +24,16 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
         Page<Notification> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
         // Find unread notifications for a user
-        List<Notification> findByUserIdAndStatusOrderByCreatedAtDesc(UUID userId,
-                        Notification.NotificationStatus status);
+        Page<Notification> findByUserIdAndStatusInOrderByCreatedAtDescIdDesc(UUID userId,
+                        List<Notification.NotificationStatus> statuses, Pageable pageable);
+
+        List<Notification> findByAlertIdAndType(UUID alertId, Notification.NotificationType type);
 
         // Find notifications by type for a user
         List<Notification> findByUserIdAndTypeOrderByCreatedAtDesc(UUID userId, Notification.NotificationType type);
 
         // Count unread notifications for a user
-        @Query("SELECT COUNT(n) FROM Notification n WHERE n.userId = :userId AND n.status = :status")
-        long countByUserIdAndStatus(@Param("userId") UUID userId,
-                        @Param("status") Notification.NotificationStatus status);
+        long countByUserIdAndStatusIn(UUID userId, List<Notification.NotificationStatus> statuses);
 
         // Count all notifications for a user (for deletion counts)
         @Query("SELECT COUNT(n) FROM Notification n WHERE n.userId = :userId")
@@ -58,9 +58,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
         // Mark all notifications as read for a user
         @Modifying
         @Transactional
-        @Query("UPDATE Notification n SET n.status = :newStatus, n.readAt = :readAt WHERE n.userId = :userId AND n.status = :currentStatus")
+        @Query("UPDATE Notification n SET n.status = :newStatus, n.readAt = :readAt WHERE n.userId = :userId AND n.status IN :currentStatus")
         int markAllAsRead(@Param("userId") UUID userId,
-                        @Param("currentStatus") Notification.NotificationStatus currentStatus,
+                        @Param("currentStatus") List<Notification.NotificationStatus> currentStatus,
                         @Param("newStatus") Notification.NotificationStatus newStatus,
                         @Param("readAt") LocalDateTime readAt);
 

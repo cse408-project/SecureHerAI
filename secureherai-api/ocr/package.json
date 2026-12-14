@@ -1,0 +1,13 @@
+{
+  "name": "secureherai-ocr",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@tesseract.js-data/ben": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "7.0.0"
+  },
+  "scripts": {
+    "postinstall": "node read.cjs --prepare"
+  }
+}

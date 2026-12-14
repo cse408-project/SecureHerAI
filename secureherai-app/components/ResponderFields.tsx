@@ -136,7 +136,7 @@ const ResponderFields: React.FC<ResponderFieldsProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-        {errors.responderType && (
+        {!!(errors.responderType) && (
           <Text className="text-red-500 text-sm mt-1">
             {errors.responderType}
           </Text>
@@ -158,7 +158,7 @@ const ResponderFields: React.FC<ResponderFieldsProps> = ({
           onChangeText={(value) => onFieldChange("badgeNumber", value)}
           autoCapitalize="characters"
         />
-        {errors.badgeNumber && (
+        {!!(errors.badgeNumber) && (
           <Text className="text-red-500 text-sm mt-1">
             {errors.badgeNumber}
           </Text>
@@ -179,7 +179,7 @@ const ResponderFields: React.FC<ResponderFieldsProps> = ({
           value={formData.branchName || ""}
           onChangeText={(value) => onFieldChange("branchName", value)}
         />
-        {errors.branchName && (
+        {!!(errors.branchName) && (
           <Text className="text-red-500 text-sm mt-1">{errors.branchName}</Text>
         )}
       </View>
@@ -200,7 +200,7 @@ const ResponderFields: React.FC<ResponderFieldsProps> = ({
           multiline
           numberOfLines={2}
         />
-        {errors.address && (
+        {!!(errors.address) && (
           <Text className="text-red-500 text-sm mt-1">{errors.address}</Text>
         )}
       </View>

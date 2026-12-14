@@ -131,6 +131,7 @@ public class ResponderApplicationService {
                 """, userId);
         responder.setRole(User.Role.USER);
         responder.advanceAccessVersion();
+        notifications.accountUpdate(userId, "responder", "Responder access revoked", "Sign in again to review your status.");
         db.update("""
                 update responder_applications set status = 'REVOKED', reviewed_at = current_timestamp,
                     reviewed_by = ?, review_note = ? where user_id = ? and status = 'APPROVED'
@@ -193,6 +194,11 @@ public class ResponderApplicationService {
         db.update("""
                 update responder_applications set status = ?, reviewed_at = current_timestamp, reviewed_by = ?, review_note = ? where user_id = ?
                 """, review.decision().name(), reviewerId, review.note() == null ? null : review.note().strip(), userId);
+        notifications.accountUpdate(userId, "responder", "Responder application updated", switch (review.decision()) {
+            case APPROVED -> "Approved. Sign in again to set your availability.";
+            case CHANGES_NEEDED -> "A reviewer requested changes. Open your application for details.";
+            case DECLINED -> "Your application was declined. Open it to see the review.";
+        });
         return find(userId).orElseThrow();
     }
 

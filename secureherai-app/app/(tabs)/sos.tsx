@@ -1,17 +1,14 @@
-import { NotificationType } from "../../types/notification";
+import CancelSos from "../../components/CancelSos";
+import { NotificationFeed } from "../../components/NotificationCenter";
 import { AssignedTeam } from "../../components/Verification";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Linking, Text, TextInput, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Text, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { useNotifications } from "../../context/NotificationContext";
-import { Action, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
+import { Action, EmptyState, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
 import LiveLocation from "../../components/LiveLocation";
 import { websocketService } from "../../services/websocketService";
-import { emergencyNumber } from "../../constants/emergency";
-import type { NearbyNotice, NearbyPreferences } from "../../services/nearby";
-
 type Alert = { id: string; status: string; triggeredAt: string; severity?: string; canceledAt?: string;
   responderStatus?: string; victimName?: string; alertMessage?: string; timeline?: AlertTimeline; forwardedFrom?: string };
 type Responder = { id: string; fullName: string; badgeNumber?: string; branchName?: string };
@@ -24,23 +21,23 @@ const ongoing = (status: string) => ["ACTIVE", "WAITING"].includes(status);
 
 export default function Alerts() {
   const { user, checkAuthState } = useAuth();
-  const inbox = useNotifications();
   const { view } = useLocalSearchParams<{ view?: string }>();
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   const responder = user?.role === "RESPONDER";
+  const showingInbox = view === "inbox" || view === "nearby";
   const responding = responder && (!view || view === "response");
   const [changingDuty,setChangingDuty] = useState(false);
   const [dutyError,setDutyError] = useState("");
-  const notifications = useRef(inbox);
-  useLayoutEffect(() => { notifications.current = inbox; }, [inbox]);
   const [own, setOwn] = useState<Alert[]>([]);
   const [pending, setPending] = useState<Alert[]>([]);
   const [accepted, setAccepted] = useState<Alert[]>([]);
   const [deliveries, setDeliveries] = useState<{ alertId: string; counts: Delivery[] }>();
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
-  const [nearby, setNearby] = useState<NearbyNotice[]>([]);
-  const [nearbyLoading, setNearbyLoading] = useState(false);
-  const [nearbyAvailable, setNearbyAvailable] = useState<boolean>();
 
   const load = useCallback(async () => {
     try {
@@ -68,35 +65,7 @@ export default function Alerts() {
   }, [responding]);
 
   useFocusEffect(useCallback(() => {
-    void api.request<NearbyPreferences>("/nearby/preferences")
-      .then(preferences => setNearbyAvailable(preferences.available)).catch(() => {});
-    if (view === "inbox") {
-      void notifications.current.fetchNotifications();
-      return;
-    }
-    if (view === "nearby") {
-      let focused = true;
-      async function loadNearby() {
-        setNearbyLoading(true);
-        try {
-          const data = await api.request<NearbyNotice[]>("/nearby/notices");
-          if (focused) {
-            setNearby(data.filter(item => Date.parse(item.expiresAt) > Date.now()));
-            setNotice("");
-          }
-        } catch {
-          if (focused) { setNearby([]); setNotice("Could not refresh nearby notices."); }
-        } finally {
-          if (focused) setNearbyLoading(false);
-        }
-      }
-      void loadNearby();
-      const unsubscribe = websocketService.addMessageListener(({ type }) => {
-        if (type === "SYSTEM") void loadNearby();
-      });
-      const timer = setInterval(() => { void loadNearby(); }, 10000);
-      return () => { focused = false; clearInterval(timer); unsubscribe(); };
-    }
+    if (view === "inbox" || view === "nearby") return;
     void load();
     let tick = 0;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -140,54 +109,15 @@ export default function Alerts() {
   }
 
   return <SafetyScreen>
-    <PageTitle title={responding ? "Responder inbox" : "Alerts"} description={responding ? "Review requests and update your response." : "Track SOS delivery and responder updates."} />
+    <PageTitle title={showingInbox ? "Notifications" : responding ? "Responder inbox" : "Alerts"} description={showingInbox ? "Review nearby notices, SOS updates and account activity." : responding ? "Review requests and update your response." : "Track SOS delivery and responder updates."} />
     <View style={styles.row}>
       {responder && <Action title="Response requests" icon="badge" selected={responding} onPress={() => router.setParams({ view:"response" })} />}
       <Action title={responder ? "My SOS history" : "SOS history"} icon="history" selected={!responding && view !== "inbox" && view !== "nearby"} onPress={() => router.setParams({ view: "alerts" })} />
-      <Action title={`Notifications${inbox.unreadCount ? ` (${inbox.unreadCount})` : ""}`} icon="notifications-none" selected={view === "inbox"}
+      <Action title="Notifications" icon="notifications-none" selected={view === "inbox" || view === "nearby"}
         onPress={() => router.setParams({ view: "inbox" })} />
-      {nearbyAvailable && <Action title="Nearby notices" icon="near-me" selected={view === "nearby"}
-        onPress={() => router.setParams({ view: "nearby" })} />}
     </View>
-    {notice ? <Text style={styles.error} accessibilityLiveRegion="polite">{notice}</Text> : null}
-    {view === "nearby" ? <>
-      {!nearby.length && <Panel><Text style={styles.body}>{nearbyAvailable === false ? "Nearby notices are currently unavailable." :
-        nearbyLoading ? "Checking nearby notices..." :
-          "No active notices. You can opt in to receive these notices during a trip in Settings."}</Text></Panel>}
-      {nearby.map((item) => <Panel key={item.id}>
-        <Text style={styles.heading}>An SOS was reported nearby</Text>
-        <Text style={styles.body}>Approximate area · {new Date(item.time).toLocaleTimeString()}</Text>
-        <View style={styles.row}>
-          <Action title="View approximate area" icon="map" onPress={() => {
-            void Linking.openURL(`https://www.openstreetmap.org/#map=14/${item.latitude}/${item.longitude}`)
-              .catch(() => setNotice("Could not open the map."));
-          }} />
-          <Action title={`Call ${emergencyNumber}`} icon="call" onPress={() => {
-            void Linking.openURL(`tel:${emergencyNumber}`).catch(() => setNotice(`Dial ${emergencyNumber} from a phone.`));
-          }} />
-        </View>
-      </Panel>)}
-    </> : view === "inbox" ? <>
-      {inbox.error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{inbox.error}</Text> : null}
-      {inbox.unreadCount ? <View style={styles.row}><Action title="Mark all as read" onPress={() => { void inbox.markAllAsRead(); }} /></View> : null}
-      {!inbox.notifications.length ?
-        <Panel><Text style={styles.body}>{inbox.loading ? "Loading notifications..." : "Your notifications will appear here."}</Text></Panel> : null}
-      {inbox.notifications.map((notification) => <Panel key={notification.id}>
-        <Text style={styles.heading}>{notification.title}</Text>
-        <Text style={styles.body}>{notification.message}</Text>
-        <Text style={styles.body}>{new Date(notification.createdAt).toLocaleString()}</Text>
-        <View style={styles.row}>
-          {!notification.isRead ? <Action title="Mark as read" onPress={() => { void inbox.markAsRead(notification.id); }} /> : null}
-          {notification.alertId && (responder && [NotificationType.EMERGENCY_NEARBY, NotificationType.EMERGENCY_REQUEST].includes(notification.type)
-            ? <Action title="View response requests" onPress={() => router.setParams({ view: "response" })} />
-            : <Action title="View alerts" onPress={() => router.setParams({ view: "alerts" })} />)}
-          {notification.payload?.reportId && <Action title="Open report" onPress={() => {
-            const id = notification.payload?.reportId;
-            if (id) router.push({ pathname: "/reports/details", params: { id } });
-          }} />}
-        </View>
-      </Panel>)}
-    </> : <>
+    {notice && !showingInbox ? <Text style={styles.error} accessibilityLiveRegion="polite">{notice}</Text> : null}
+    {view === "nearby" || view === "inbox" ? focused && <NotificationFeed key={view} nearbyOnly={view === "nearby"} /> : <>
       {responding ? <Panel>
         <Text style={styles.heading}>{[user.responderInfo?.responderType, user.responderInfo?.branchName].filter(Boolean).join(" / ") || "Responder"}</Text>
         <Text style={styles.label}>Duty status</Text>
@@ -198,8 +128,8 @@ export default function Alerts() {
               onPress={() => { void changeDuty(status); }} />)}
         </View>
         <Text style={styles.body}>Choose Available to receive new SOS invitations.</Text>
-        {dutyError && <Text style={styles.error}>{dutyError}</Text>}
-        <Text style={styles.label}>{pending.length} invitations / {accepted.length} assignments</Text>
+        {!!(dutyError) && <Text style={styles.error}>{dutyError}</Text>}
+        <Text style={styles.label}>{pending.length} {pending.length === 1 ? "invitation" : "invitations"} · {accepted.length} {accepted.length === 1 ? "assignment" : "assignments"}</Text>
         {!pending.length && !accepted.length ? <Text style={styles.body}>No pending or accepted alerts.</Text> : null}
         {pending.map((alert) => <Panel key={alert.id}>
           <Text style={styles.body}>SOS invitation · {alert.severity ? readable(alert.severity) : "priority unknown"}</Text>
@@ -228,15 +158,15 @@ export default function Alerts() {
         </Panel>)}
       </Panel> : <>
       {loading && !own.length ? <Text style={styles.body}>Loading SOS history...</Text> :
-        !own.length ? <Text style={styles.body}>Your SOS history will appear here.</Text> : null}
+        !own.length && !notice ? <EmptyState icon="history" title="No SOS alerts yet" message="After you send an SOS, you can check delivery and responder updates here." /> : null}
       {own.map((alert) => <Panel key={alert.id}>
         <Text style={styles.heading}>{alert.status === "WAITING" ? "Waiting for a responder" : alert.status === "ACTIVE" ? "Responder accepted" : alert.canceledAt ? "Cancelled" : readable(alert.status)}</Text>
         {alert.status === "ACTIVE" && <AssignedTeam alertId={alert.id} />}
         <Text style={styles.body}>Recorded {new Date(alert.timeline?.recordedAt ?? alert.triggeredAt).toLocaleString()}</Text>
-        {alert.timeline?.firstProviderAcceptedAt && <Text style={styles.body}>
+        {!!(alert.timeline?.firstProviderAcceptedAt) && <Text style={styles.body}>
           First notification accepted by a provider {new Date(alert.timeline.firstProviderAcceptedAt).toLocaleString()}
         </Text>}
-        {alert.timeline?.firstResponderAcceptedAt && <Text style={styles.body}>
+        {!!(alert.timeline?.firstResponderAcceptedAt) && <Text style={styles.body}>
           First responder acknowledged {new Date(alert.timeline.firstResponderAcceptedAt).toLocaleString()}
         </Text>}
         {alert.alertMessage ? <Text style={styles.body}>{alert.alertMessage}</Text> : null}
@@ -249,9 +179,9 @@ export default function Alerts() {
                 item.state === "SIMULATED" ? "simulated in test mode" :
                   item.state === "DEVICE_SENT" ? "submitted from phone" :
                     item.state === "RELAY_QUEUED" ? "waiting for linked Android phone" : readable(item.state)}
-          </Text>) : <Text style={styles.body}>No provider delivery has been recorded yet.</Text>)}
+          </Text>) : <Text style={styles.body}>No notification delivery has been confirmed yet.</Text>)}
           <View style={styles.row}>
-            <Action title="Cancel SOS" onPress={() => { void change("/sos/cancel", { alertId: alert.id }, "POST"); }} />
+            <CancelSos key={alert.id} onConfirm={() => { void change("/sos/cancel", { alertId: alert.id }, "POST"); }} />
             {alert.status === "ACTIVE" && <Action title="Directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />}
           </View>
         </View>}

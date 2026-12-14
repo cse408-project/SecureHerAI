@@ -22,7 +22,9 @@ public class VerificationController {
     private final JdbcTemplate db;
     private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final EmergencyIdentity identity;
+    private final NotificationService notifications;
     private final NidScanner scanner;
+    private final LocalDocumentOcr ocr;
     private final ResponderDocumentService documents;
     private final ResponderApplicationService applications;
 
@@ -109,6 +111,7 @@ public class VerificationController {
                     where version=?
                     """,version);
                 audit(user,null,version,"NID_MATCHED");
+                notifyReview(user,"APPROVED");
             } else {
                 db.update("update identity_review set matched_fields=? where version=?",mask,version);
             }
@@ -153,6 +156,10 @@ public class VerificationController {
         LocalDate dob=LocalDate.parse(row.get("date_of_birth").toString());
         int mask=row.get("matched_fields") instanceof Number result ? result.intValue() : 0;
         var fields=Map.of("Name",(mask&1)!=0,"Birth date",(mask&2)!=0,"NID",(mask&4)!=0);
+        if (row.get("matched_fields") == null && ocr.enabled()) {
+            byte[] bytes=Base64.getDecoder().decode(image);
+            fields=DocumentMatch.identity(ocr.read(bytes,NidScanner.imageType(bytes)),(String)row.get("full_name"),dob,number);
+        }
         if (db.queryForList("select 1 from identity_review where version=? and status='PENDING'",version).isEmpty()) throw stale();
         audit(owner,admin,version,"NID_OPENED");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
@@ -180,6 +187,15 @@ public class VerificationController {
             """,UUID.class,next,admin,version,admin,"REVOKED".equals(next)?"APPROVED":"PENDING",next,version,admin);
         if (owners.isEmpty()) throw stale();
         audit(owners.getFirst(),admin,version,"NID_"+next);
+        notifyReview(owners.getFirst(), next);
+    }
+
+    private void notifyReview(UUID owner, String status) {
+        notifications.accountUpdate(owner, "identity", "Identity review updated", switch (status) {
+            case "APPROVED" -> "Your ID details have been checked.";
+            case "REVOKED" -> "Your verification has been removed. Review your profile.";
+            default -> "Your ID could not be verified. Check your details and try again.";
+        });
     }
 
     @PostMapping("/admin/responder-applications/{id}/check")
@@ -192,6 +208,7 @@ public class VerificationController {
                 select cloud_consent from responder_documents where user_id=? and media_id=? and expires_at>now()
                 """,Boolean.class,id,version));
         var fields=scanner.compare(content.bytes(),doc.type(),true,consent);
+        if (!fields.available()) fields=ocr.read(content.bytes(),doc.type());
         if (documents.find(id).filter(d->version.equals(d.id())).isEmpty()) throw stale();
         audit(id,actor(principal),version,"FIELDS_CHECKED");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(DocumentMatch.credential(fields,app,name));

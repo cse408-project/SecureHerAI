@@ -37,6 +37,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class NotificationService {
+    private static final List<Notification.NotificationStatus> UNREAD = List.of(
+            Notification.NotificationStatus.PENDING, Notification.NotificationStatus.SENT);
+
+    public void accountUpdate(UUID userId, String target, String title, String message) {
+        createNotification(new NotificationCreateDto(userId, Notification.NotificationType.SYSTEM_NOTIFICATION,
+                Notification.NotificationChannel.IN_APP, title, message, Map.of("screen", target), 0));
+    }
+
 
     private final NotificationRepository notificationRepository;
     private final TrustedContactRepository trustedContactRepository;
@@ -226,12 +234,9 @@ public class NotificationService {
     /**
      * Get unread notifications for a user
      */
-    public List<NotificationResponseDto> getUnreadNotifications(UUID userId) {
-        List<Notification> notifications = notificationRepository.findByUserIdAndStatusOrderByCreatedAtDesc(
-                userId, Notification.NotificationStatus.PENDING);
-        return notifications.stream()
-                .map(NotificationResponseDto::fromEntity)
-                .collect(Collectors.toList());
+    public Page<NotificationResponseDto> getUnreadNotifications(UUID userId, Pageable pageable) {
+        return notificationRepository.findByUserIdAndStatusInOrderByCreatedAtDescIdDesc(userId, UNREAD, pageable)
+                .map(NotificationResponseDto::fromEntity);
     }
 
     /**
@@ -249,8 +254,7 @@ public class NotificationService {
      */
     @Transactional
     public int markAllNotificationsAsRead(UUID userId) {
-        return notificationRepository.markAllAsRead(userId,
-                Notification.NotificationStatus.PENDING,
+        return notificationRepository.markAllAsRead(userId, UNREAD,
                 Notification.NotificationStatus.READ,
                 LocalDateTime.now());
     }
@@ -259,7 +263,7 @@ public class NotificationService {
      * Count unread notifications for a user
      */
     public long countUnreadNotifications(UUID userId) {
-        return notificationRepository.countByUserIdAndStatus(userId, Notification.NotificationStatus.PENDING);
+        return notificationRepository.countByUserIdAndStatusIn(userId, UNREAD);
     }
 
     /**
@@ -271,21 +275,8 @@ public class NotificationService {
             log.info("Getting all notifications for alert: {} requested by user: {}", alertId, requestingUserId);
 
             // Get in-app notifications from database
-            List<Notification> inAppNotifications = notificationRepository.findByAlertIdAndTypeAndStatus(
-                    alertId, Notification.NotificationType.EMERGENCY_NEARBY, Notification.NotificationStatus.SENT);
-
-            // Also get pending/failed notifications
-            List<Notification> pendingNotifications = notificationRepository.findByAlertIdAndTypeAndStatus(
-                    alertId, Notification.NotificationType.EMERGENCY_NEARBY, Notification.NotificationStatus.PENDING);
-
-            List<Notification> failedNotifications = notificationRepository.findByAlertIdAndTypeAndStatus(
-                    alertId, Notification.NotificationType.EMERGENCY_NEARBY, Notification.NotificationStatus.FAILED);
-
-            // Combine all in-app notifications
-            List<Notification> allInAppNotifications = new ArrayList<>();
-            allInAppNotifications.addAll(inAppNotifications);
-            allInAppNotifications.addAll(pendingNotifications);
-            allInAppNotifications.addAll(failedNotifications);
+            List<Notification> allInAppNotifications = notificationRepository.findByAlertIdAndType(
+                    alertId, Notification.NotificationType.EMERGENCY_NEARBY);
 
             // Convert to response DTOs
             List<NotificationResponseDto> inAppNotificationDtos = allInAppNotifications.stream()
@@ -332,7 +323,7 @@ public class NotificationService {
 
                 // Add timing information if available from logs
                 emailNotification.put("sentAt",
-                        inAppNotifications.isEmpty() ? null : inAppNotifications.get(0).getCreatedAt());
+                        inAppNotificationDtos.isEmpty() ? null : inAppNotificationDtos.getFirst().getCreatedAt());
 
                 emailNotifications.add(emailNotification);
             }

@@ -22,9 +22,25 @@ public class SpeechRecognitionService {
     private final ObjectMapper mapper;
     private final String endpoint;
 
-    public SpeechRecognitionService(ObjectMapper mapper, @Value("${app.speech.url:}") String endpoint) {
+    public SpeechRecognitionService(ObjectMapper mapper, @Value("${app.speech.url:}") String endpoint,
+            @Value("${app.speech.enabled:true}") boolean enabled) {
         this.mapper = mapper;
-        this.endpoint = endpoint;
+        this.endpoint = enabled ? endpoint.strip().replaceAll("/+$", "") : "";
+    }
+
+    public String readiness() {
+        if (endpoint.isBlank()) return "disabled";
+        try {
+            var call = client.newCall(new Request.Builder().url(endpoint + "/health").build());
+            call.timeout().timeout(2, java.util.concurrent.TimeUnit.SECONDS);
+            try (var response = call.execute()) {
+                if (response.isSuccessful() && response.body() != null &&
+                        mapper.readTree(response.body().byteStream()).path("ready").asBoolean()) return "ready";
+            }
+        } catch (IOException | IllegalArgumentException ignored) {
+            return "unavailable";
+        }
+        return "unavailable";
     }
 
     public String transcribe(MultipartFile audio, String language) {
@@ -44,6 +60,9 @@ public class SpeechRecognitionService {
                     .build();
             var request = new Request.Builder().url(endpoint + "/transcribe").post(body).build();
             try (var response = client.newCall(request).execute()) {
+                if (response.code() == 429) {
+                    throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Voice recognition is busy. Use manual SOS or try again.");
+                }
                 if (response.code() == 422) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The audio clip could not be read.");
                 }
@@ -52,7 +71,7 @@ public class SpeechRecognitionService {
                 }
                 return mapper.readTree(response.body().byteStream()).path("text").asText("");
             }
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Voice SOS is unavailable. Use manual SOS.");
         }
     }

@@ -9,7 +9,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL("/sos", self.location.origin);
+  const target = new URL(event.notification.data?.tripId ? "/map" : "/sos?view=inbox", self.location.origin);
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
     const client = clients.find((item) => new URL(item.url).origin === target.origin);
     if (!client) return self.clients.openWindow(target.href);

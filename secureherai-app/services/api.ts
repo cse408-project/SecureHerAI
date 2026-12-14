@@ -1,3 +1,5 @@
+import type { NotificationListResponse } from "../types/notification";
+import type { NearbyNotice } from "./nearby";
 import { Platform } from "react-native";
 import { readBearer } from "./session";
 import {
@@ -1338,108 +1340,28 @@ class ApiService {
     }
   }
 
-  /**
-   * Update alert severity
-   * @param alertId The alert ID
-   * @param severity The new severity (CRITICAL, HIGH, MEDIUM, LOW, FALSE_ALARM)
-   */
-  async getNotifications(page?: number, size?: number) {
+  private async notificationQuery<T>(path: string, signal?: AbortSignal) {
     try {
-      let url = `${API_BASE_URL}/notifications`;
-      if (page !== undefined && size !== undefined) {
-        url += `?page=${page}&size=${size}`;
-      }
-
-      const response = await fetch(url, {
-        method: "GET",
-        headers: await this.getHeaders(true),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        return {
-          success: false,
-          error: data.error || data.message || "Failed to fetch notifications",
-        };
-      }
-
-      return { success: true, data: data };
+      const data = await this.request<T>(path, { timeoutMs: 10000, signal });
+      return { success: true as const, data };
     } catch (error) {
-      console.error("API: Error fetching notifications:", error);
-      return {
-        success: false,
-        error: "Network error. Please check your connection and try again.",
-      };
+      return { success: false as const, error: error instanceof ApiRequestError
+        ? error.message : "Notifications are temporarily unavailable." };
     }
   }
 
-  /**
-   * Get unread notifications for the authenticated user
-   */
-  async getUnreadNotifications() {
-    try {
-      const response = await fetch(`${API_BASE_URL}/notifications/unread`, {
-        method: "GET",
-        headers: await this.getHeaders(true),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        return {
-          success: false,
-          error:
-            data.error ||
-            data.message ||
-            "Failed to fetch unread notifications",
-        };
-      }
-
-      return { success: true, data: data };
-    } catch (error) {
-      console.error("API: Error fetching unread notifications:", error);
-      return {
-        success: false,
-        error: "Network error. Please check your connection and try again.",
-      };
-    }
+  getNotifications(page?: number, size?: number, signal?: AbortSignal) {
+    const params = page !== undefined && size !== undefined ? `?page=${page}&size=${size}` : "";
+    return this.notificationQuery<NotificationListResponse>("/notifications" + params, signal);
   }
 
-  /**
-   * Get notification count for the authenticated user
-   */
-  async getNotificationCount() {
-    try {
-      const response = await fetch(`${API_BASE_URL}/notifications/count`, {
-        method: "GET",
-        headers: await this.getHeaders(true),
-      });
+  getUnreadNotifications(page = 0, size?: number, signal?: AbortSignal) {
+    const params = size ? `?page=${page}&size=${size}` : "";
+    return this.notificationQuery<NotificationListResponse>("/notifications/unread" + params, signal);
+  }
 
-      // Handle 401 Unauthorized - trigger logout
-      if (response.status === 401) {
-        await this.handle401Response("/notifications/count");
-        return { success: false, error: "User not authenticated" };
-      }
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        return {
-          success: false,
-          error:
-            data.error || data.message || "Failed to fetch notification count",
-        };
-      }
-
-      return { success: true, data: data };
-    } catch (error) {
-      console.error("API: Error fetching notification count:", error);
-      return {
-        success: false,
-        error: "Network error. Please check your connection and try again.",
-      };
-    }
+  getNotificationCount(signal?: AbortSignal) {
+    return this.notificationQuery<{ unreadCount: number; nearby?: NearbyNotice[] }>("/notifications/count", signal);
   }
 
   /**

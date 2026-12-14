@@ -7,7 +7,7 @@ import { Action, Panel, styles } from "./SafetyUI";
 
 export type Setup = { homeId: string | null; homeName: string | null; hasContact: boolean; reviewed: boolean };
 
-export default function SafetySetup() {
+export default function SafetySetup({ onReview }: { onReview?: () => void }) {
   const [setup, setSetup] = useState<Setup>();
   const [failed, setFailed] = useState(false);
   const refresh = useRefreshOnFocus(useCallback(() => {
@@ -32,7 +32,7 @@ export default function SafetySetup() {
     <View style={styles.row}>
       {!setup.homeId && <Action title="Choose Home" icon="home" onPress={() => router.push("/places/manage")} />}
       {!setup.hasContact && <Action title="Add trusted contact" icon="person-add" onPress={() => router.push("/(tabs)/contacts")} />}
-      {!setup.reviewed && <Action title="Review emergency profile" icon="person" onPress={() => router.push("/emergency-profile")} />}
+      {!setup.reviewed && <Action title="Review profile" icon="person" onPress={onReview ?? (() => router.push({ pathname: "/(tabs)/settings", params: { edit: "profile" } }))} />}
     </View>
   </Panel>;
 }

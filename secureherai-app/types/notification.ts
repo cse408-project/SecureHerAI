@@ -8,7 +8,8 @@ export interface Notification {
   updatedAt: string;
   recipientId: string;
   senderId?: string;
-  payload?: { reportId?: string };
+  payload?: { reportId?: string; alertId?: string; screen?: string };
+  status?: string; readAt?: string;
 
   // TTL-specific fields
   alertId?: string;

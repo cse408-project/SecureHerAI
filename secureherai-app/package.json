@@ -21,7 +21,7 @@
     "test:integration": "jest --selectProjects \"Integration\"",
     "test:verbose": "jest --verbose",
     "test:debug": "jest --detectOpenHandles --forceExit",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && node check-native-text.cjs",
     "build:android:bundle": "expo export --platform android"
   },
   "dependencies": {

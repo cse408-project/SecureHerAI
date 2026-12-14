@@ -1,9 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import api from "../services/api";
-import { Action, palette, styles } from "./SafetyUI";
+import { palette, styles } from "./SafetyUI";
 
 export type Badges = { identityVerified?: boolean; responderVerified?: boolean };
 export type Verification = Badges & { status: string; ready: boolean; cloudScan: boolean };
@@ -20,33 +20,13 @@ export function VerificationBadges({ identityVerified, responderVerified, profes
   </View>;
 }
 
-export function VerificationLink({ admin }: { admin: boolean }) {
-  const [data, setData] = useState<Verification>();
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setData(undefined);
-    void api.request<Verification>("/user/verification").then(value => {
-      if (active) setData(value);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []));
-  return <>
-    {data && <VerificationBadges {...data} />}
-    <View style={styles.row}>
-      <Action title={data?.status === "PENDING" ? "Identity review pending" : "Identity verification"}
-        icon="verified-user" onPress={() => router.push("/verification")} />
-      {admin && <Action title="Review identities" icon="assignment" onPress={() => router.push({ pathname: "/verification", params: { review: "1" } })} />}
-    </View>
-  </>;
-}
-
 export function FieldResults({ fields }: { fields: Fields }) {
   return <View style={{ gap: 5 }}>
     <Text style={styles.label}>Document comparison</Text>
     {Object.entries(fields).map(([name, found]) => <Text key={name} style={styles.body}>
       {name} · {found ? "Matches" : "Check manually"}
     </Text>)}
-    <Text style={styles.body}>Compare the original document with each saved field. Request a new copy if any details differ.</Text>
+    <Text style={styles.body}>Confirm each detail against the original document before approving.</Text>
   </View>;
 }
 

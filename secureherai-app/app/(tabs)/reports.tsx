@@ -1,11 +1,10 @@
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Action, Dialog, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
+import { Action, Dialog, EmptyState, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import DatePicker from "../../components/DatePicker";
 import PageControlBar from "../../components/PageControlBar";
 import ReportClaimsInbox from "../../components/ReportClaimsInbox";
-import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import { reportTypes, reportVisibilities, type ReportSummary, type UserReportsResponse } from "../../types/report";
 
@@ -15,7 +14,6 @@ const titleFor = (values: readonly (readonly [string, string, ...string[]])[], v
   values.find(([key]) => key === value.toLowerCase())?.[1] ?? value.replaceAll("_", " ");
 
 export default function IncidentReports() {
-  const { user } = useAuth();
   const desktop = useDesktopWeb();
   const [scope, setScope] = useState<"my" | "all">("all");
   const [limit, setLimit] = useState(24);
@@ -56,22 +54,20 @@ export default function IncidentReports() {
 
   return <SafetyScreen>
     <PageTitle title="Incident reports" description="Review reports and their supporting evidence."
-      action={<View style={styles.row}>
-        <Action title="District history" icon="history" onPress={() => router.push("/archive")} />
-        <Action title="Notifications" icon="notifications-none" onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } })} /></View>} />
+      action={<Action title="District history" icon="history" onPress={() => router.push("/archive")} />} />
     <PageControlBar viewMode={scope} onViewModeChange={setScope} myLabel="My reports" allLabel="All reports"
       searchQuery={search} onSearchChange={setSearch} searchPlaceholder="Search reports"
       onFilterPress={() => setDraft(filters)} hasActiveFilter={active}
-      onAddPress={user?.role !== "RESPONDER" ? () => router.push("/reports/submit") : undefined} />
+      onAddPress={() => router.push("/reports/submit")} />
     {scope === "my" && <ReportClaimsInbox />}
     {error ? <Text style={styles.error} accessibilityLiveRegion="assertive">{error}</Text> : null}
     {loading ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading reports...</Text>
-      : !error && !visible.length ? <Panel>
-        <IconTile icon={active || query ? "search-off" : "assignment"} />
-        <Text style={styles.heading}>{active || query ? "No matching reports" : "No reports yet"}</Text>
-        <Text style={styles.body}>{active || query ? "Try another search or clear your filters." : "Reports you can access will appear here."}</Text>
+      : !error && !visible.length ? <EmptyState icon={active || query ? "search-off" : "assignment"}
+          title={active || query ? "No matching reports" : "No reports yet"}
+          message={active || query ? "Try another search or clear your filters." : scope === "my"
+            ? "Reports you file or co-author will appear here." : "Reports shared with you will appear here."}>
         {active || query ? <View style={styles.row}><Action title="Clear filters and search" onPress={() => { setFilters(blank); setSearch(""); }} /></View> : null}
-      </Panel> : !error ? <>
+      </EmptyState> : !error ? <>
         <Text accessibilityLiveRegion="polite" style={styles.label}>{visible.length} {visible.length === 1 ? "report" : "reports"}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
           {visible.slice(0,limit).map((report) => <Panel key={report.reportId} style={{ flexBasis: desktop ? "47%" : "100%", flexGrow: 1 }}>

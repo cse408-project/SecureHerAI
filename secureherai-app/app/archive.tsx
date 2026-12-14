@@ -19,6 +19,7 @@ export default function Archive() {
   const { user } = useAuth();
   const { report, district, year, mode: entryMode } = useLocalSearchParams<{ report?: string; district?: string; year?: string; mode?: string }>();
   const desktop = useDesktopWeb();
+  const [sources, setSources] = useState(false);
   const canReview = user?.role === "ADMIN" && !report;
   const [review, setReview] = useState(entryMode === "review" || entryMode === "corrections");
   const admin = canReview && review;
@@ -95,18 +96,24 @@ export default function Archive() {
     <PageTitle title="District history" description="Explore news coverage by district and year."
       action={<Action title="Back" icon="arrow-back" onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/reports")} />} />
     <Panel>
-      <Text style={styles.heading}>About the counts</Text>
-      <Text style={styles.body}>From 2025, annual totals count distinct crime articles naming a district in The Daily Star index. Updated monthly. Several articles may cover the same incident.</Text>
-      <Text style={styles.body}>The 2020-2024 summaries cover news reports of sexual violence from Mendeley Data, adapted from 883 records by MD Selim Reza, Rakib Mia, Abid Khan and Tapon Paul.</Text>
-      <Text style={styles.body}>The sources measure different things. Counts below five are hidden. Missing districts do not mean zero incidents. History does not influence trip alerts.</Text>
+      <Text style={styles.body}>These summaries reflect news coverage. They do not affect trip alerts. A missing district can mean too little data.</Text>
       <View style={styles.row}>
-        <Action title="The Daily Star index" icon="open-in-new" onPress={() => void Linking.openURL("https://www.thedailystar.net/sitemap.xml")} />
-        <Action title="Mendeley Data" icon="open-in-new" onPress={() => { void Linking.openURL("https://doi.org/10.17632/7pmk97ffcs.1"); }} />
-        <Action title="CC BY 4.0" onPress={() => { void Linking.openURL("https://creativecommons.org/licenses/by/4.0/"); }} />
+        <Action title={sources ? "Hide sources" : "About the counts"} icon={sources ? "expand-less" : "expand-more"}
+          selected={sources} onPress={() => setSources(value => !value)} />
         <Action title="Refresh" icon="refresh" disabled={busy} onPress={refresh} />
         {canReview && <Action title={admin ? "Published view" : "Review archive"} icon="fact-check" selected={admin}
           onPress={() => { setPage(0); setNotice(""); setReview(!review); }} />}
       </View>
+      {sources && <>
+      <Text style={styles.body}>From 2025, annual totals count distinct crime articles naming a district in The Daily Star index. Updated monthly. Several articles may cover the same incident.</Text>
+      <Text style={styles.body}>The 2020-2024 summaries cover news reports of sexual violence from Mendeley Data, adapted from 883 records by MD Selim Reza, Rakib Mia, Abid Khan and Tapon Paul.</Text>
+      <Text style={styles.body}>The sources measure different things. Counts below five are hidden.</Text>
+      <View style={styles.row}>
+        <Action title="The Daily Star index" icon="open-in-new" onPress={() => void Linking.openURL("https://www.thedailystar.net/sitemap.xml")} />
+        <Action title="Mendeley Data" icon="open-in-new" onPress={() => { void Linking.openURL("https://doi.org/10.17632/7pmk97ffcs.1"); }} />
+        <Action title="CC BY 4.0" onPress={() => { void Linking.openURL("https://creativecommons.org/licenses/by/4.0/"); }} />
+      </View>
+      </>}
     </Panel>
     {admin && <Panel>
       <Text style={styles.heading}>Editorial review</Text>
@@ -117,7 +124,7 @@ export default function Archive() {
         <Action title="Corrections only" selected={issues} onPress={() => { setPage(0); setIssues(!issues); }} />
       </View>
     </Panel>}
-    {report && <Panel>
+    {!!(report) && <Panel>
       <Text style={styles.heading}>{linked ? "Linked to " + title(linked) : "Choose a district summary"}</Text>
       <Text style={styles.body}>This reference is private to your report. Linking it does not share the report or add to the historical count.</Text>
       {linked && <Action title="Unlink summary" disabled={busy} onPress={() => { void change(reportPath,"DELETE","Reference removed."); }} />}
@@ -129,8 +136,8 @@ export default function Archive() {
       {pending ? <Text style={styles.body}>Loading summaries...</Text> :
         <Text style={styles.label}>{filtered.length ? (first+1)+" to "+Math.min(first+limit,filtered.length)+" of "+filtered.length+" summaries" :
           entries.length ? "No matching summaries." : admin ? "Stage the dataset to start review." : "No district summaries have been published yet."}</Text>}
-      {notice && <Text accessibilityLiveRegion="polite" style={styles.label}>{notice}</Text>}
-      {error && !current && <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
+      {!!(notice) && <Text accessibilityLiveRegion="polite" style={styles.label}>{notice}</Text>}
+      {!!(error && !current) && <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
     </View>
     <View style={{ flexDirection:"row",flexWrap:"wrap",gap:16 }}>
       {filtered.slice(first,first+limit).map(item => <Panel key={item.id} style={{ flexBasis: desktop ? "31%" : "100%", flexGrow:1 }}>
@@ -140,9 +147,9 @@ export default function Archive() {
           <View style={{ backgroundColor:palette.accent,height:8,borderRadius:4,width:(100*item.records/max+"%") as `${number}%` }} />
         </View>
         {admin && <Text style={styles.body}>{item.state} / {item.feedback?.length ?? 0} corrections</Text>}
-        {item.reviewedAt && <Text style={styles.body}>Updated {new Date(item.reviewedAt).toLocaleDateString()}</Text>}
+        {!!(item.reviewedAt) && <Text style={styles.body}>Updated {new Date(item.reviewedAt).toLocaleDateString()}</Text>}
         <View style={styles.row}>
-          {report && <Action title={linked?.id===item.id ? "Linked" : "Link summary"} primary disabled={busy || linked?.id===item.id}
+          {!!(report) && <Action title={linked?.id===item.id ? "Linked" : "Link summary"} primary disabled={busy || linked?.id===item.id}
             onPress={() => { void change(reportPath+"/"+item.id,"PUT","Reference saved."); }} />}
           <Action title={admin ? "Review summary" : item.sent ? "Update correction" : "Suggest a correction"}
             disabled={busy} onPress={() => open(item,admin ? "Review" : "Suggest a correction")} />
@@ -178,7 +185,7 @@ export default function Archive() {
             <Action title="Remove" disabled={busy} onPress={() => setMode("Remove summary")} />
           </View>
         </>}
-        {error && <Text style={styles.error}>{error}</Text>}
+        {!!(error) && <Text style={styles.error}>{error}</Text>}
         <Action title="Cancel" disabled={busy} onPress={() => setCurrent(undefined)} />
       </>}
     </Dialog>

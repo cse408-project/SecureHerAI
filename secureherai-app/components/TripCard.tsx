@@ -3,7 +3,7 @@ import { Platform, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTrip } from "../context/TripContext";
 import { activityLabels } from "../services/tripActivity";
-import { Action, Panel, SafetySwitch, palette, styles } from "./SafetyUI";
+import { Action, Panel, SafetySwitch, palette, styles, useDesktopWeb } from "./SafetyUI";
 import EvidenceCapture, { discardCapture } from "./EvidenceCapture";
 import type { MediaAsset } from "../services/media";
 import api from "../services/api";
@@ -13,6 +13,7 @@ const icons = { UNKNOWN: "help-outline", GREEN: "check-circle-outline", YELLOW: 
 const durations = [30, 60, 120];
 
 export default function TripCard({ compact = false }: { compact?: boolean }) {
+  const wide = useDesktopWeb() && !compact;
   const { trip, pending, paused, level, error, start, stop } = useTrip();
   const [duration, setDuration] = useState(60);
   const [background, setBackground] = useState(false);
@@ -20,7 +21,8 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
   const [voice, setVoice] = useState(false);
   const [checking, setChecking] = useState(false);
   const [heard, setHeard] = useState("");
-  if (!trip && compact) return null;
+  const [expanded, setExpanded] = useState(false);
+  if (!trip && compact && !expanded) return <Action title="Trip alerts" icon="notifications-active" onPress={() => setExpanded(true)} />;
 
   async function checkPhrase(asset: MediaAsset) {
     setChecking(true);
@@ -46,7 +48,13 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
   }
 
   return <Panel>
-    <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{trip ? "Going outside" : "Trip monitoring"}</Text>
+    <View style={styles.pageTitle}>
+      <View style={styles.row}>
+        <MaterialIcons aria-hidden name="directions-walk" size={24} color={palette.accent} />
+        <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{trip ? "Going outside" : "Trip alerts"}</Text>
+      </View>
+      {compact && !trip && <Action title="Close setup" variant="quiet" onPress={() => setExpanded(false)} />}
+    </View>
     {trip ? <>
       <View style={styles.row}>
         <MaterialIcons aria-hidden name={icons[level]} size={23} color={colors[level]} />
@@ -59,7 +67,7 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
       {trip.lastUpdate && !paused ? <Text style={styles.body}>GPS updated {new Date(trip.lastUpdate).toLocaleTimeString()}</Text> : null}
       <View style={styles.row}>
         <Action title="I'm safe" icon="check-circle-outline" primary onPress={() => {
-          setVoice(false); setHeard(""); void stop();
+          setExpanded(false); setVoice(false); setHeard(""); void stop();
         }} />
         {!compact && <Action title={voice ? "Close voice check-in" : "Voice check-in"} icon="mic-none"
           onPress={() => { setVoice(!voice); setHeard(""); }} />}
@@ -72,11 +80,12 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
       {voice && !compact && <View style={{ gap: 8 }}>
         <Text style={styles.body}>Say “I’m safe”, “I am safe”, or “আমি নিরাপদে আছি”.</Text>
         <EvidenceCapture audioOnly disabled={checking} onKeep={asset => { void checkPhrase(asset); }} />
-        {heard && <Text style={styles.body} accessibilityLiveRegion="polite">{heard}</Text>}
+        {!!(heard) && <Text style={styles.body} accessibilityLiveRegion="polite">{heard}</Text>}
       </View>}
       {desktopNotice ? <Text style={styles.body}>{desktopNotice}</Text> : null}
     </> : <>
-      <Text style={styles.body}>Get local report activity while you are out. You can end the trip at any time.</Text>
+      <View style={{ gap: 14, flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "stretch" }}>
+      <Text style={[styles.body, wide && { flex: 1 }]}>Choose a duration to get warnings in areas with elevated or high reported activity. You can stop at any time.</Text>
       <View style={styles.row}>
         {durations.map(minutes => <Action key={minutes} title={minutes === 30 ? "30 minutes" : minutes === 60 ? "1 hour" : "2 hours"}
           selected={duration === minutes} onPress={() => setDuration(minutes)} disabled={pending} />)}
@@ -87,6 +96,7 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
       </View>}
       <Action title={pending ? "Starting trip..." : "Going outside"} icon="directions-walk" primary disabled={pending}
         onPress={() => { void start(duration, background); }} />
+      </View>
     </>}
     {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
   </Panel>;

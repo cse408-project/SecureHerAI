@@ -4,6 +4,7 @@ import palette from "../constants/palette.json";
 export type Coordinate = [longitude: number, latitude: number];
 export type MapProps = {
   center?: Coordinate;
+  recenter?: number;
   points?: FeatureCollection<Point>;
   route?: FeatureCollection<LineString>;
   areas?: import("./mapAreas").Areas;
@@ -21,11 +22,14 @@ export const emptyRoute: FeatureCollection<LineString> = { type: "FeatureCollect
 
 export const pinImage = require("../assets/images/map-pin.png");
 
+export const markerColors = { saved: "#d92f73", current: "#1167dc", origin: "#00695c", destination: "#7227a0" };
+export const specialMarkers = ["saved", "current", "origin", "destination"];
+
 export function pin(coordinate: Coordinate, kind: string, pinId?: string, color?: string) {
   return {
     type: "Feature" as const,
     geometry: { type: "Point" as const, coordinates: coordinate },
-    properties: { kind, pinId, color: color ?? (kind === "saved" ? "#176c68" : palette.accent) },
+    properties: { kind, pinId, color: color ?? markerColors[kind as keyof typeof markerColors] ?? palette.accent },
   };
 }
 

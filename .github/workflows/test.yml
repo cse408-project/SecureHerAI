@@ -23,8 +23,15 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: secureherai-api/ocr/package-lock.json
       - working-directory: secureherai-api
-        run: bash mvnw -B test
+        run: |
+          npm ci --prefix ocr
+          bash mvnw -B -Docr.integration=true test
   app:
     runs-on: ubuntu-latest
     defaults:

@@ -10,6 +10,15 @@ public class NotificationResponseDto {
     
     private Long id;
     private UUID userId;
+    private UUID alertId;
+
+    public UUID getAlertId() { return alertId; }
+
+    @com.fasterxml.jackson.annotation.JsonProperty("isRead")
+    public boolean isRead() {
+        return status == Notification.NotificationStatus.READ || status == Notification.NotificationStatus.FAILED;
+    }
+
     private Notification.NotificationType type;
     private Notification.NotificationChannel channel;
     private String title;
@@ -26,6 +35,7 @@ public class NotificationResponseDto {
     
     public NotificationResponseDto(Notification notification) {
         this.id = notification.getId();
+        this.alertId = notification.getAlertId();
         this.userId = notification.getUserId();
         this.type = notification.getType();
         this.channel = notification.getChannel();

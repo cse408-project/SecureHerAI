@@ -1,3 +1,4 @@
+import type { NearbyNotice } from "../services/nearby";
 import React, {
   createContext,
   useContext,
@@ -34,6 +35,10 @@ interface NotificationContextType {
   notifications: Notification[];
   emergencyAlerts: EmergencyAlert[];
   unreadCount: number;
+  syncFailed: boolean;
+  nearby: NearbyNotice[];
+  seen: string[];
+  acknowledge: (keys: string[]) => void;
   loading: boolean;
   error: string | null;
   isConnected: boolean;
@@ -71,6 +76,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 function AccountNotifications({ children }: NotificationProviderProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlert[]>([]);
+  const [nearby, setNearby] = useState<NearbyNotice[]>([]);
+  const [seen, setSeen] = useState<string[]>([]);
+  const countRequest = useRef<AbortController | null>(null);
+  const [syncFailed, setSyncFailed] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,15 +134,23 @@ function AccountNotifications({ children }: NotificationProviderProps) {
     }
   };
 
-  // Refresh notification count only
   const refreshNotificationCount = async () => {
+    if (countRequest.current || appState.current === "background") return;
+    if (Platform.OS === "web" && navigator.onLine === false) {
+      setSyncFailed(true);
+      setNearby([]);
+      return;
+    }
+    const request = new AbortController();
+    countRequest.current = request;
     try {
-      const response = await ApiService.getNotificationCount();
-      if (response.success && response.data) {
-        setUnreadCount(response.data.unreadCount || 0);
-      }
-    } catch (err) {
-      console.error("Error refreshing notification count:", err);
+      const response = await ApiService.getNotificationCount(request.signal);
+      if (request.signal.aborted) return;
+      setSyncFailed(!response.success);
+      setNearby(response.success ? response.data.nearby ?? [] : []);
+      if (response.success) setUnreadCount(response.data.unreadCount);
+    } finally {
+      if (countRequest.current === request) countRequest.current = null;
     }
   };
 
@@ -149,6 +166,7 @@ function AccountNotifications({ children }: NotificationProviderProps) {
           ),
         );
         setUnreadCount((prev) => Math.max(0, prev - 1));
+        void refreshNotificationCount();
         return true;
       } else {
         setError(response.error || "Failed to mark notification as read");
@@ -169,6 +187,7 @@ function AccountNotifications({ children }: NotificationProviderProps) {
         // Update local state
         setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
         setUnreadCount(0);
+        void refreshNotificationCount();
         return true;
       } else {
         setError(response.error || "Failed to mark all notifications as read");
@@ -247,7 +266,7 @@ function AccountNotifications({ children }: NotificationProviderProps) {
       if (!isActive()) return;
       pushNotificationService.removeListeners();
       pushNotificationService.addNotificationListener(() => { void refreshNotificationCount(); });
-      pushNotificationService.addResponseListener(() => router.push("/(tabs)/sos"));
+      pushNotificationService.addResponseListener(() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } }));
     } catch (err) {
       console.error("Failed to initialize push notifications:", err);
     }
@@ -269,13 +288,10 @@ function AccountNotifications({ children }: NotificationProviderProps) {
       return [emergencyAlert, ...prev];
     });
 
-    setUnreadCount((prev) => prev + 1);
-
-
+    void refreshNotificationCount();
   };
 
   const handleWebSocketMessage = useEffectEvent((message: NotificationMessage) => {
-
     switch (message.type) {
       case "EMERGENCY_ALERT":
         handleEmergencyAlert(message.payload as EmergencyAlertMessage);
@@ -305,8 +321,6 @@ function AccountNotifications({ children }: NotificationProviderProps) {
         break;
 
       case "SYSTEM":
-        // Handle system notifications
-        void fetchNotifications();
         void refreshNotificationCount();
         break;
     }
@@ -327,6 +341,20 @@ function AccountNotifications({ children }: NotificationProviderProps) {
     const removeConnectionListener = websocketService.addConnectionListener(setIsConnected);
     void websocketService.connect();
     void initializePushNotifications(() => active);
+    const reconnect = () => {
+      if (!active) return;
+      void websocketService.connect();
+      void refreshNotificationCount();
+    };
+    const pause = () => {
+      countRequest.current?.abort();
+      countRequest.current = null;
+    };
+    const offline = () => { pause(); setNearby([]); setSyncFailed(true); };
+    if (Platform.OS === "web") {
+      window.addEventListener("online", reconnect);
+      window.addEventListener("offline", offline);
+    }
     const refreshOnStart = setTimeout(() => { void refreshNotificationCount(); }, 0);
     const timer = setInterval(() => { void refreshNotificationCount(); }, 20000);
     appState.current = AppState.currentState;
@@ -334,19 +362,19 @@ function AccountNotifications({ children }: NotificationProviderProps) {
     const subscription = AppState.addEventListener(
       "change",
       (nextAppState: AppStateStatus) => {
-        if (
-          appState.current?.match(/inactive|background/) &&
-          nextAppState === "active"
-        ) {
-          void websocketService.connect();
-          void refreshNotificationCount();
-        }
         appState.current = nextAppState;
+        if (nextAppState === "active") reconnect();
+        else pause();
       },
     );
 
     return () => {
       active = false;
+      pause();
+      if (Platform.OS === "web") {
+        window.removeEventListener("online", reconnect);
+        window.removeEventListener("offline", offline);
+      }
       clearTimeout(refreshOnStart);
       clearInterval(timer);
       subscription.remove();
@@ -362,6 +390,9 @@ function AccountNotifications({ children }: NotificationProviderProps) {
     notifications,
     emergencyAlerts,
     unreadCount,
+    syncFailed,
+    nearby, seen,
+    acknowledge: keys => setSeen(prev => [...new Set([...prev, ...keys])].slice(-100)),
     loading,
     error,
     isConnected,

@@ -47,7 +47,7 @@ export default function ReportClaimsInbox() {
       {inbox.sent.length ? inbox.sent.map(claim => <View key={claim.id} style={{ gap: 8 }}>
         <Text style={styles.body}>{reportTypes.find(([value]) => value === claim.incidentType)?.[1] ?? "Incident report"} · {claimLabels[claim.status]}</Text>
         <View style={styles.row}>
-          {claim.incidentType && <Action title={claim.transferOffered ? "Review ownership offer" : "View report"}
+          {!!(claim.incidentType) && <Action title={claim.transferOffered ? "Review ownership offer" : "View report"}
             onPress={() => openReport(claim.reportId)} />}
           {claim.status === "PENDING" && <Action title="Withdraw claim" onPress={() => { void withdraw(claim); }} />}
           {claim.status === "APPROVED" && !claim.incidentType && <Action title="Leave report" onPress={() => showConfirmAlert(

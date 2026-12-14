@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import { Asset } from "expo-asset";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { centerOfDhaka, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, type MapProps } from "./SafetyMap.types";
+import { centerOfDhaka, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, specialMarkers, markerColors, type MapProps } from "./SafetyMap.types";
 
 export default function SafetyMap(props: MapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -16,6 +16,7 @@ export default function SafetyMap(props: MapProps) {
 
   useEffect(() => {
     let stopped = false;
+    let observer: ResizeObserver | undefined;
     void import("maplibre-gl").then(({ Map, NavigationControl }) => {
       if (stopped || !container.current) return;
       const map = new Map({
@@ -23,12 +24,14 @@ export default function SafetyMap(props: MapProps) {
         zoom: 12, maxZoom: 19,
       });
       instance.current = map;
+      observer = new ResizeObserver(() => map.resize());
+      observer.observe(container.current);
       map.addControl(new NavigationControl({ showCompass: false }));
       map.on("error", (event) => { if (!map.getSource("locations") && !("sourceId" in event)) setError(true); });
       map.on("click", (event) => {
         if (latest.current.onPinsPress && map.getLayer("places")) {
           const { x, y } = event.point;
-          const ids = map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ["places"] })
+          const ids = map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ["places", "saved"] })
             .flatMap(({ properties }) => typeof properties.pinId === "string" ? [properties.pinId] : []);
           if (ids.length) {
             latest.current.onPinsPress([...new Set(ids)]);
@@ -63,10 +66,23 @@ export default function SafetyMap(props: MapProps) {
           map.addLayer({ id: "places", source: "locations", type: "circle",
             paint: { "circle-color": ["get", "color"], "circle-radius": 8, "circle-stroke-width": 2, "circle-stroke-color": palette.paper } });
         }
+        map.addLayer({ id: "saved", source: "locations", type: "circle", filter: ["==", ["get","kind"], "saved"],
+          paint: { "circle-radius": 10, "circle-color": markerColors.saved, "circle-stroke-width": 2, "circle-stroke-color": palette.paper } });
+        map.addLayer({ id: "saved-center", source: "locations", type: "circle", filter: ["==", ["get","kind"], "saved"],
+          paint: { "circle-radius": 4, "circle-color": palette.paper } });
+        map.addLayer({ id: "endpoints", source: "locations", type: "circle", filter: ["in", ["get","kind"], ["literal", ["origin","destination"]]],
+          paint: { "circle-color": ["get","color"], "circle-radius": 12, "circle-stroke-width": 2, "circle-stroke-color": palette.paper, "circle-translate": [0,-16] } });
+        map.addLayer({ id: "accuracy", source: "locations", type: "circle", filter: ["==", ["get","kind"], "current"],
+          paint: { "circle-color": markerColors.current, "circle-opacity": 0.2, "circle-radius": 16 } });
+        map.addLayer({ id: "current", source: "locations", type: "circle", filter: ["==", ["get","kind"], "current"],
+          paint: { "circle-color": markerColors.current, "circle-radius": 7, "circle-stroke-color": palette.paper, "circle-stroke-width": 2 } });
+        if (map.getStyle().glyphs) map.addLayer({ id: "letters", source: "locations", type: "symbol", filter: ["in", ["get","kind"], ["literal", ["origin","destination"]]],
+          layout: { "text-field": ["case", ["==", ["get","kind"], "origin"], "A", "B"], "text-size": 14, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true, "text-ignore-placement": true },
+          paint: { "text-color": palette.paper, "text-halo-color": palette.paper, "text-halo-width": 0.3, "text-translate": [0,-16] } });
         setReady(true);
       });
     }).catch(() => { if (!stopped) setError(true); });
-    return () => { stopped = true; instance.current?.remove(); instance.current = null; };
+    return () => { stopped = true; observer?.disconnect(); instance.current?.remove(); instance.current = null; };
   }, []);
 
   useEffect(() => {
@@ -76,7 +92,7 @@ export default function SafetyMap(props: MapProps) {
     (map.getSource("locations") as GeoJSONSource).setData(props.points ?? emptyPoints);
     (map.getSource("itinerary") as GeoJSONSource).setData(props.route ?? emptyRoute);
     map.setLayoutProperty("density", "visibility", props.density ? "visible" : "none");
-    map.setFilter("places", props.showIncidentPins === false ? ["!=", ["get", "kind"], "report"] : null);
+    map.setFilter("places", ["!", ["in", ["get","kind"], ["literal", props.showIncidentPins === false ? [...specialMarkers, "report"] : specialMarkers]]]);
   }, [ready, props.areas, props.points, props.route, props.density, props.showIncidentPins]);
 
   const lng = props.center?.[0];
@@ -85,7 +101,7 @@ export default function SafetyMap(props: MapProps) {
     if (!ready) return;
     if (props.overview) instance.current?.fitBounds([[88, 20.5], [92.8, 26.7]], { padding: 18 });
     else instance.current?.easeTo({ center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: lng != null ? 14 : 12 });
-  }, [ready, lng, lat, props.overview]);
+  }, [ready, lng, lat, props.overview, props.recenter]);
 
   useEffect(() => {
     const bounds = routeBounds(props.route);

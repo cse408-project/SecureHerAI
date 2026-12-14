@@ -37,7 +37,7 @@ export default function RegisterScreen() {
     }
   }
 
-  return <AuthScreen title="Create an account" description="Use your email or continue with Google.">
+  return <AuthScreen title="Create an account" description={firebaseEnabled ? "Use your email or continue with Google." : "Use your email to get started."}>
         <Text style={styles.body}>Police, medical, fire, and security staff can apply from Settings after signing in.</Text>
         <Field label="Full name" value={name} onChangeText={setName} autoComplete="name" />
         <Field label="Email" value={email} onChangeText={setEmail}
@@ -48,10 +48,10 @@ export default function RegisterScreen() {
           placeholder="At least 8 characters" />
         <Action title={busy ? "Creating account..." : "Create account"} disabled={busy || (!firebaseEnabled && !emailCodeEnabled) || !name.trim() || !email.trim() || (!firebaseEnabled && !phone.trim()) || password.length < 8}
           primary onPress={() => { void submit(); }} />
-        <Action title="Continue with Google" disabled={busy || !firebaseEnabled} onPress={() => {
+        {firebaseEnabled && <Action title="Continue with Google" disabled={busy} onPress={() => {
           setBusy(true);
           void initiateGoogleLogin().catch((error) => setMessage(error.message)).finally(() => setBusy(false));
-        }} />
+        }} />}
         <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
         {message ? <Text style={styles.error} accessibilityLiveRegion="polite">{message}</Text> : null}
   </AuthScreen>;

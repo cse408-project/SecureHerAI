@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import api from "../../services/api";
-import { Action, Field, IconTile, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../../components/SafetyUI";
+import { Action, EmptyState, Field, IconTile, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../../components/SafetyUI";
 import { useAlert } from "../../context/AlertContext";
 import { useAuth } from "../../context/AuthContext";
 import { offlineTrustedContacts, syncTrustedContacts } from "../../services/deviceSos";
@@ -102,10 +102,10 @@ export default function Contacts() {
           disabled={busy || !draft.name.trim() || !draft.phone.trim() || !draft.relationship.trim()} />
       </View>
     </Panel> : null}
-    <View style={{ flex: 1, gap: 12, minWidth: 0 }}>
-    {loading ? <Text style={styles.body}>Loading contacts...</Text> : !contacts.length && !error ?
-      <Panel><IconTile icon="people-outline" /><Text style={styles.heading}>No contacts yet</Text>
-        <Text style={styles.body}>Add someone you trust for SOS updates and quick calling.</Text></Panel> : null}
+    <View style={{ flex: desktop ? 1 : undefined, gap: 12, minWidth: 0 }}>
+    {loading ? <Text style={styles.body}>Loading contacts...</Text> : !contacts.length && !error && !draft ?
+      <EmptyState icon="people-outline" title="No trusted contacts yet"
+        message="Add someone you trust to receive SOS updates. You can choose how to contact each person." /> : null}
     {contacts.map((contact) => <Panel key={contact.contactId}>
       <View style={styles.row}><IconTile icon="person-outline" /><View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.heading}>{contact.name}</Text>

@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
-import { Action, Dialog, Field, PageTitle, Panel, SafetyScreen, SafetySwitch, styles } from "../components/SafetyUI";
+import { Action, Dialog, Field, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../components/SafetyUI";
 import AttachmentViewer from "../components/AttachmentViewer";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
@@ -35,6 +35,7 @@ type SupportingDocument = { id: string; uploadedAt: string; expiresAt: string };
 
 export default function ResponderAccess() {
   const { user } = useAuth();
+  const desktop = useDesktopWeb();
   const { view } = useLocalSearchParams<{view?:string}>();
   const [staffOnly,setStaffOnly] = useState(view === "active");
   const admin = user?.role === "ADMIN";
@@ -208,7 +209,7 @@ export default function ResponderAccess() {
         <Text style={styles.label}>{categories[item.application.responderType]} · {item.application.badgeNumber}</Text>
         <Text style={styles.body}>{item.application.branchName} · {item.application.address}</Text>
         <View style={styles.row}>
-          {item.documentVersion && <Action title="View supporting document" icon="description" onPress={() => {
+          {!!(item.documentVersion) && <Action title="View supporting document" icon="description" onPress={() => {
             setViewDocument(`/admin/responder-applications/${item.application.userId}/document`);
           }} />}
           <Action title="Review for approval" disabled={!item.documentVersion || checking} primary onPress={() => openReview({ item, decision: "APPROVED" })} />
@@ -233,12 +234,14 @@ export default function ResponderAccess() {
       <Text style={styles.body}>Choose Available in the responder inbox to receive new invitations.</Text>
       <View style={styles.row}><Action title="Open responder inbox" primary onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "response" } })} /></View>
     </Panel> : null}
-    {!admin && !responder && !loading && <Panel style={{ maxWidth: 650 }}>
+    {!admin && !responder && !loading && <View style={{ gap: 16, flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch" }}>
+    <Panel style={desktop && { flex: 1 }}>
       <Text style={styles.heading}>Supporting document</Text>
-      <Text style={styles.body}>A credential is required. The reviewer compares your name, service, badge and branch against the supporting document. Attach a work badge or a letter from your organization. Cover unrelated numbers and personal details. Files are private and expire after 30 days.</Text>
+      <Text style={styles.body}>Upload a work badge or a letter from your organization showing your name, service, staff ID and branch.</Text>
+      <Text style={styles.body}>Cover unrelated personal details. Your document stays private and expires after 30 days.</Text>
       {cloudScan && <View style={styles.row}>
-        <SafetySwitch accessibilityLabel="Use Gemini for staff document" value={cloud} disabled={busy} onValueChange={setCloud} />
-        <Text style={[styles.body, { flex: 1 }]}>Allow Google Gemini to compare the next uploaded document with my application during review.</Text>
+        <SafetySwitch accessibilityLabel="Allow automatic document comparison" value={cloud} disabled={busy} onValueChange={setCloud} />
+        <Text style={[styles.body, { flex: 1 }]}>Share this document with Google for automatic comparison during review (optional).</Text>
       </View>}
       {document && <Text style={styles.body}>Uploaded {new Date(document.uploadedAt).toLocaleDateString()}</Text>}
       <View style={styles.row}>
@@ -249,14 +252,14 @@ export default function ResponderAccess() {
           <Action title="Remove document" disabled={busy} onPress={() => { void removeDocument(); }} />
         </>}
       </View>
-    </Panel>}
-    {!admin && !responder && !loading && application?.status === "PENDING" ? <Panel>
+    </Panel>
+    {application?.status === "PENDING" ? <Panel style={desktop && { flex: 1.3 }}>
       <Text accessibilityRole="header" style={styles.heading}>Application pending</Text>
       <Text style={styles.body}>{categories[application.responderType]} · {application.branchName}</Text>
-      <Text style={styles.body}>An administrator will verify your organization and badge. Sign in again after approval, then set your availability in Settings.</Text>
+      <Text style={styles.body}>An administrator will verify your organization and badge. Sign in again after approval, then set your availability in the responder inbox.</Text>
       <View style={styles.row}><Action title="Refresh status" icon="refresh" onPress={() => { void load(); }} /></View>
     </Panel> : null}
-    {!admin && !responder && !loading && application?.status !== "PENDING" && application?.status !== "APPROVED" ? <Panel style={{ maxWidth: 650 }}>
+    {application?.status !== "PENDING" && application?.status !== "APPROVED" ? <Panel style={desktop && { flex: 1.3 }}>
       <Text accessibilityRole="header" style={styles.heading}>{application?.status === "CHANGES_NEEDED" ? "Replace your supporting document" :
         application ? "Apply again" : "Apply as a responder"}</Text>
       {application?.status === "DECLINED" ? <Text style={styles.body}>{application.reviewNote || "Your last application was declined."}</Text> : null}
@@ -271,6 +274,7 @@ export default function ResponderAccess() {
       <View style={styles.row}><Action title={application?.status === "CHANGES_NEEDED" ? "Resubmit application" : "Submit application"} primary
         disabled={busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim()} onPress={() => { void submit(); }} /></View>
     </Panel> : null}
+    </View>}
     <Dialog visible={Boolean(review)} onClose={() => { if (!busy) setReview(undefined); }}
       title={review ? reviewTitle[review.decision] : "Review"}>
       <Text style={styles.body}>{review?.item.fullName}</Text>
@@ -297,6 +301,6 @@ export default function ResponderAccess() {
         <Action title="Cancel review" disabled={busy} onPress={() => setReview(undefined)} />
       </View>
     </Dialog>
-    {viewDocument && <AttachmentViewer title="Supporting document" documentPath={viewDocument} onClose={() => setViewDocument(undefined)} />}
+    {!!(viewDocument) && <AttachmentViewer title="Supporting document" documentPath={viewDocument} onClose={() => setViewDocument(undefined)} />}
   </SafetyScreen>;
 }

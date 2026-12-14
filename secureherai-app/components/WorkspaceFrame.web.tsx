@@ -1,3 +1,4 @@
+import { NotificationBell, MobileHeader } from "./NotificationCenter";
 import type { ComponentPropsWithRef, CSSProperties, MouseEventHandler, PropsWithChildren } from "react";
 import { Image } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -9,10 +10,10 @@ import "./workspace.css";
 
 const links: { label: string; href: Href; icon: SafetyIcon; active: (path: string) => boolean }[] = [
   { label: "Overview", href: "/(tabs)", icon: "dashboard", active: (path) => path === "/" },
-  { label: "Alerts", href: "/(tabs)/sos", icon: "notifications-none", active: (path) => path === "/sos" || path.startsWith("/navigation") },
+  { label: "Alerts", href: "/(tabs)/sos", icon: "emergency", active: (path) => path === "/sos" || path.startsWith("/navigation") || path === "/sos-evidence" },
   { label: "Contacts", href: "/(tabs)/contacts", icon: "people-outline", active: (path) => path === "/contacts" },
   { label: "Safety map", href: "/(tabs)/map", icon: "map", active: (path) => path === "/map" || path.startsWith("/places") },
-  { label: "Reports", href: "/(tabs)/reports", icon: "description", active: (path) => path.startsWith("/reports") },
+  { label: "Reports", href: "/(tabs)/reports", icon: "description", active: (path) => path.startsWith("/reports") || path === "/archive" },
 ];
 
 const theme = {
@@ -54,15 +55,17 @@ export default function WorkspaceFrame({ children }: PropsWithChildren) {
             </WorkspaceAnchor>
           </Link>)}
         </nav>
+        <NotificationBell />
         <Link href="/(tabs)/settings" asChild>
-          <WorkspaceAnchor className="workspace-account" aria-label="Settings" aria-current={pathname === "/settings" ? "page" : undefined}>
+          <WorkspaceAnchor className="workspace-account" aria-label="Settings" aria-current={pathname === "/settings" || pathname === "/responder-access" ? "page" : undefined}>
             <span aria-hidden="true" className="workspace-avatar">{account.charAt(0).toUpperCase()}</span>
             <span className="account-caption"><strong>Settings</strong><small>{roleName(user.role)}</small></span>
           </WorkspaceAnchor>
         </Link>
         </>}
+        {editing && <NotificationBell />}
       </div>
-    </header> : null}
+    </header> : user ? <MobileHeader /> : null}
     <main className="workspace-main">{children}</main>
   </div>;
 }

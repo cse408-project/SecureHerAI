@@ -223,7 +223,7 @@ export default function EvidenceCapture({ onKeep, disabled, startAudio, audioOnl
       }} />
       <Action title="Discard capture" onPress={close} />
     </View>}
-    {error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    {!!(error) && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
     {preview && asset && <AttachmentViewer local={asset} title={asset.fileName} onClose={() => setPreview(false)} />}
   </View>;
 }

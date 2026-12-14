@@ -1,10 +1,11 @@
 import { AccountRole } from "../../components/AccountRole";
-import { VerificationLink } from "../../components/Verification";
+import { VerificationBadges, type Verification } from "../../components/Verification";
+import { IdentityFields, MedicalFields, saveDetails, validateDetails, type Details, type DetailsDraft } from "../../components/ProfileDetails";
 import SafetySetup from "../../components/SafetySetup";
 import { useCallback, useRef, useState } from "react";
 import { AppState, Platform, Text, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
-import { Action, Dialog, Field, IconTile, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../../components/SafetyUI";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Action, Dialog, Field, IconTile, PageTitle, Panel, SafetyScreen, Preference, styles, useDesktopWeb } from "../../components/SafetyUI";
 import DatePicker from "../../components/DatePicker";
 import LocationSelectionModal from "../../components/LocationSelectionModal";
 import MediaImage from "../../components/MediaImage";
@@ -45,6 +46,11 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<Profile>();
   const [preferences, setPreferences] = useState<Preferences>();
   const [nearby, setNearby] = useState<NearbyPreferences>();
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const [section, setSection] = useState<"Personal" | "Medical" | "National ID">("Personal");
+  const [details, setDetails] = useState<DetailsDraft>();
+  const [verification, setVerification] = useState<Verification>();
+  const [revision, setRevision] = useState(0);
   const [draft, setDraft] = useState<Draft>();
   const [pickingLocation, setPickingLocation] = useState(false);
   const [photo, setPhoto] = useState("");
@@ -58,6 +64,7 @@ export default function SettingsScreen() {
   const [sim, setSim] = useState<Awaited<ReturnType<typeof directSmsSetup>>>();
   const [smsRelay, setSmsRelay] = useState<Awaited<ReturnType<typeof androidSmsRelayStatus>>>();
   const isBusy = useRef(false);
+  const editRequest = useRef(0);
 
   const load = useCallback(async () => {
     const [profileResult, settingsResult] = await Promise.allSettled([
@@ -66,6 +73,7 @@ export default function SettingsScreen() {
     ]);
     if (profileResult.status === "fulfilled") setProfile(profileResult.value.data);
     if (settingsResult.status === "fulfilled") setPreferences(settingsResult.value.settings);
+    void api.request<Verification>("/user/verification").then(setVerification).catch(() => setVerification(undefined));
     void api.request<NearbyPreferences>("/nearby/preferences").then(setNearby).catch(() => {});
     void directSmsSetup().then(setSim).catch(() => {});
     void androidSmsRelayStatus().then(setSmsRelay).catch(() => {});
@@ -74,11 +82,17 @@ export default function SettingsScreen() {
 
   useFocusEffect(useCallback(() => {
     void load();
-    if (Platform.OS !== "android") return;
-    const subscription = AppState.addEventListener("change", state => {
+    const subscription = Platform.OS === "android" ? AppState.addEventListener("change", state => {
       if (state === "active") void directSmsSetup().then(setSim).catch(() => {});
-    });
-    return () => subscription.remove();
+    }) : undefined;
+    return () => {
+      subscription?.remove();
+      editRequest.current++;
+      setDraft(undefined);
+      setDetails(undefined);
+      setPhoto("");
+      setPickingLocation(false);
+    };
   }, [load]));
 
   async function change(task: () => Promise<void>) {
@@ -97,17 +111,32 @@ export default function SettingsScreen() {
     }
   }
 
-  function editProfile() {
+  const editProfile = useCallback(() => {
     if (!profile) return;
     setError("");
+    setNotice("");
     setPhoto("");
+    setSection("Personal");
+    setDetails(undefined);
+    const request = ++editRequest.current;
+    void api.request<Details>("/user/emergency-profile").then(data => {
+      if (editRequest.current === request) setDetails({ ...data, number: "" });
+    }).catch(() => {
+      if (editRequest.current === request) setError("Medical and ID details are unavailable. Reopen your profile to retry.");
+    });
     setDraft({
       fullName: profile.fullName, phoneNumber: profile.phoneNumber ?? "", dateOfBirth: profile.dateOfBirth ?? "",
       profilePicture: profile.profilePicture ?? "",
       status: profile.responderInfo?.status,
       currentLatitude: profile.currentLatitude, currentLongitude: profile.currentLongitude,
     });
-  }
+  }, [profile]);
+
+  useFocusEffect(useCallback(() => {
+    if (edit !== "profile" || !profile || draft) return;
+    router.setParams({ edit: undefined });
+    editProfile();
+  }, [edit, profile, draft, editProfile]));
 
   function pickPhoto(camera: boolean) {
     void change(async () => {
@@ -119,6 +148,12 @@ export default function SettingsScreen() {
 
   function saveProfile() {
     if (!draft || !draft.fullName.trim()) return;
+    const invalid = details && validateDetails(details, draft.dateOfBirth);
+    if (invalid) {
+      setError(invalid);
+      setSection("National ID");
+      return;
+    }
     void change(async () => {
       let reference = draft.profilePicture.trim();
       if (photo) {
@@ -129,15 +164,34 @@ export default function SettingsScreen() {
         setPhoto("");
       }
       const phoneNumber = draft.phoneNumber.trim();
-      await api.request("/user/profile", { method: "PUT", body: JSON.stringify({
-        ...draft, fullName: draft.fullName.trim(), phoneNumber: phoneNumber || undefined,
-        clearPhoneNumber: !phoneNumber && Boolean(profile?.phoneNumber),
-        dateOfBirth: draft.dateOfBirth || undefined, profilePicture: reference,
-      }) });
+      const personalChanged = draft.fullName.trim() !== profile?.fullName || phoneNumber !== (profile?.phoneNumber ?? "") ||
+        draft.dateOfBirth !== (profile?.dateOfBirth ?? "") || reference !== (profile?.profilePicture ?? "") ||
+        draft.status !== profile?.responderInfo?.status || draft.currentLatitude !== profile?.currentLatitude ||
+        draft.currentLongitude !== profile?.currentLongitude;
+      if (personalChanged) {
+        await api.request("/user/profile", { method: "PUT", body: JSON.stringify({
+          ...draft, fullName: draft.fullName.trim(), phoneNumber: phoneNumber || undefined,
+          clearPhoneNumber: !phoneNumber && Boolean(profile?.phoneNumber),
+          dateOfBirth: draft.dateOfBirth || undefined, profilePicture: reference,
+        }) });
+      }
+      if (details) {
+        try {
+          await saveDetails(details);
+        } catch {
+          await load();
+          setError((personalChanged ? "Personal details saved. " : "") + "Could not confirm medical or ID changes. Check your profile before retrying.");
+          return;
+        }
+      }
+      editRequest.current++;
       setDraft(undefined);
-      await checkAuthState?.();
+      setDetails(undefined);
+      setPhoto("");
+      setRevision(previous => previous + 1);
+      if (personalChanged) await checkAuthState();
       await load();
-      setNotice("Profile saved.");
+      setNotice(details?.review ? "Profile saved. Verification submitted." : "Profile saved.");
     });
   }
 
@@ -182,13 +236,12 @@ export default function SettingsScreen() {
 
   const requiresPassword = profile?.deletionRequiresPassword !== false;
   const dialogError = error ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null;
-  const closeProfile = () => { if (!isBusy.current) { setDraft(undefined); setError(""); } };
+  const closeProfile = () => { if (!isBusy.current) { editRequest.current++; setDraft(undefined); setDetails(undefined); setPhoto(""); setError(""); } };
   const closeDeletion = () => { if (!isBusy.current) { setDeleting(false); setError(""); } };
   const closePhrase = () => { if (!isBusy.current) { setNewPhrase(undefined); setError(""); } };
 
   return <SafetyScreen>
-    <PageTitle title="Settings" description="Manage your profile, notifications, and account."
-      action={<Action title="Open alerts inbox" icon="notifications-none" onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } })} />} />
+    <PageTitle title="Settings" description="Manage your profile, notifications and account." />
     {!draft && !deleting && newPhrase === undefined ? dialogError : null}
     {notice ? <Text style={styles.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
     <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
@@ -208,24 +261,26 @@ export default function SettingsScreen() {
             {profile.role === "ADMIN" && <View style={styles.row}>
               <Action title="Admin dashboard" primary icon="admin-panel-settings" onPress={() => router.push("/admin")} />
             </View>}
-            <VerificationLink key={profile.fullName + profile.dateOfBirth} admin={user?.role === "ADMIN"} />
+            {verification?.identityVerified || verification?.responderVerified ? <VerificationBadges {...verification} professionalOnly={!verification.identityVerified} /> : null}
+            {verification?.status === "PENDING" ? <Text style={styles.body}>National ID review pending</Text> : null}
             {profile.phoneNumber ? <Text style={styles.body}>Phone · {profile.phoneNumber}</Text> : null}
             {profile.dateOfBirth ? <Text style={styles.body}>Date of birth · {profile.dateOfBirth}</Text> : null}
             {profile.responderInfo ? <Text style={styles.body}>Responder status · {profile.responderInfo.status.toLowerCase().replaceAll("_", " ")}</Text> : null}
-            <View style={styles.row}><Action title="Emergency profile" icon="medical-services" onPress={() => router.push("/emergency-profile")} />
-              <Action title="Home and saved places" icon="home" onPress={() => router.push("/places/manage")} />
-              <Action title="Edit profile" icon="edit" disabled={busy} onPress={editProfile} /></View>
+            <View style={styles.row}>
+              <Action title="Edit profile" primary icon="edit" disabled={busy} onPress={editProfile} />
+              <Action title="Saved places" icon="home" onPress={() => router.push("/places/manage")} />
+            </View>
           </> : <Text style={styles.body}>{error ? "Profile unavailable." : "Loading profile..."}</Text>}
         </Panel>
         <Panel>
           <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Account</Text>
           <View style={styles.row}>
-            <Action title="Link Google account" icon="link" disabled={busy || !firebaseEnabled} onPress={() => {
+            {firebaseEnabled && <Action title="Link Google account" icon="link" disabled={busy} onPress={() => {
               void change(async () => { await initiateGoogleLogin(true); });
-            }} />
+            }} />}
             <Action title="Sign out" icon="logout" disabled={busy} onPress={() =>
               showConfirmAlert("Sign out", "Sign out of SecureHerAI?", () => { void change(logout); })} />
-            <Action title="Delete account" icon="delete-outline" variant="danger" disabled={busy || !profile} onPress={() => {
+            <Action title="Delete account" icon="delete-outline" variant="destructive" disabled={busy || !profile} onPress={() => {
               setPassword(""); setConfirmation(""); setError(""); setDeleting(true);
             }} />
           </View>
@@ -243,11 +298,8 @@ export default function SettingsScreen() {
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
         <Panel>
           <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Notification preferences</Text>
-          {preferences ? preferenceLabels.map(([key, label]) => <View key={key} style={[styles.pageTitle, { minHeight: 42 }]}>
-            <Text style={styles.label}>{label}</Text>
-            <SafetySwitch accessibilityLabel={label} value={preferences[key]} disabled={busy}
-              onValueChange={(value) => updatePreference(key, value)} />
-          </View>) : <Text style={styles.body}>{error ? "Preferences unavailable." : "Loading notification preferences..."}</Text>}
+          {preferences ? preferenceLabels.map(([key, label]) => <Preference key={key} label={label}
+            value={preferences[key]} disabled={busy} onValueChange={value => updatePreference(key, value)} />) : <Text style={styles.body}>{error ? "Preferences unavailable." : "Loading notification preferences..."}</Text>}
           {preferences?.smsAlerts && <>
             <Text style={styles.body}>Add Bangladeshi mobile numbers in Trusted contacts and enable automatic texts for each recipient.</Text>
             {Platform.OS === "android" && <Text style={styles.body}>Offline texts use this phone’s SMS SIM. Cellular SMS service and any required carrier credit still apply.</Text>}
@@ -277,12 +329,12 @@ export default function SettingsScreen() {
             </View>
           </>}
           {preferences?.smsAlerts && smsRelay && !smsRelay.available && !smsRelay.phone &&
-            <Text style={styles.body}>Online texts require Android notification delivery and phone linking on the server.</Text>}
-          {(smsRelay?.available || smsRelay?.phone) && <View style={{ gap: 8 }}>
+            <Text style={styles.body}>Texting from other devices is currently unavailable.</Text>}
+          {!!((smsRelay?.available || smsRelay?.phone)) && <View style={{ gap: 8 }}>
             <Text style={styles.label}>Automatic Android texts</Text>
             <Text style={styles.body}>{smsRelay.phone ? `${smsRelay.phone} is linked${smsRelay.thisPhone ? " (this phone)" : ""}.` :
               "Link an Android phone in its SecureHerAI settings to send SOS texts for web and Android."}</Text>
-            {smsRelay.phone && !smsRelay.available && <Text style={styles.body}>Linked SMS delivery is currently unavailable.</Text>}
+            {!!(smsRelay.phone && !smsRelay.available) && <Text style={styles.body}>Linked SMS delivery is currently unavailable.</Text>}
             <View style={styles.row}>
               {smsRelay.available && !smsRelay.thisPhone && sim?.supported && <Action
                 title={smsRelay.phone ? "Replace with this phone" : "Link this phone"} icon="link"
@@ -292,7 +344,7 @@ export default function SettingsScreen() {
                     setNotice("This phone can now send SOS texts, including for web alerts.");
                   });
                 }} />}
-              {smsRelay.phone && <Action title="Unlink phone" icon="link-off" disabled={busy} onPress={() => {
+              {!!(smsRelay.phone) && <Action title="Unlink phone" icon="link-off" disabled={busy} onPress={() => {
                 void change(async () => {
                   await unlinkAndroidSmsRelay();
                   setSmsRelay(await androidSmsRelayStatus());
@@ -301,7 +353,7 @@ export default function SettingsScreen() {
               }} />}
             </View>
           </View>}
-          <View style={styles.row}><Action title="Enable background notifications" icon="notifications-active" disabled={busy} onPress={() => {
+          <View style={styles.row}><Action title="Enable background notifications" icon="notifications-active" disabled={busy || !preferences?.pushNotifications} onPress={() => {
             void change(async () => {
               const enabled = await pushDelivery.enable();
               setNotice(enabled ? "Background notifications enabled on this device." : "Background notifications are unavailable or permission was declined.");
@@ -313,11 +365,9 @@ export default function SettingsScreen() {
           {([
             ["shareArea", "Share an approximate area during SOS"],
             ["receiveNotices", "Receive nearby notices during a trip"],
-          ] as const).map(([key, label]) => <View style={styles.row} key={key}>
-            <SafetySwitch accessibilityLabel={label} value={nearby[key]} disabled={busy}
-              onValueChange={(value) => updateNearby(key, value)} />
-            <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
-          </View>)}
+          ] as const).map(([key, label]) => <Preference key={key} label={label}
+            value={nearby[key]} disabled={busy} onValueChange={value => updateNearby(key, value)} />)}
+          <Text style={styles.body}>People nearby can see an approximate area for a limited time. Only responders can accept the SOS.</Text>
         </Panel>}
         {preferences && profile ? <Panel>
           <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
@@ -329,39 +379,49 @@ export default function SettingsScreen() {
       </View>
     </View>
 
-    <SafetySetup />
+    <SafetySetup key={revision} onReview={profile ? editProfile : undefined} />
     {draft ? <Dialog visible title="Edit profile" onClose={closeProfile}>
-      <Field label="Full name" value={draft.fullName} onChangeText={(fullName) => setDraft({ ...draft, fullName })} maxLength={100} editable={!busy} />
-      <Field label="Phone number (optional)" value={draft.phoneNumber} onChangeText={(phoneNumber) => setDraft({ ...draft, phoneNumber })}
-        keyboardType="phone-pad" maxLength={20} editable={!busy} />
-      <Text style={styles.body}>This profile field is optional. SOS texts use your Android SIM.</Text>
-      <DatePicker label="Date of birth (optional)" value={draft.dateOfBirth} onDateChange={(dateOfBirth) => {
-        if (!busy) setDraft({ ...draft, dateOfBirth });
-      }} />
-      <Field label="Profile photo URL (optional)" value={photo ? "" : draft.profilePicture} onChangeText={(profilePicture) => {
-        setPhoto(""); setDraft({ ...draft, profilePicture });
-      }} keyboardType="url" autoCapitalize="none" maxLength={500} editable={!busy} />
-      {photo || draft.profilePicture ? <MediaImage source={{ uri: photo || draft.profilePicture }} style={{ height: 115, borderRadius: 8 }} resizeMode="contain" /> : null}
-      <View style={styles.row}>
-        <Action title="Choose photo" icon="image" disabled={busy} onPress={() => pickPhoto(false)} />
-        {Platform.OS !== "web" ? <Action title="Take photo" icon="photo-camera" disabled={busy} onPress={() => pickPhoto(true)} /> : null}
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {(["Personal", "Medical", "National ID"] as const).map(name =>
+          <Action key={name} title={name} style={{ flex: 1, paddingHorizontal: 3 }} disabled={busy || (name !== "Personal" && !details)} selected={name === section}
+            onPress={() => setSection(name)} />)}
       </View>
-      {profile?.responderInfo ? <>
-        <Text style={styles.heading}>Responder profile</Text>
+      {section === "Personal" ? <>
+        <Field label="Full name" value={draft.fullName} onChangeText={(fullName) => setDraft({ ...draft, fullName })} maxLength={100} editable={!busy} />
+        <Field label="Phone number (optional)" value={draft.phoneNumber} onChangeText={(phoneNumber) => setDraft({ ...draft, phoneNumber })}
+          keyboardType="phone-pad" maxLength={20} editable={!busy} />
+        <DatePicker label="Date of birth (optional)" value={draft.dateOfBirth} onDateChange={(dateOfBirth) => {
+          if (!busy) setDraft({ ...draft, dateOfBirth });
+        }} />
+        {verification?.identityVerified || verification?.status === "PENDING" ?
+          <Text style={styles.body}>Changing your name or birth date resets ID verification.</Text> : null}
+        {photo || draft.profilePicture ? <MediaImage source={{ uri: photo || draft.profilePicture }} style={{ height: 115, borderRadius: 8 }} resizeMode="contain" /> : null}
         <View style={styles.row}>
-          <Text style={styles.body}>{profile.responderInfo.responderType} · {profile.responderInfo.badgeNumber}</Text>
+          {photo || draft.profilePicture ? <Action title="Remove photo" disabled={busy} onPress={() => {
+            setPhoto(""); setDraft({ ...draft, profilePicture: "" });
+          }} /> : null}
+          <Action title="Choose photo" icon="image" disabled={busy} onPress={() => pickPhoto(false)} />
+          {Platform.OS !== "web" ? <Action title="Take photo" icon="photo-camera" disabled={busy} onPress={() => pickPhoto(true)} /> : null}
         </View>
-        {profile.responderInfo.branchName ? <Text style={styles.body}>{profile.responderInfo.branchName}</Text> : null}
-        <Action title="Choose work location" icon="place" disabled={busy} onPress={() => setPickingLocation(true)} />
-        <Text style={styles.label}>Availability</Text>
-        <View style={styles.row}>
-          {([["AVAILABLE", "Available"], ["BUSY", "Busy"], ["OFF_DUTY", "Off duty"]] as const).map(([status, label]) =>
-            <Action key={status} title={label} selected={draft.status === status} disabled={busy} onPress={() => setDraft({ ...draft, status })} />)}
-        </View>
-      </> : null}
+        {profile?.responderInfo ? <>
+          <Text style={styles.heading}>Responder profile</Text>
+          <View style={styles.row}>
+            <Text style={styles.body}>{profile.responderInfo.responderType} · {profile.responderInfo.badgeNumber}</Text>
+          </View>
+          {profile.responderInfo.branchName ? <Text style={styles.body}>{profile.responderInfo.branchName}</Text> : null}
+          <Action title="Choose work location" icon="place" disabled={busy} onPress={() => setPickingLocation(true)} />
+          <Text style={styles.label}>Availability</Text>
+          <View style={styles.row}>
+            {([["AVAILABLE", "Available"], ["BUSY", "Busy"], ["OFF_DUTY", "Off duty"]] as const).map(([status, label]) =>
+              <Action key={status} title={label} selected={draft.status === status} disabled={busy} onPress={() => setDraft({ ...draft, status })} />)}
+          </View>
+        </> : null}
+      </> : details && (section === "Medical"
+        ? <MedicalFields details={details} update={setDetails} busy={busy} />
+        : <IdentityFields details={details} update={setDetails} verification={verification} busy={busy} change={change} />)}
       {dialogError}
       <View style={styles.row}>
-        <Action title={busy ? "Saving..." : "Save profile"} primary disabled={busy || !draft.fullName.trim()} onPress={saveProfile} />
+        <Action title={busy ? "Please wait..." : details?.review ? "Save and request verification" : "Save profile"} primary disabled={busy || !draft.fullName.trim()} onPress={saveProfile} />
         <Action title="Cancel" disabled={busy} onPress={closeProfile} />
       </View>
       <LocationSelectionModal visible={pickingLocation} onClose={() => setPickingLocation(false)}

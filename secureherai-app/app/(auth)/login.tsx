@@ -63,10 +63,10 @@ export default function LoginScreen() {
           <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry
             autoComplete="current-password" onSubmitEditing={submit} />
           <Action title={busy ? "Signing in..." : "Continue with email"} primary disabled={busy || (!firebaseEnabled && !emailCodeEnabled) || !email.trim() || !password} onPress={() => { void submit(); }} />
-          <Action title="Continue with Google" disabled={busy || !firebaseEnabled} onPress={() => {
+          {firebaseEnabled && <Action title="Continue with Google" disabled={busy} onPress={() => {
             setBusy(true);
             void initiateGoogleLogin().catch((error) => setMessage(error.message)).finally(() => setBusy(false));
-          }} />
+          }} />}
           <View style={[styles.row, { justifyContent: "space-between" }]}>
             <Action title="Create an account" variant="quiet" onPress={() => router.push("/(auth)/register")} />
             <Action title="Forgot password?" variant="quiet" onPress={() => router.push({
@@ -75,7 +75,7 @@ export default function LoginScreen() {
           </View>
           {firebaseEnabled && !useEmailCode && email.trim() && password ? <Action title="Resend verification email"
             disabled={busy} onPress={() => { void resendVerification(); }} /> : null}
-          {firebaseEnabled && emailCodeEnabled ? <Action title={useEmailCode ? "Use Firebase sign-in" : "Use email-code sign-in"}
+          {firebaseEnabled && emailCodeEnabled ? <Action title={useEmailCode ? "Sign in with password" : "Use email-code sign-in"}
             disabled={busy} onPress={() => setUseEmailCode(!useEmailCode)} /> : null}
         </>}
         {!firebaseEnabled && !emailCodeEnabled && !message ? <Text style={styles.error}>Sign-in is unavailable.</Text> : null}

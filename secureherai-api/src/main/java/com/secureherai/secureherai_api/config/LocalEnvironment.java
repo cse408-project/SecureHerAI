@@ -29,6 +29,8 @@ public class LocalEnvironment implements EnvironmentPostProcessor, Ordered {
             load(".local/safety.env", values);
             load(".env", values);
             load(".env.local", values);
+            values.compute("SPEECH_URL", (key, url) -> url == null || url.toString().isBlank()
+                    ? "http://127.0.0.1:8090" : url);
             environment.getPropertySources().addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
                     new MapPropertySource("backendDotenv", values));
         }

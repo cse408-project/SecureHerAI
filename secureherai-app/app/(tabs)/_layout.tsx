@@ -1,12 +1,13 @@
 import { useAuth } from "../../context/AuthContext";
 import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Platform, type ColorValue } from "react-native";
+import { Platform, useWindowDimensions, type ColorValue } from "react-native";
 import { palette, useDesktopWeb } from "../../components/SafetyUI";
 
 export default function TabsLayout() {
   const { user } = useAuth();
   const desktop = useDesktopWeb();
+  const compact = useWindowDimensions().width < 360;
   const icon = (name: React.ComponentProps<typeof MaterialIcons>["name"]) =>
     function TabIcon({ color, size }: { color: ColorValue | null; size: number }) { return <MaterialIcons name={name} color={typeof color === "string" ? color : palette.muted} size={size} />; };
 
@@ -14,7 +15,7 @@ export default function TabsLayout() {
     headerShown: false,
     tabBarStyle: { display: desktop ? "none" : "flex", backgroundColor: palette.paper, borderColor: palette.line,
       ...(Platform.OS === "web" && !desktop ? { height: 64, paddingTop: 4, paddingBottom: 8 } : {}) },
-    tabBarLabelStyle: { fontSize: 11, lineHeight: 15, fontWeight: "600" },
+    tabBarLabelStyle: { fontSize: compact ? 10 : 11, letterSpacing: compact ? -0.25 : 0, lineHeight: 15, fontWeight: "600" },
     tabBarActiveTintColor: palette.accent,
     tabBarInactiveTintColor: palette.muted,
     tabBarActiveBackgroundColor: palette.pale,

@@ -37,6 +37,17 @@ export function Panel({ children, style }: React.PropsWithChildren<{ style?: Sty
   return <View style={[styles.panel, style]}>{children}</View>;
 }
 
+export function EmptyState({ icon, title, message, children }: React.PropsWithChildren<{
+  icon: SafetyIcon; title: string; message: string;
+}>) {
+  return <Panel style={styles.empty}>
+    <IconTile icon={icon} />
+    <Text accessibilityRole="header" aria-level={2} style={[styles.heading, styles.center]}>{title}</Text>
+    <Text style={[styles.body, styles.center, { maxWidth: 440 }]}>{message}</Text>
+    {children}
+  </Panel>;
+}
+
 export function Dialog({ visible, title, onClose, children }: React.PropsWithChildren<{
   visible: boolean; title: string; onClose: () => void;
 }>) {
@@ -53,10 +64,20 @@ export function Dialog({ visible, title, onClose, children }: React.PropsWithChi
   </Modal>;
 }
 
-export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, style, secureTextEntry, ...props }: TextInputProps & { label: string }) {
+  const [visible, setVisible] = React.useState(false);
+  const password = !!secureTextEntry;
   return <View style={styles.fieldGroup}>
     <Text style={styles.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} placeholderTextColor={palette.muted} {...props} style={[styles.field, style]} />
+    <View>
+      <TextInput accessibilityLabel={label} placeholderTextColor={palette.muted}
+        {...(password ? { autoCapitalize: "none", autoCorrect: false, secureTextEntry: !visible } as const : {})}
+        {...props} style={[styles.field, password && { paddingRight: 48 }, style]} />
+      {password && <Pressable accessibilityRole="button" accessibilityLabel={(visible ? "Hide " : "Show ") + label.toLowerCase()}
+        onPress={() => setVisible(previous => !previous)} style={styles.reveal}>
+        <MaterialIcons aria-hidden name={visible ? "visibility-off" : "visibility"} size={21} color={palette.accent} />
+      </Pressable>}
+    </View>
   </View>;
 }
 
@@ -66,19 +87,27 @@ export function SafetySwitch(props: Pick<SwitchProps, "accessibilityLabel" | "va
     thumbColor={Platform.OS !== "web" && props.value ? palette.accent : palette.muted} />;
 }
 
+export function Preference({ label, ...props }: Omit<React.ComponentProps<typeof SafetySwitch>, "accessibilityLabel"> & { label: string }) {
+  return <View style={styles.preference}>
+    <Text style={[styles.label, { flex: 1 }]}>{label}</Text>
+    <SafetySwitch accessibilityLabel={label} {...props} />
+  </View>;
+}
+
 export function Action({ title, onPress, disabled, primary, variant, icon, selected, style }: {
   title: string; onPress: () => void; disabled?: boolean; primary?: boolean; selected?: boolean;
-  variant?: "primary" | "secondary" | "danger" | "quiet"; icon?: SafetyIcon; style?: StyleProp<ViewStyle>;
+  variant?: "primary" | "secondary" | "danger" | "quiet" | "destructive"; icon?: SafetyIcon; style?: StyleProp<ViewStyle>;
 }) {
   const kind = variant ?? (primary ? "primary" : "secondary");
+  const destructive = kind === "destructive";
   const solid = kind === "primary" || kind === "danger";
   return <Pressable accessibilityRole="button" accessibilityLabel={title}
     accessibilityState={{ disabled, selected: Platform.OS === "web" ? undefined : selected }}
     aria-pressed={Platform.OS === "web" ? selected : undefined} onPress={onPress} disabled={disabled}
     style={({ pressed }) => [styles.action, styles[kind], selected && styles.selected,
       pressed && styles.pressed, disabled && styles.disabled, style]}>
-    {icon ? <MaterialIcons aria-hidden name={icon} size={18} color={solid ? palette.paper : palette.accent} /> : null}
-    <Text style={[styles.actionText, solid && styles.solidText]}>{title}</Text>
+    {icon ? <MaterialIcons aria-hidden name={icon} size={18} color={solid ? palette.paper : destructive ? palette.danger : palette.accent} /> : null}
+    <Text style={[styles.actionText, solid && styles.solidText, destructive && { color: palette.danger }]}>{title}</Text>
   </Pressable>;
 }
 
@@ -89,6 +118,11 @@ export function IconTile({ icon, danger }: { icon: SafetyIcon; danger?: boolean 
 }
 
 export const styles = StyleSheet.create({
+  center: { textAlign: "center" },
+  empty: { paddingVertical: 32, alignItems: "center", gap: 10 },
+  preference: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 44 },
+  reveal: { position: "absolute", right: 1, top: 1, width: 44, height: 44, justifyContent: "center", alignItems: "center" },
+  destructive: { backgroundColor: palette.paper, borderColor: palette.dangerLine },
   safe: { flex: 1, backgroundColor: palette.background },
   scroll: { flexGrow: 1, paddingHorizontal: 18, paddingTop: 22, paddingBottom: 32 },
   desktopScroll: { paddingHorizontal: 36, paddingTop: 36, paddingBottom: 48 },
@@ -100,12 +134,12 @@ export const styles = StyleSheet.create({
   heading: { fontSize: 20, lineHeight: 26, fontWeight: "700", color: palette.ink, letterSpacing: -0.35 },
   body: { fontSize: 15, lineHeight: 23, color: palette.muted },
   label: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: palette.ink },
-  panel: { backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, borderRadius: 14, padding: 20, gap: 14, minWidth: 0 },
+  panel: { backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, borderRadius: 16, padding: 20, gap: 14, minWidth: 0 },
   dialogOverlay: { flex: 1, justifyContent: "center", alignItems: "center", padding: 16, backgroundColor: "#21113f80" },
   dialog: { maxHeight: "94%", width: "100%", maxWidth: 480, borderRadius: 14,
     overflow: "hidden", backgroundColor: palette.paper },
   dialogContent: { padding: 22, gap: 16 },
-  action: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderRadius: 8, flexDirection: "row", gap: 8,
+  action: { maxWidth: "100%", minHeight: 44, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderRadius: 8, flexDirection: "row", gap: 8,
     justifyContent: "center", alignItems: "center", borderColor: "transparent" },
   actionText: { color: palette.accent, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center", flexShrink: 1 },
   secondary: { backgroundColor: palette.paper, borderColor: palette.line },
@@ -116,9 +150,9 @@ export const styles = StyleSheet.create({
   selected: { backgroundColor: palette.pale, borderColor: palette.accent },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.8 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  row: { maxWidth: "100%", flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   fieldGroup: { gap: 6, flexShrink: 1, minWidth: 0 },
-  field: { minHeight: 46, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: palette.line, borderRadius: 8, color: palette.ink, backgroundColor: palette.paper, fontSize: 15 },
+  field: { minWidth: 0, minHeight: 46, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: palette.line, borderRadius: 8, color: palette.ink, backgroundColor: palette.paper, fontSize: 16 },
   error: { fontSize: 14, lineHeight: 21, color: palette.danger },
   iconTile: { width: 42, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: palette.pale },
   dangerTile: { backgroundColor: palette.dangerTile },

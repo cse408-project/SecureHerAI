@@ -3,6 +3,7 @@ package com.secureherai.secureherai_api.controller;
 import com.secureherai.secureherai_api.service.AlertLocationService;
 import com.secureherai.secureherai_api.service.EmergencyIdentity;
 import com.secureherai.secureherai_api.service.NidScanner;
+import com.secureherai.secureherai_api.service.LocalDocumentOcr;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -24,11 +25,13 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class EmergencyProfileController {
     private final NidScanner scanner;
+    private final LocalDocumentOcr ocr;
     private final JdbcTemplate db;
     private final EmergencyIdentity identity;
     private final AlertLocationService locations;
 
-    public EmergencyProfileController(JdbcTemplate db, EmergencyIdentity identity, AlertLocationService locations, NidScanner scanner) {
+    public EmergencyProfileController(JdbcTemplate db, EmergencyIdentity identity, AlertLocationService locations, NidScanner scanner, LocalDocumentOcr ocr) {
+        this.ocr = ocr;
         this.scanner = scanner;
         this.db = db;
         this.identity = identity;
@@ -77,13 +80,21 @@ public class EmergencyProfileController {
         var result = details(UUID.fromString(principal.getName()));
         result.put("nidAvailable", identity.available());
         result.put("cloudScan",scanner.enabled());
+        result.put("localScan",ocr.enabled());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
     }
 
     @PostMapping(value = "/user/emergency-profile/scan", consumes = "multipart/form-data")
     public ResponseEntity<?> scan(@RequestParam("file") MultipartFile file, @RequestParam(defaultValue="false") boolean consent) throws java.io.IOException {
         if (!identity.available()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "NID storage is unavailable.");
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("nid", scanner.scan(file,consent)));
+        if (!ocr.enabled()) return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("nid", scanner.scan(file,consent)));
+        scanner.validateImage(file);
+        byte[] bytes=file.getBytes();
+        String type=NidScanner.imageType(bytes);
+        String number=scanner.compare(bytes,type,false,consent).nid();
+        if (number.isEmpty()) number=ocr.read(bytes,type).nid();
+        if (number.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No clear number returned. Enter it manually.");
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("nid",number));
     }
 
     @PutMapping("/user/emergency-profile")
