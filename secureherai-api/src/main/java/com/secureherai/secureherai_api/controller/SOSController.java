@@ -3,7 +3,18 @@ package com.secureherai.secureherai_api.controller;
 import com.secureherai.secureherai_api.dto.sos.SOSAlertResponseDto;
 import com.secureherai.secureherai_api.dto.sos.SOSCancelAlertRequestDto;
 import com.secureherai.secureherai_api.dto.sos.SOSTextCommandRequestDto;
-import com.secureherai.secureherai_api.dto.sos.SOSVoiceUrlCommandRequestDto;
+import com.secureherai.secureherai_api.dto.sos.LocationDto;
+import com.secureherai.secureherai_api.service.SpeechRecognitionService;
+import com.secureherai.secureherai_api.service.ContactSmsService;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
+import java.security.Principal;
+import java.time.Instant;
 import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.enums.AlertStatus;
 import com.secureherai.secureherai_api.service.JwtService;
@@ -33,67 +44,99 @@ public class SOSController {
 
     private final SOSService sosService;
     private final JwtService jwtService;
+    private final SpeechRecognitionService speech;
+    private final com.secureherai.secureherai_api.service.AlertDeliveryService delivery;
+    private final com.secureherai.secureherai_api.repository.AlertRepository alertRepository;
 
-    /**
-     * Process voice command from URL and create an alert if keyword is detected
-     * 
-     * POST /api/sos/voice-command
-     */
-    @PostMapping("/voice-command")
-    public ResponseEntity<SOSAlertResponseDto> processVoiceCommand(
-            @RequestHeader("Authorization") String authHeader,
-            @RequestBody @Valid SOSVoiceUrlCommandRequestDto requestDto) {
+    public record ManualAlert(@NotNull UUID requestId, @Valid LocationDto location, UUID expectedOwner,
+                              @Size(max = 500) List<@NotNull @Pattern(regexp = "\\+8801[3-9]\\d{8}") String> deviceSmsRecipients) {}
 
-        try {
-            // Extract token and validate
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(new SOSAlertResponseDto(false, "Authentication token is invalid or expired"));
-            }
-
-            // Extract user ID from token
-            UUID userId = jwtService.extractUserId(token);
-            log.info("Processing voice command from URL for user: {}", userId);
-
-            // Process the voice command
-            Alert alert = sosService.processVoiceCommandFromUrl(
-                    userId,
-                    requestDto.getAudioUrl(),
-                    requestDto.getLocation());
-
-            // If no alert was created (no keywords detected), return appropriate response
-            if (alert == null) {
-                return ResponseEntity.ok(new SOSAlertResponseDto(
-                        false,
-                        "Alert not triggered. No emergency keywords detected in the audio."));
-            }
-
-            // Return success response with the created alert including all fields
-            return ResponseEntity.status(HttpStatus.CREATED).body(new SOSAlertResponseDto(
-                    true,
-                    "SOS Alert triggered successfully",
-                    alert.getId(),
-                    alert.getUserId(),
-                    alert.getLatitude(),
-                    alert.getLongitude(),
-                    alert.getAddress(),
-                    alert.getTriggerMethod(),
-                    alert.getAlertMessage(),
-                    alert.getAudioRecording(),
-                    alert.getTriggeredAt(),
-                    alert.getStatus().getValue(),
-                    alert.getVerificationStatus(),
-                    alert.getCanceledAt(),
-                    alert.getResolvedAt()));
-
-        } catch (Exception e) {
-            log.error("Error processing voice command from URL", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new SOSAlertResponseDto(
-                            false,
-                            "Error processing voice command: " + e.getMessage()));
+    @PostMapping("/manual")
+    public ResponseEntity<SOSAlertResponseDto> createManualAlert(Principal principal, @Valid @RequestBody ManualAlert request) {
+        UUID owner = UUID.fromString(principal.getName());
+        if (request.expectedOwner() != null && !owner.equals(request.expectedOwner())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The signed-in account changed. Confirm a new SOS to send from this account.");
         }
+        return alertCreated(request.deviceSmsRecipients() == null || request.deviceSmsRecipients().isEmpty()
+                ? sosService.createManualAlert(owner, request.requestId(), request.location())
+                : sosService.createManualAlert(owner, request.requestId(), request.location(), request.deviceSmsRecipients()));
+    }
+
+    public record DeviceSmsReceipt(@NotNull @Pattern(regexp = "\\+8801[3-9]\\d{8}") String phone,
+                                   @NotNull ContactSmsService.DeviceResult result) {}
+
+    @PostMapping("/alerts/{alertId}/device-sms")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reportDeviceSms(@PathVariable UUID alertId, Principal principal, @Valid @RequestBody DeviceSmsReceipt receipt) {
+        sosService.reportDeviceSms(alertId, UUID.fromString(principal.getName()), receipt.phone(), receipt.result());
+    }
+
+    public record InitialLocation(boolean attached) {}
+
+    @PutMapping("/alerts/{alertId}/initial-location")
+    public InitialLocation attachInitialLocation(@PathVariable UUID alertId, Principal principal,
+            @Valid @RequestBody LocationDto location) {
+        return new InitialLocation(sosService.attachInitialLocation(alertId, UUID.fromString(principal.getName()), location));
+    }
+
+    @PostMapping("/voice-arming/{requestId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void armVoice(Principal principal, @PathVariable UUID requestId) {
+        sosService.armVoice(UUID.fromString(principal.getName()), requestId);
+    }
+
+    @DeleteMapping("/voice-arming/{requestId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void disarmVoice(Principal principal, @PathVariable UUID requestId) {
+        sosService.disarmVoice(UUID.fromString(principal.getName()), requestId);
+    }
+
+    @PostMapping(value = "/voice-command", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SOSAlertResponseDto> processVoiceCommand(
+            Principal principal, @RequestPart MultipartFile audio, @RequestParam UUID requestId,
+            @RequestParam(defaultValue = "auto") String language,
+            @RequestParam(required = false) @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
+            @RequestParam(required = false) @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude,
+            @RequestParam(required = false) Instant observedAt,
+            @RequestParam(required = false) BigDecimal accuracyMeters) {
+        if ((latitude == null) != (longitude == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide both coordinates or omit location.");
+        }
+        UUID userId = UUID.fromString(principal.getName());
+        var existing = sosService.findAttempt(userId, requestId);
+        if (existing.isPresent()) {
+            return alertCreated(existing.get());
+        }
+        sosService.requireVoiceArmed(userId, requestId);
+        var location = latitude == null ? null : new LocationDto(latitude, longitude, null, observedAt, accuracyMeters);
+        var alert = sosService.processArmedVoiceTranscript(userId, requestId, speech.transcribe(audio, language), location);
+        return alert == null
+                ? ResponseEntity.ok(new SOSAlertResponseDto(false, "SOS phrase not recognized. Try again or use manual SOS."))
+                : alertCreated(alert);
+    }
+
+    public record VoicePractice(boolean recognized) {}
+
+    @PostMapping(value = "/voice-practice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public VoicePractice practiceVoicePhrase(Principal principal, @RequestPart MultipartFile audio,
+            @RequestParam(defaultValue = "auto") String language) {
+        UUID userId = UUID.fromString(principal.getName());
+        return new VoicePractice(sosService.matchesVoicePhrase(userId, speech.transcribe(audio, language)));
+    }
+
+    @GetMapping("/alerts/{alertId}/delivery")
+    public java.util.List<com.secureherai.secureherai_api.service.AlertDeliveryService.DeliveryCount> deliveryStatus(
+            @PathVariable UUID alertId, Principal principal) {
+        alertRepository.findByIdAndUserId(alertId, UUID.fromString(principal.getName()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return delivery.status(alertId);
+    }
+
+    private ResponseEntity<SOSAlertResponseDto> alertCreated(Alert alert) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(new SOSAlertResponseDto(
+                true, "SOS recorded", alert.getId(), alert.getUserId(), alert.getLatitude(), alert.getLongitude(),
+                alert.getAddress(), alert.getTriggerMethod(), alert.getAlertMessage(), null, alert.getTriggeredAt(),
+                alert.getStatus().getValue(), alert.getVerificationStatus(), alert.getCanceledAt(), alert.getResolvedAt()));
     }
 
     /**
@@ -184,52 +227,13 @@ public class SOSController {
 
             return ResponseEntity.ok(Map.of(
                     "success", true,
-                    "alerts", alerts));
+                    "alerts", alerts,
+                    "timelines", delivery.timelines(userId)));
 
         } catch (Exception e) {
             log.error("Error retrieving user alerts", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("success", false, "message", "Error retrieving alerts: " + e.getMessage()));
-        }
-    }
-
-    /**
-     * Get all active alerts (only for responders)
-     * 
-     * GET /api/sos/active-alerts
-     */
-    @GetMapping("/all-alerts")
-    public ResponseEntity<?> getActiveAlerts(@RequestHeader("Authorization") String authHeader) {
-        try {
-            // Extract token and validate
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(Map.of("success", false, "message", "Authentication token is invalid or expired"));
-            }
-
-            // Check if user is a responder
-            String role = jwtService.extractRole(token);
-            if (!"RESPONDER".equals(role)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("success", false, "message", "Only responders can access this endpoint"));
-            }
-
-            // Extract user ID from token (for logging)
-            UUID userId = jwtService.extractUserId(token);
-            log.info("Responder {} requesting all active alerts", userId);
-
-            // Get all active alerts
-            List<Alert> activeAlerts = sosService.getAllAlerts();
-
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "alerts", activeAlerts));
-
-        } catch (Exception e) {
-            log.error("Error retrieving active alerts", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("success", false, "message", "Error retrieving active alerts: " + e.getMessage()));
         }
     }
 
@@ -320,6 +324,8 @@ public class SOSController {
 
             return ResponseEntity.ok(result);
 
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (IllegalArgumentException e) {
             log.error("Invalid alert ID format: {}", alertId, e);
             return ResponseEntity.badRequest()
@@ -531,55 +537,13 @@ public class SOSController {
         }
     }
 
-    /**
-     * Poke alert - Send notification to more nearby responders
-     * Limited to MAX_RESPONDERS (2) pokes per alert
-     * 
-     * POST /api/sos/alerts/{alertId}/poke
-     */
     @PostMapping("/alerts/{alertId}/poke")
-    public ResponseEntity<Map<String, Object>> pokeAlert(
-            @RequestHeader("Authorization") String authHeader,
-            @PathVariable String alertId) {
-
-        try {
-            // Extract token and validate
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(Map.of(
-                                "success", false,
-                                "error", "Authentication token is invalid or expired"));
-            }
-
-            // Get user ID from token
-            UUID userId = jwtService.extractUserId(token);
-
-            // Poke the alert
-            Map<String, Object> result = sosService.pokeAlert(UUID.fromString(alertId), userId);
-
-            if (result.containsKey("error")) {
-                int statusCode = (int) result.getOrDefault("statusCode", 400);
-                return ResponseEntity.status(statusCode)
-                        .body(Map.of(
-                                "success", false,
-                                "error", result.get("error")));
-            }
-
-            return ResponseEntity.ok(result);
-
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid input: {}", e.getMessage(), e);
-            return ResponseEntity.badRequest()
-                    .body(Map.of(
-                            "success", false,
-                            "error", e.getMessage()));
-        } catch (Exception e) {
-            log.error("Error poking alert: {}", alertId, e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of(
-                            "success", false,
-                            "error", "Error poking alert: " + e.getMessage()));
+    public ResponseEntity<Map<String, Object>> pokeAlert(Principal principal, @PathVariable UUID alertId) {
+        Map<String, Object> result = sosService.pokeAlert(alertId, UUID.fromString(principal.getName()));
+        if (result.containsKey("error")) {
+            return ResponseEntity.status((int) result.getOrDefault("statusCode", 400))
+                    .body(Map.of("success", false, "error", result.get("error")));
         }
+        return ResponseEntity.ok(result);
     }
 }

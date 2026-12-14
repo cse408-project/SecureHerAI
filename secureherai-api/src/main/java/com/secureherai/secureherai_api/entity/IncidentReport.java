@@ -47,6 +47,9 @@ public class IncidentReport {
     
     @Column(nullable = false)
     private Boolean anonymous = false;
+
+    @Column(name = "author_attribution", nullable = false)
+    private boolean authorAttribution;
     
     @Column(nullable = false)
     private String status = "submitted"; // submitted, under_review, resolved
@@ -181,6 +184,9 @@ public class IncidentReport {
     public void setAnonymous(Boolean anonymous) {
         this.anonymous = anonymous;
     }
+
+    public boolean isAuthorAttribution() { return authorAttribution; }
+    public void setAuthorAttribution(boolean authorAttribution) { this.authorAttribution = authorAttribution; }
     
     public String getStatus() {
         return status;

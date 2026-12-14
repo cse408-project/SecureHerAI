@@ -1,1565 +1,398 @@
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Switch,
-  ScrollView,
-  ActivityIndicator,
-  Image,
-  TextInput,
-  Modal,
-} from "react-native";
-import { useAlert } from "../../context/AlertContext";
-import { MaterialIcons } from "@expo/vector-icons";
-import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "../../context/AuthContext";
-import ApiService from "../../services/api";
-import Header from "../../components/Header";
+import { AccountRole } from "../../components/AccountRole";
+import { VerificationLink } from "../../components/Verification";
+import SafetySetup from "../../components/SafetySetup";
+import { useCallback, useRef, useState } from "react";
+import { AppState, Platform, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { Action, Dialog, Field, IconTile, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../../components/SafetyUI";
 import DatePicker from "../../components/DatePicker";
-import ResponderFields from "../../components/ResponderFields";
-import NotificationModal from "../../components/NotificationModal";
-import cloudinaryService from "../../services/cloudinary";
+import LocationSelectionModal from "../../components/LocationSelectionModal";
+import MediaImage from "../../components/MediaImage";
+import { useAlert } from "../../context/AlertContext";
+import { useAuth } from "../../context/AuthContext";
+import api from "../../services/api";
+import media from "../../services/media";
+import pushDelivery from "../../services/pushNotificationService";
+import type { User } from "../../types/auth";
+import { directSmsSetup, enableDirectSms, syncTrustedContacts } from "../../services/deviceSos";
+import { androidSmsRelayStatus, pairAndroidSmsRelay, unlinkAndroidSmsRelay } from "../../services/androidSmsRelay";
+import type { NearbyPreferences } from "../../services/nearby";
 
-interface UserProfile {
-  userId: string;
-  fullName: string;
-  email: string;
-  phoneNumber?: string;
-  profilePicture?: string;
-  dateOfBirth?: string;
-  // Current location fields (now directly on User entity)
-  currentLatitude?: number;
-  currentLongitude?: number;
-  lastLocationUpdate?: string;
-  settings?: {
-    emailAlerts: boolean;
-    smsAlerts: boolean;
-    pushNotifications: boolean;
-    sosKeyword: string;
-  };
-  notificationPreferences?: {
-    emailAlerts: boolean;
-    smsAlerts: boolean;
-    pushNotifications: boolean;
-  };
-  role?: string;
-  responderInfo?: {
-    responderType: string;
-    badgeNumber: string;
-    branchName?: string;
-    address?: string;
-    // currentLatitude and currentLongitude removed from responderInfo
-    status: string;
-    active: boolean;
-  };
-}
+type Profile = User & { deletionRequiresPassword?: boolean };
+type Preferences = {
+  emailAlerts: boolean;
+  smsAlerts: boolean;
+  pushNotifications: boolean;
+  sosKeyword: string;
+};
+type PreferenceKey = "emailAlerts" | "smsAlerts" | "pushNotifications";
+type Draft = {
+  fullName: string; phoneNumber: string; dateOfBirth: string; profilePicture: string;
+  status?: string;
+  currentLatitude?: number; currentLongitude?: number;
+};
+const preferenceLabels = [
+  ["emailAlerts", "Email trusted contacts during SOS"],
+  ["smsAlerts", "Text trusted contacts during SOS"],
+  ["pushNotifications", "Push notifications"],
+] as const;
+const deletionPhrase = "DELETE MY ACCOUNT";
 
 export default function SettingsScreen() {
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [smsAlerts, setSmsAlerts] = useState(true);
-  const [pushNotifications, setPushNotifications] = useState(true);
-  const [sosKeyword, setSosKeyword] = useState("help");
-  const [showSosKeywordModal, setShowSosKeywordModal] = useState(false);
-  const [newSosKeyword, setNewSosKeyword] = useState("");
-  const [sosKeywordPassword, setSosKeywordPassword] = useState("");
-  const [isUpdatingSosKeyword, setIsUpdatingSosKeyword] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showFullProfileModal, setShowFullProfileModal] = useState(false);
-  const [profilePictureUrl, setProfilePictureUrl] = useState("");
-  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
-  const [showImagePickerModal, setShowImagePickerModal] = useState(false);
+  const desktop = useDesktopWeb();
+  const { user, logout, checkAuthState, firebaseEnabled, initiateGoogleLogin } = useAuth();
+  const { showConfirmAlert } = useAlert();
+  const [profile, setProfile] = useState<Profile>();
+  const [preferences, setPreferences] = useState<Preferences>();
+  const [nearby, setNearby] = useState<NearbyPreferences>();
+  const [draft, setDraft] = useState<Draft>();
+  const [pickingLocation, setPickingLocation] = useState(false);
+  const [photo, setPhoto] = useState("");
+  const [newPhrase, setNewPhrase] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sim, setSim] = useState<Awaited<ReturnType<typeof directSmsSetup>>>();
+  const [smsRelay, setSmsRelay] = useState<Awaited<ReturnType<typeof androidSmsRelayStatus>>>();
+  const isBusy = useRef(false);
 
-  // Full profile edit state
-  const [editProfile, setEditProfile] = useState({
-    fullName: "",
-    phoneNumber: "",
-    dateOfBirth: "",
-    profilePicture: "",
-    // Responder fields
-    status: "",
-    responderType: "",
-    badgeNumber: "",
-    branchName: "",
-    address: "",
-    currentLatitude: null as number | null,
-    currentLongitude: null as number | null,
-  });
-
-  // Add errors state for ResponderFields
-  const [errors, setErrors] = useState({
-    responderType: "",
-    badgeNumber: "",
-    branchName: "",
-    address: "",
-    currentLatitude: "",
-    currentLongitude: "",
-  });
-
-  const { showAlert, showConfirmAlert } = useAlert();
-  const { logout } = useAuth();
-
-  const loadUserProfile = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const response = await ApiService.getUserProfile();
-      if (response.success && response.data) {
-        setProfile(response.data);
-      }
-    } catch (error) {
-      console.error("Failed to load user profile:", error);
-      showAlert("Error", "Failed to load profile data", "error");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [showAlert]);
-
-  const loadNotificationPreferences = useCallback(async () => {
-    try {
-      const response = await ApiService.getSettings();
-      if (response.success && response.data && response.data.settings) {
-        const settings = response.data.settings;
-        setEmailAlerts(settings.emailAlerts);
-        setSmsAlerts(settings.smsAlerts);
-        setPushNotifications(settings.pushNotifications);
-        setSosKeyword(settings.sosKeyword || "help");
-      } else {
-        // If no settings exist, keep defaults
-        console.log("No settings found, using defaults");
-      }
-    } catch (error) {
-      console.error("Failed to load settings:", error);
-      // Keep defaults if loading fails
-    }
+  const load = useCallback(async () => {
+    const [profileResult, settingsResult] = await Promise.allSettled([
+      api.request<{ data: Profile }>("/user/profile"),
+      api.request<{ settings: Preferences }>("/settings"),
+    ]);
+    if (profileResult.status === "fulfilled") setProfile(profileResult.value.data);
+    if (settingsResult.status === "fulfilled") setPreferences(settingsResult.value.settings);
+    void api.request<NearbyPreferences>("/nearby/preferences").then(setNearby).catch(() => {});
+    void directSmsSetup().then(setSim).catch(() => {});
+    void androidSmsRelayStatus().then(setSmsRelay).catch(() => {});
+    setError(profileResult.status === "rejected" || settingsResult.status === "rejected" ? "Some settings could not be loaded." : "");
   }, []);
 
-  useEffect(() => {
-    loadUserProfile();
-    loadNotificationPreferences();
-  }, [loadUserProfile, loadNotificationPreferences]);
+  useFocusEffect(useCallback(() => {
+    void load();
+    if (Platform.OS !== "android") return;
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void directSmsSetup().then(setSim).catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [load]));
 
-  const updateNotificationSettings = async (
-    type: "emailAlerts" | "smsAlerts" | "pushNotifications",
-    value: boolean
-  ) => {
+  async function change(task: () => Promise<void>) {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
     try {
-      // Create the preferences object with current values and the updated value
-      const preferences = {
-        emailAlerts: type === "emailAlerts" ? value : emailAlerts,
-        smsAlerts: type === "smsAlerts" ? value : smsAlerts,
-        pushNotifications:
-          type === "pushNotifications" ? value : pushNotifications,
-      };
-
-      const response = await ApiService.updateNotificationPreferences(
-        preferences
-      );
-      if (response.success) {
-        // Update local state
-        switch (type) {
-          case "emailAlerts":
-            setEmailAlerts(value);
-            break;
-          case "smsAlerts":
-            setSmsAlerts(value);
-            break;
-          case "pushNotifications":
-            setPushNotifications(value);
-            break;
-        }
-        showAlert("Success", "Notification preferences updated", "success");
-      } else {
-        showAlert(
-          "Error",
-          response.error || "Failed to update notification settings",
-          "error"
-        );
-        // Revert the change if it failed
-        switch (type) {
-          case "emailAlerts":
-            setEmailAlerts(!value);
-            break;
-          case "smsAlerts":
-            setSmsAlerts(!value);
-            break;
-          case "pushNotifications":
-            setPushNotifications(!value);
-            break;
-        }
-      }
-    } catch (error) {
-      console.error("Failed to update notification settings:", error);
-      showAlert("Error", "Failed to update notification settings", "error");
-
-      // Revert the change if it failed
-      switch (type) {
-        case "emailAlerts":
-          setEmailAlerts(!value);
-          break;
-        case "smsAlerts":
-          setSmsAlerts(!value);
-          break;
-        case "pushNotifications":
-          setPushNotifications(!value);
-          break;
-      }
-    }
-  };
-
-  const updateProfilePicture = async (url: string) => {
-    try {
-      const trimmedUrl = url.trim();
-
-      // Basic client-side URL validation
-      if (
-        trimmedUrl &&
-        !trimmedUrl.startsWith("http://") &&
-        !trimmedUrl.startsWith("https://")
-      ) {
-        showAlert(
-          "Invalid URL",
-          "Profile picture URL must start with http:// or https://",
-          "error"
-        );
-        return;
-      }
-
-      setIsUpdatingProfile(true);
-      const updateData = {
-        profilePicture: trimmedUrl,
-      };
-
-      const response = await ApiService.updateProfile(updateData);
-      if (response.success) {
-        // Update local state
-        setProfile((prev) =>
-          prev ? { ...prev, profilePicture: trimmedUrl } : prev
-        );
-        setShowEditModal(false);
-        setProfilePictureUrl("");
-        showAlert(
-          "Success",
-          "Profile picture updated successfully!",
-          "success"
-        );
-      } else {
-        showAlert(
-          "Error",
-          response.message || "Failed to update profile picture",
-          "error"
-        );
-      }
-    } catch (error) {
-      console.error("Failed to update profile picture:", error);
-      showAlert("Error", "Failed to update profile picture", "error");
+      await task();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save changes.");
     } finally {
-      setIsUpdatingProfile(false);
+      isBusy.current = false;
+      setBusy(false);
     }
-  };
-
-  const handleImageUpload = () => {
-    setShowImagePickerModal(true);
-  };
-
-  const handleCameraUpload = async () => {
-    try {
-      setIsUploadingImage(true);
-      showAlert("Info", "Opening camera...", "info");
-
-      const result = await cloudinaryService.takePhotoWithCamera();
-
-      if (result && !result.canceled && result.assets && result.assets[0]) {
-        const imageUri = result.assets[0].uri;
-        await uploadImageToCloudinary(imageUri);
-      } else {
-        showAlert("Info", "Photo capture was cancelled", "info");
-      }
-    } catch (error) {
-      console.error("Camera upload error:", error);
-      showAlert("Error", "Failed to take photo. Please try again.", "error");
-    } finally {
-      setIsUploadingImage(false);
-    }
-  };
-
-  const handleGalleryUpload = async () => {
-    try {
-      setIsUploadingImage(true);
-      showAlert("Info", "Opening gallery...", "info");
-
-      const result = await cloudinaryService.pickImageFromGallery();
-
-      if (result && !result.canceled && result.assets && result.assets[0]) {
-        const imageUri = result.assets[0].uri;
-        await uploadImageToCloudinary(imageUri);
-      } else {
-        showAlert("Info", "Image selection was cancelled", "info");
-      }
-    } catch (error) {
-      console.error("Gallery upload error:", error);
-      showAlert(
-        "Error",
-        "Failed to pick image from gallery. Please try again.",
-        "error"
-      );
-    } finally {
-      setIsUploadingImage(false);
-    }
-  };
-
-  const uploadImageToCloudinary = async (imageUri: string) => {
-    try {
-      setIsUpdatingProfile(true);
-      showAlert("Uploading", "Uploading image to Cloudinary...", "info");
-
-      const uploadResult = await cloudinaryService.uploadProfilePicture(
-        imageUri
-      );
-
-      if (uploadResult.success && uploadResult.url) {
-        await updateProfilePicture(uploadResult.url);
-        showAlert(
-          "Success",
-          "Profile picture uploaded successfully!",
-          "success"
-        );
-      } else {
-        showAlert(
-          "Error",
-          uploadResult.error || "Failed to upload image",
-          "error"
-        );
-      }
-    } catch (error) {
-      console.error("Upload to Cloudinary error:", error);
-      showAlert("Error", "Failed to upload image. Please try again.", "error");
-    } finally {
-      setIsUpdatingProfile(false);
-    }
-  };
-
-  const handleEditProfile = () => {
-    // Show options for updating profile picture
-    handleImageUpload();
-  };
-
-  const handleFullProfileEdit = () => {
-    if (profile) {
-      setEditProfile({
-        fullName: profile.fullName || "",
-        phoneNumber: profile.phoneNumber || "",
-        dateOfBirth: profile.dateOfBirth || "",
-        profilePicture: profile.profilePicture || "",
-        status: profile.responderInfo?.status || "",
-        responderType: profile.responderInfo?.responderType || "",
-        badgeNumber: profile.responderInfo?.badgeNumber || "",
-        branchName: profile.responderInfo?.branchName || "",
-        address: profile.responderInfo?.address || "",
-        currentLatitude: profile.currentLatitude || null,
-        currentLongitude: profile.currentLongitude || null,
-      });
-      setErrors({
-        responderType: "",
-        badgeNumber: "",
-        branchName: "",
-        address: "",
-        currentLatitude: "",
-        currentLongitude: "",
-      });
-      setShowFullProfileModal(true);
-    }
-  };
-
-  const updateFullProfile = async () => {
-    if (!editProfile.fullName.trim()) {
-      showAlert("Error", "Full name is required", "error");
-      return;
-    }
-
-    if (!editProfile.phoneNumber.trim()) {
-      showAlert("Error", "Phone number is required", "error");
-      return;
-    }
-
-    // Validate responder fields if they exist
-    const isResponder = profile?.responderInfo !== null;
-    if (isResponder) {
-      const newErrors: any = {};
-
-      if (!editProfile.responderType.trim()) {
-        newErrors.responderType = "Responder type is required";
-      }
-      if (!editProfile.badgeNumber.trim()) {
-        newErrors.badgeNumber = "Badge number is required";
-      }
-
-      // Check if there are any validation errors
-      if (Object.keys(newErrors).length > 0) {
-        setErrors(newErrors);
-        showAlert("Error", "Please fix the validation errors", "error");
-        return;
-      }
-    }
-
-    try {
-      setIsUpdatingProfile(true);
-      const updateData: any = {
-        fullName: editProfile.fullName.trim(),
-        phoneNumber: editProfile.phoneNumber.trim(),
-        dateOfBirth: editProfile.dateOfBirth.trim(),
-        profilePicture: editProfile.profilePicture.trim(),
-        emailAlerts: emailAlerts,
-        smsAlerts: smsAlerts,
-        pushNotifications: pushNotifications,
-      };
-
-      // Add responder fields if user is a responder
-      if (isResponder) {
-        updateData.status = editProfile.status || "AVAILABLE";
-        updateData.responderType = editProfile.responderType.trim();
-        updateData.badgeNumber = editProfile.badgeNumber.trim();
-        if (editProfile.branchName.trim()) {
-          updateData.branchName = editProfile.branchName.trim();
-        }
-        if (editProfile.address.trim()) {
-          updateData.address = editProfile.address.trim();
-        }
-        if (editProfile.currentLatitude !== null) {
-          updateData.currentLatitude = editProfile.currentLatitude;
-        }
-        if (editProfile.currentLongitude !== null) {
-          updateData.currentLongitude = editProfile.currentLongitude;
-        }
-      }
-
-      const response = await ApiService.updateProfile(updateData);
-      if (response.success) {
-        // Update local state
-        setProfile((prev) =>
-          prev
-            ? {
-                ...prev,
-                fullName: updateData.fullName,
-                phoneNumber: updateData.phoneNumber,
-                dateOfBirth: updateData.dateOfBirth,
-                profilePicture: updateData.profilePicture,
-                responderInfo: isResponder
-                  ? {
-                      ...prev.responderInfo!,
-                      status: updateData.status,
-                      responderType: updateData.responderType,
-                      badgeNumber: updateData.badgeNumber,
-                      branchName: updateData.branchName,
-                      address: updateData.address,
-                      currentLatitude: updateData.currentLatitude,
-                      currentLongitude: updateData.currentLongitude,
-                    }
-                  : prev.responderInfo,
-              }
-            : prev
-        );
-        setShowFullProfileModal(false);
-        showAlert("Success", "Profile updated successfully!", "success");
-      } else {
-        showAlert(
-          "Error",
-          response.message || "Failed to update profile",
-          "error"
-        );
-      }
-    } catch (error) {
-      console.error("Failed to update profile:", error);
-      showAlert("Error", "Failed to update profile", "error");
-    } finally {
-      setIsUpdatingProfile(false);
-    }
-  };
-
-  const handleLogout = () => {
-    // Use our platform-agnostic alert system
-    showConfirmAlert(
-      "Logout",
-      "Are you sure you want to logout?",
-      executeLogout,
-      undefined,
-      "warning"
-    );
-  };
-
-  const executeLogout = async () => {
-    try {
-      await logout();
-      // Protected routes will handle redirection automatically
-    } catch (error) {
-      console.error("Logout error:", error);
-      showAlert("Error", "Failed to log out. Please try again.", "error");
-    }
-  };
-
-  // Delete Account functionality
-  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
-  const [deleteAccountData, setDeleteAccountData] = useState({
-    password: "",
-    confirmationText: "",
-  });
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-
-  const handleDeleteAccount = () => {
-    setShowDeleteAccountModal(true);
-  };
-
-  const executeDeleteAccount = async () => {
-    if (deleteAccountData.confirmationText !== "DELETE MY ACCOUNT") {
-      showAlert(
-        "Error",
-        'Please type exactly "DELETE MY ACCOUNT" to confirm',
-        "error"
-      );
-      return;
-    }
-
-    // For regular users (non-OAuth), password is required
-    if (!deleteAccountData.password) {
-      showAlert("Error", "Password is required", "error");
-      return;
-    }
-
-    try {
-      setIsDeletingAccount(true);
-      const response = await ApiService.deleteAccount(
-        deleteAccountData.password,
-        deleteAccountData.confirmationText
-      );
-
-      if (response.success) {
-        showAlert(
-          "Account Deleted",
-          "Your account has been permanently deleted.",
-          "success"
-        );
-        setShowDeleteAccountModal(false);
-        // Clear form
-        setDeleteAccountData({ password: "", confirmationText: "" });
-        // Logout user after successful deletion
-        await logout();
-      } else {
-        showAlert(
-          "Error",
-          response.error || "Failed to delete account",
-          "error"
-        );
-      }
-    } catch (error) {
-      console.error("Delete account error:", error);
-      showAlert(
-        "Error",
-        "Failed to delete account. Please try again.",
-        "error"
-      );
-    } finally {
-      setIsDeletingAccount(false);
-    }
-  };
-
-  const updateSosKeyword = async () => {
-    if (!newSosKeyword.trim()) {
-      showAlert("Error", "SOS keyword cannot be empty", "error");
-      return;
-    }
-
-    if (newSosKeyword.trim().length < 2) {
-      showAlert(
-        "Error",
-        "SOS keyword must be at least 2 characters long",
-        "error"
-      );
-      return;
-    }
-
-    try {
-      setIsUpdatingSosKeyword(true);
-      const response = await ApiService.updateSosKeyword(
-        newSosKeyword.trim(),
-        sosKeywordPassword
-      );
-
-      if (response.success) {
-        setSosKeyword(newSosKeyword.trim());
-        setShowSosKeywordModal(false);
-        setNewSosKeyword("");
-        setSosKeywordPassword("");
-        showAlert("Success", "SOS keyword updated successfully", "success");
-      } else {
-        showAlert(
-          "Error",
-          response.error || "Failed to update SOS keyword",
-          "error"
-        );
-      }
-    } catch (error) {
-      console.error("Failed to update SOS keyword:", error);
-      showAlert("Error", "Failed to update SOS keyword", "error");
-    } finally {
-      setIsUpdatingSosKeyword(false);
-    }
-  };
-
-  const openSosKeywordModal = () => {
-    setNewSosKeyword(sosKeyword);
-    setSosKeywordPassword("");
-    setShowSosKeywordModal(true);
-  };
-
-  if (isLoading) {
-    return (
-      <View className="flex-1 bg-[#FFE4D6] max-w-screen-md mx-auto w-full">
-        <Header
-          title="Settings"
-          onNotificationPress={() => setShowNotifications(true)}
-          showNotificationDot={false}
-        />
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#67082F" />
-          <Text className="mt-2 text-[#67082F]">Loading profile...</Text>
-        </View>
-      </View>
-    );
   }
 
-  return (
-    <View className="flex-1 bg-[#FFE4D6] max-w-screen-md mx-auto w-full">
-      <Header
-        title="Settings"
-        onNotificationPress={() => setShowNotifications(true)}
-        showNotificationDot={false}
-      />
+  function editProfile() {
+    if (!profile) return;
+    setError("");
+    setPhoto("");
+    setDraft({
+      fullName: profile.fullName, phoneNumber: profile.phoneNumber ?? "", dateOfBirth: profile.dateOfBirth ?? "",
+      profilePicture: profile.profilePicture ?? "",
+      status: profile.responderInfo?.status,
+      currentLatitude: profile.currentLatitude, currentLongitude: profile.currentLongitude,
+    });
+  }
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        className="flex-1 p-4" 
-        contentContainerStyle={{ paddingBottom: 120 }} 
-      >
-        {/* Profile Section */}
-        <View className="bg-white rounded-lg p-4 mb-4 shadow-sm">
-          <Text className="text-lg font-bold text-[#67082F] mb-4">
-            Profile Information
-          </Text>
+  function pickPhoto(camera: boolean) {
+    void change(async () => {
+      const result = await (camera ? media.takePhotoWithCamera() : media.pickImageFromGallery());
+      if (result.success && result.assets[0]) setPhoto(result.assets[0].uri);
+      else if (!result.success && !result.canceled) throw new Error(result.error ?? "Could not select a photo.");
+    });
+  }
 
-          <View className="flex-row items-start mb-4">
-            {profile?.profilePicture ? (
-              <Image
-                source={{ uri: profile.profilePicture }}
-                className="w-20 h-20 rounded-full"
-                style={{ backgroundColor: "#67082F10" }}
-                onError={() => {
-                  console.log(
-                    "Failed to load profile image:",
-                    profile.profilePicture
-                  );
-                }}
-              />
-            ) : (
-              <View className="w-20 h-20 bg-[#67082F]/10 rounded-full items-center justify-center">
-                <MaterialIcons name="person" size={40} color="#67082F" />
+  function saveProfile() {
+    if (!draft || !draft.fullName.trim()) return;
+    void change(async () => {
+      let reference = draft.profilePicture.trim();
+      if (photo) {
+        const upload = await media.uploadProfilePicture(photo);
+        if (!upload.success || !upload.url) throw new Error(upload.error ?? "Could not upload the profile photo.");
+        reference = upload.url;
+        setDraft({ ...draft, profilePicture: reference });
+        setPhoto("");
+      }
+      const phoneNumber = draft.phoneNumber.trim();
+      await api.request("/user/profile", { method: "PUT", body: JSON.stringify({
+        ...draft, fullName: draft.fullName.trim(), phoneNumber: phoneNumber || undefined,
+        clearPhoneNumber: !phoneNumber && Boolean(profile?.phoneNumber),
+        dateOfBirth: draft.dateOfBirth || undefined, profilePicture: reference,
+      }) });
+      setDraft(undefined);
+      await checkAuthState?.();
+      await load();
+      setNotice("Profile saved.");
+    });
+  }
+
+  function updatePreference(key: PreferenceKey, value: boolean) {
+    if (!preferences) return;
+    void change(async () => {
+      const next = { ...preferences, [key]: value };
+      const { emailAlerts, smsAlerts, pushNotifications } = next;
+      await api.request("/settings/notifications", { method: "PUT", body: JSON.stringify({ preferences: { emailAlerts, smsAlerts, pushNotifications } }) });
+      setPreferences(next);
+      setNotice("Notification preferences saved.");
+      if (key === "smsAlerts" && user && Platform.OS === "android") {
+        await syncTrustedContacts(user).catch(() => {});
+        await directSmsSetup().then(setSim).catch(() => {});
+      }
+    });
+  }
+
+  function savePhrase() {
+    const phrase = newPhrase?.trim();
+    if (!phrase) return;
+    void change(async () => {
+      await api.request("/settings/sos-keyword", { method: "PUT", body: JSON.stringify({ sosKeyword: phrase }) });
+      setPreferences((previous) => previous && ({ ...previous, sosKeyword: phrase }));
+      setNewPhrase(undefined);
+      setNotice("SOS phrase saved.");
+    });
+  }
+
+  function updateNearby(key: "shareArea" | "receiveNotices", value: boolean) {
+    if (!nearby?.available) return;
+    void change(async () => {
+      const next: NearbyPreferences = { ...nearby, [key]: value };
+      const { shareArea, receiveNotices } = next;
+      const updated = await api.request<NearbyPreferences>("/nearby/preferences", {
+        method: "PUT", body: JSON.stringify({ shareArea, receiveNotices }),
+      });
+      setNearby(updated);
+      setNotice("Nearby safety preferences saved.");
+    });
+  }
+
+  const requiresPassword = profile?.deletionRequiresPassword !== false;
+  const dialogError = error ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null;
+  const closeProfile = () => { if (!isBusy.current) { setDraft(undefined); setError(""); } };
+  const closeDeletion = () => { if (!isBusy.current) { setDeleting(false); setError(""); } };
+  const closePhrase = () => { if (!isBusy.current) { setNewPhrase(undefined); setError(""); } };
+
+  return <SafetyScreen>
+    <PageTitle title="Settings" description="Manage your profile, notifications, and account."
+      action={<Action title="Open alerts inbox" icon="notifications-none" onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } })} />} />
+    {!draft && !deleting && newPhrase === undefined ? dialogError : null}
+    {notice ? <Text style={styles.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
+    <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
+      <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
+        <Panel>
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Profile</Text>
+          {profile ? <>
+            <View style={styles.row}>
+              {profile.profilePicture ? <MediaImage source={{ uri: profile.profilePicture }} style={{ width: 55, height: 55, borderRadius: 10 }} />
+                : <IconTile icon="person-outline" />}
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.label}>{profile.fullName}</Text>
+                <Text selectable style={styles.body}>{profile.email}</Text>
               </View>
-            )}
-
-            <View className="ml-4 flex-1">
-              <Text className="font-bold text-xl text-gray-900 mb-1">
-                {profile?.fullName || "Loading..."}
-              </Text>
-              <Text className="text-gray-600 mb-1">{profile?.email || ""}</Text>
-              {profile?.phoneNumber && (
-                <Text className="text-gray-500 text-sm mb-1">
-                  📞 {profile.phoneNumber}
-                </Text>
-              )}
-              {profile?.dateOfBirth && (
-                <Text className="text-gray-500 text-sm mb-1">
-                  🎂 {new Date(profile.dateOfBirth).toLocaleDateString()}
-                </Text>
-              )}
-              {profile?.responderInfo && (
-                <View className="mt-2 p-2 bg-[#67082F]/10 rounded-lg">
-                  <Text className="text-[#67082F] text-sm font-medium">
-                    👮‍♀️ {profile.responderInfo.responderType} -{" "}
-                    {profile.responderInfo.badgeNumber}
-                  </Text>
-                  {profile.responderInfo.branchName && (
-                    <Text className="text-[#67082F] text-xs mt-1">
-                      🏢 Branch: {profile.responderInfo.branchName}
-                    </Text>
-                  )}
-                  {(profile.responderInfo.address ||
-                    (profile.currentLatitude &&
-                      profile.currentLongitude)) && (
-                    <Text className="text-[#67082F] text-xs mt-1">
-                      📍 Location:{" "}
-                      {profile.responderInfo.address ||
-                        `${profile.currentLatitude?.toFixed(
-                          6
-                        )}, ${profile.currentLongitude?.toFixed(
-                          6
-                        )}`}
-                    </Text>
-                  )}
-                  <Text
-                    className={`text-xs font-medium mt-1 ${
-                      profile.responderInfo.status === "AVAILABLE"
-                        ? "text-green-600"
-                        : profile.responderInfo.status === "BUSY"
-                        ? "text-red-600"
-                        : "text-gray-600"
-                    }`}
-                  >
-                    Status: {profile.responderInfo.status}
-                  </Text>
-                </View>
-              )}
             </View>
+            <AccountRole role={profile.role} />
+            {profile.role === "ADMIN" && <View style={styles.row}>
+              <Action title="Admin dashboard" primary icon="admin-panel-settings" onPress={() => router.push("/admin")} />
+            </View>}
+            <VerificationLink key={profile.fullName + profile.dateOfBirth} admin={user?.role === "ADMIN"} />
+            {profile.phoneNumber ? <Text style={styles.body}>Phone · {profile.phoneNumber}</Text> : null}
+            {profile.dateOfBirth ? <Text style={styles.body}>Date of birth · {profile.dateOfBirth}</Text> : null}
+            {profile.responderInfo ? <Text style={styles.body}>Responder status · {profile.responderInfo.status.toLowerCase().replaceAll("_", " ")}</Text> : null}
+            <View style={styles.row}><Action title="Emergency profile" icon="medical-services" onPress={() => router.push("/emergency-profile")} />
+              <Action title="Home and saved places" icon="home" onPress={() => router.push("/places/manage")} />
+              <Action title="Edit profile" icon="edit" disabled={busy} onPress={editProfile} /></View>
+          </> : <Text style={styles.body}>{error ? "Profile unavailable." : "Loading profile..."}</Text>}
+        </Panel>
+        <Panel>
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Account</Text>
+          <View style={styles.row}>
+            <Action title="Link Google account" icon="link" disabled={busy || !firebaseEnabled} onPress={() => {
+              void change(async () => { await initiateGoogleLogin(true); });
+            }} />
+            <Action title="Sign out" icon="logout" disabled={busy} onPress={() =>
+              showConfirmAlert("Sign out", "Sign out of SecureHerAI?", () => { void change(logout); })} />
+            <Action title="Delete account" icon="delete-outline" variant="danger" disabled={busy || !profile} onPress={() => {
+              setPassword(""); setConfirmation(""); setError(""); setDeleting(true);
+            }} />
           </View>
-
-          {/* Profile Actions */}
-          <View className="space-y-2">
-            <TouchableOpacity
-              className="flex-row items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200"
-              onPress={handleFullProfileEdit}
-            >
-              <View className="flex-row items-center">
-                <MaterialIcons name="edit" size={20} color="#3B82F6" />
-                <Text className="text-blue-700 font-semibold ml-3">
-                  Edit Full Profile
-                </Text>
-              </View>
-              <MaterialIcons name="chevron-right" size={24} color="#67082F" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              className="flex-row items-center justify-between p-3 bg-purple-50 rounded-lg border border-purple-200"
-              style={{
-                backgroundColor: "#F3E8FF",
-                borderColor: "#C084FC",
-                borderWidth: 2,
-                elevation: 2,
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.1,
-                shadowRadius: 4,
-              }}
-              onPress={handleEditProfile}
-              activeOpacity={0.7}
-            >
-              <View className="flex-row items-center">
-                <MaterialIcons name="photo-camera" size={20} color="#8B5CF6" />
-                <Text className="text-purple-700 font-semibold ml-3">
-                  Update Profile Picture
-                </Text>
-              </View>
-              <MaterialIcons name="chevron-right" size={24} color="#67082F" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Notification Settings */}
-        <View className="bg-white rounded-lg shadow-sm mb-4">
-          <Text className="p-4 font-bold text-lg border-b border-gray-100">
-            Notifications
-          </Text>
-
-          <TouchableOpacity className="p-4 flex-row items-center justify-between border-b border-gray-100">
-            <View className="flex-row items-center">
-              <MaterialIcons
-                name="email"
-                size={24}
-                color="#67082F"
-                className="mr-3"
-              />
-              <Text className="text-gray-800 ml-3">Email Alerts</Text>
-            </View>
-            <Switch
-              value={emailAlerts}
-              onValueChange={(value) =>
-                updateNotificationSettings("emailAlerts", value)
-              }
-              trackColor={{ false: "#767577", true: "#67082F" }}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity className="p-4 flex-row items-center justify-between border-b border-gray-100">
-            <View className="flex-row items-center">
-              <MaterialIcons
-                name="sms"
-                size={24}
-                color="#67082F"
-                className="mr-3"
-              />
-              <Text className="text-gray-800 ml-3">SMS Alerts</Text>
-            </View>
-            <Switch
-              value={smsAlerts}
-              onValueChange={(value) =>
-                updateNotificationSettings("smsAlerts", value)
-              }
-              trackColor={{ false: "#767577", true: "#67082F" }}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity className="p-4 flex-row items-center justify-between">
-            <View className="flex-row items-center">
-              <MaterialIcons
-                name="notifications"
-                size={24}
-                color="#67082F"
-                className="mr-3"
-              />
-              <Text className="text-gray-800 ml-3">Push Notifications</Text>
-            </View>
-            <Switch
-              value={pushNotifications}
-              onValueChange={(value) =>
-                updateNotificationSettings("pushNotifications", value)
-              }
-              trackColor={{ false: "#767577", true: "#67082F" }}
-            />
-          </TouchableOpacity>
-        </View>
-
-        {/* SOS Keyword Setting - Hidden for Responders */}
-        {!profile?.responderInfo && (
-          <>
-            <Text className="text-lg font-semibold text-gray-800 mb-3 mt-6">
-              Emergency Settings
-            </Text>
-            <View className="bg-white rounded-lg shadow-sm">
-              <TouchableOpacity
-                className="p-4 flex-row items-center justify-between"
-                onPress={openSosKeywordModal}
-              >
-                <View className="flex-row items-center">
-                  <MaterialIcons
-                    name="crisis-alert"
-                    size={24}
-                    color="#67082F"
-                    className="mr-3"
-                  />
-                  <View className="ml-3">
-                    <Text className="text-gray-800 font-medium">SOS Keyword</Text>
-                    <Text className="text-gray-500 text-sm">
-                      Current: &quot;{sosKeyword}&quot;
-                    </Text>
-                  </View>
-                </View>
-                <MaterialIcons name="chevron-right" size={24} color="#67082F" />
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
-
-        {/* Additional Options */}
-        <View className="bg-white rounded-lg shadow-sm">
-          <TouchableOpacity
-            className="p-4 flex-row items-center justify-between border-b border-gray-100"
-            onPress={() =>
-              showAlert("Info", "Privacy Policy feature coming soon!", "info")
-            }
-          >
-            <View className="flex-row items-center">
-              <MaterialIcons name="security" size={24} color="#67082F" />
-              <Text className="text-gray-800 ml-3">Privacy Policy</Text>
-            </View>
-            <MaterialIcons name="chevron-right" size={24} color="#67082F" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            className="p-4 flex-row items-center justify-between border-b border-gray-100"
-            onPress={() =>
-              showAlert("Info", "Help & Support feature coming soon!", "info")
-            }
-          >
-            <View className="flex-row items-center">
-              <MaterialIcons name="help-outline" size={24} color="#67082F" />
-              <Text className="text-gray-800 ml-3">Help & Support</Text>
-            </View>
-            <MaterialIcons name="chevron-right" size={24} color="#67082F" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            className="p-4 flex-row items-center justify-between"
-            onPress={handleDeleteAccount}
-          >
-            <View className="flex-row items-center">
-              <MaterialIcons name="delete-forever" size={24} color="#DC2626" />
-              <Text className="text-red-600 ml-3">Delete Account</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            className="p-4 flex-row items-center justify-between"
-            onPress={handleLogout}
-          >
-            <View className="flex-row items-center">
-              <MaterialIcons name="logout" size={24} color="#67082F" />
-              <Text className="text-gray-800 ml-3">Logout</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-
-      {/* Profile Picture Edit Modal */}
-      <Modal
-        visible={showEditModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowEditModal(false)}
-      >
-        <View className="flex-1 bg-black/50 items-center justify-center p-4">
-          <View className="bg-white rounded-lg p-6 w-full max-w-sm">
-            <Text className="text-lg font-bold mb-4 text-center">
-              Update Profile Picture
-            </Text>
-
-            {/* Current profile picture preview */}
-            <View className="items-center mb-4">
-              {profilePictureUrl ? (
-                <Image
-                  source={{ uri: profilePictureUrl }}
-                  className="w-20 h-20 rounded-full"
-                  style={{ backgroundColor: "#67082F10" }}
-                  onError={() => {
-                    showAlert(
-                      "Error",
-                      "Invalid image URL. Please check the URL and try again.",
-                      "error"
-                    );
-                  }}
-                />
-              ) : (
-                <View className="w-20 h-20 bg-[#67082F]/10 rounded-full items-center justify-center">
-                  <MaterialIcons name="person" size={40} color="#67082F" />
-                </View>
-              )}
-            </View>
-
-            {/* Camera and Gallery Options */}
-            <View className="flex-row space-x-2 mb-4">
-              <TouchableOpacity
-                className="flex-1 bg-blue-50 rounded-lg p-3 border border-blue-200"
-                onPress={() => {
-                  setShowEditModal(false);
-                  handleCameraUpload();
-                }}
-                disabled={isUploadingImage}
-              >
-                <View className="flex-row items-center justify-center">
-                  {isUploadingImage ? (
-                    <ActivityIndicator size="small" color="#3B82F6" />
-                  ) : (
-                    <>
-                      <MaterialIcons
-                        name="photo-camera"
-                        size={20}
-                        color="#3B82F6"
-                      />
-                      <Text className="text-blue-700 font-medium ml-2">
-                        Camera
-                      </Text>
-                    </>
-                  )}
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                className="flex-1 bg-green-50 rounded-lg p-3 border border-green-200"
-                onPress={() => {
-                  setShowEditModal(false);
-                  handleGalleryUpload();
-                }}
-                disabled={isUploadingImage}
-              >
-                <View className="flex-row items-center justify-center">
-                  {isUploadingImage ? (
-                    <ActivityIndicator size="small" color="#10B981" />
-                  ) : (
-                    <>
-                      <MaterialIcons
-                        name="photo-library"
-                        size={20}
-                        color="#10B981"
-                      />
-                      <Text className="text-green-700 font-medium ml-2">
-                        Gallery
-                      </Text>
-                    </>
-                  )}
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            <Text className="text-center text-gray-500 mb-4">— or —</Text>
-
-            <Text className="text-gray-600 mb-2">Profile Picture URL:</Text>
-            <TextInput
-              className="border border-gray-300 rounded-lg p-3 mb-4"
-              placeholder="Enter image URL (https://...)"
-              value={profilePictureUrl}
-              onChangeText={setProfilePictureUrl}
-              multiline={false}
-              autoCapitalize="none"
-              keyboardType="url"
-            />
-
-            <Text className="text-xs text-gray-500 mb-2">
-              Enter a valid image URL (JPEG, PNG, GIF, etc.) that starts with
-              http:// or https://
-            </Text>
-
-            <Text className="text-xs text-blue-600 mb-4">
-              Example:
-              https://images.unsplash.com/photo-1494790108755-2616b612c5b0?w=150&h=150&fit=crop&crop=face
-            </Text>
-
-            <View className="flex-row space-x-2 mb-4">
-              <TouchableOpacity
-                className="flex-1 bg-gray-200 rounded-lg p-3"
-                onPress={() => {
-                  setShowEditModal(false);
-                  setProfilePictureUrl("");
-                }}
-                disabled={isUpdatingProfile}
-              >
-                <Text className="text-center text-gray-700">Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                className="flex-1 bg-red-500 rounded-lg p-3"
-                onPress={() => updateProfilePicture("")}
-                disabled={isUpdatingProfile}
-              >
-                {isUpdatingProfile ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-center text-white">Remove</Text>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                className="flex-1 bg-[#67082F] rounded-lg p-3"
-                onPress={() => updateProfilePicture(profilePictureUrl)}
-                disabled={isUpdatingProfile || !profilePictureUrl.trim()}
-              >
-                {isUpdatingProfile ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-center text-white">Update</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Full Profile Edit Modal */}
-      <Modal
-        visible={showFullProfileModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowFullProfileModal(false)}
-      >
-        <View className="flex-1 bg-black/50 items-center justify-center p-4">
-          <View className="bg-white rounded-lg p-6 w-full max-w-md max-h-4/5 flex-1">
-            <Text className="text-xl font-bold mb-4 text-center text-[#67082F]">
-              Edit Profile
-            </Text>
-
-            <ScrollView
-              className="flex-1"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 20 }}
-            >
-              {/* Profile Picture Preview */}
-              <View className="items-center mb-6">
-                {editProfile.profilePicture ? (
-                  <Image
-                    source={{ uri: editProfile.profilePicture }}
-                    className="w-24 h-24 rounded-full"
-                    style={{ backgroundColor: "#67082F10" }}
-                    onError={() => {
-                      showAlert(
-                        "Error",
-                        "Invalid profile picture URL",
-                        "error"
-                      );
-                    }}
-                  />
-                ) : (
-                  <View className="w-24 h-24 bg-[#67082F]/10 rounded-full items-center justify-center">
-                    <MaterialIcons name="person" size={48} color="#67082F" />
-                  </View>
-                )}
-              </View>
-
-              {/* Full Name */}
-              <View className="mb-4">
-                <Text className="text-sm font-medium text-gray-700 mb-2">
-                  Full Name *
-                </Text>
-                <TextInput
-                  className="border border-gray-300 rounded-lg p-3 bg-white text-gray-900"
-                  placeholder="Enter your full name"
-                  value={editProfile.fullName}
-                  onChangeText={(value) =>
-                    setEditProfile((prev) => ({ ...prev, fullName: value }))
+        </Panel>
+        <Panel>
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Responder access</Text>
+          <Text style={styles.body}>{user?.role === "ADMIN" ? "Verify staff applications before granting access to SOS invitations."
+            : user?.role === "RESPONDER" ? "Open the responder inbox to set your duty status and manage response requests."
+            : "Police, medical, fire, security, and other response staff can apply using their work credentials."}</Text>
+          <View style={styles.row}><Action title={user?.role === "ADMIN" ? "Review responder applications"
+            : user?.role === "RESPONDER" ? "Open responder inbox" : "Apply or check status"} icon="badge"
+            onPress={() => router.push(user?.role === "RESPONDER" ? { pathname: "/(tabs)/sos", params: { view: "response" } } : "/responder-access")} /></View>
+        </Panel>
+      </View>
+      <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
+        <Panel>
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Notification preferences</Text>
+          {preferences ? preferenceLabels.map(([key, label]) => <View key={key} style={[styles.pageTitle, { minHeight: 42 }]}>
+            <Text style={styles.label}>{label}</Text>
+            <SafetySwitch accessibilityLabel={label} value={preferences[key]} disabled={busy}
+              onValueChange={(value) => updatePreference(key, value)} />
+          </View>) : <Text style={styles.body}>{error ? "Preferences unavailable." : "Loading notification preferences..."}</Text>}
+          {preferences?.smsAlerts && <>
+            <Text style={styles.body}>Add Bangladeshi mobile numbers in Trusted contacts and enable automatic texts for each recipient.</Text>
+            {Platform.OS === "android" && <Text style={styles.body}>Offline texts use this phone’s SMS SIM. Cellular SMS service and any required carrier credit still apply.</Text>}
+            {sim?.supported && sim.simReady && sim.savedRecipients !== null && <Text style={styles.body} accessibilityLiveRegion="polite">
+              {sim.savedRecipients === 0 ? "No recipients are saved for offline texts. Enable at least one trusted contact." :
+                `Default SMS SIM available. ${sim.savedRecipients} ${sim.savedRecipients === 1 ? "number saved" : "numbers saved"} on this phone for offline SOS.`}
+            </Text>}
+            {sim?.supported && sim.simReady && sim.savedRecipients === null && <Text style={styles.body}>
+              Sync contacts while online before relying on offline texts.
+            </Text>}
+            {!sim?.supported && !smsRelay?.phone &&
+              <Text style={styles.body}>Link a phone with a default SMS SIM in the Android app to send automatic texts.</Text>}
+            <View style={styles.row}>
+              <Action title="Manage trusted contacts" icon="group" disabled={busy} onPress={() => router.push("/(tabs)/contacts")} />
+              {sim?.supported && <Action title={sim.simReady ? "Sync offline contacts" : "Enable SMS from this phone"} icon="sms" disabled={busy}
+                onPress={() => { void change(async () => {
+                  if (!sim.simReady && !await enableDirectSms()) {
+                    setNotice("Allow SMS access and choose a default SMS SIM in Android settings.");
+                    return;
                   }
-                  autoCapitalize="words"
-                />
-              </View>
-
-              {/* Phone Number */}
-              <View className="mb-4">
-                <Text className="text-sm font-medium text-gray-700 mb-2">
-                  Phone Number *
-                </Text>
-                <TextInput
-                  className="border border-gray-300 rounded-lg p-3 bg-white text-gray-900"
-                  placeholder="Enter your phone number"
-                  value={editProfile.phoneNumber}
-                  onChangeText={(value) =>
-                    setEditProfile((prev) => ({ ...prev, phoneNumber: value }))
-                  }
-                  keyboardType="phone-pad"
-                />
-              </View>
-
-              {/* Date of Birth */}
-              <DatePicker
-                label="Date of Birth"
-                value={editProfile.dateOfBirth}
-                onDateChange={(date) =>
-                  setEditProfile((prev) => ({ ...prev, dateOfBirth: date }))
-                }
-                placeholder="Select your birth date"
-              />
-
-              {/* Profile Picture URL */}
-              <View className="mb-6">
-                <Text className="text-sm font-medium text-gray-700 mb-2">
-                  Profile Picture URL
-                </Text>
-                <TextInput
-                  className="border border-gray-300 rounded-lg p-3 bg-white text-gray-900"
-                  placeholder="Enter image URL (https://...)"
-                  value={editProfile.profilePicture}
-                  onChangeText={(value) =>
-                    setEditProfile((prev) => ({
-                      ...prev,
-                      profilePicture: value,
-                    }))
-                  }
-                  autoCapitalize="none"
-                  keyboardType="url"
-                />
-                <Text className="text-xs text-gray-500 mt-1">
-                  Enter a valid image URL starting with http:// or https://
-                </Text>
-              </View>
-
-              {/* Responder Fields - Only show if user is a responder */}
-              {profile?.responderInfo && (
-                <>
-                  <View className="mb-4 p-4 bg-[#67082F]/5 rounded-lg border border-[#67082F]/20">
-                    <Text className="text-base font-semibold text-[#67082F] mb-3">
-                      👮‍♀️ Responder Information
-                    </Text>
-
-                    {/* Responder Status */}
-                    <View className="mb-4">
-                      <Text className="text-sm font-medium text-gray-700 mb-2">
-                        Status
-                      </Text>
-                      <View className="border border-gray-300 rounded-lg bg-white">
-                        <View className="p-3">
-                          <TouchableOpacity
-                            className={`p-3 rounded-lg ${
-                              editProfile.status === "AVAILABLE"
-                                ? "bg-green-100 border-2 border-green-500"
-                                : "bg-gray-100"
-                            }`}
-                            onPress={() =>
-                              setEditProfile((prev) => ({
-                                ...prev,
-                                status: "AVAILABLE",
-                              }))
-                            }
-                          >
-                            <Text
-                              className={`text-center font-semibold ${
-                                editProfile.status === "AVAILABLE"
-                                  ? "text-green-700"
-                                  : "text-gray-600"
-                              }`}
-                            >
-                              🟢 Available
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            className={`p-3 rounded-lg mt-2 ${
-                              editProfile.status === "BUSY"
-                                ? "bg-red-100 border-2 border-red-500"
-                                : "bg-gray-100"
-                            }`}
-                            onPress={() =>
-                              setEditProfile((prev) => ({
-                                ...prev,
-                                status: "BUSY",
-                              }))
-                            }
-                          >
-                            <Text
-                              className={`text-center font-semibold ${
-                                editProfile.status === "BUSY"
-                                  ? "text-red-700"
-                                  : "text-gray-600"
-                              }`}
-                            >
-                              🔴 Busy
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            className={`p-3 rounded-lg mt-2 ${
-                              editProfile.status === "OFF_DUTY"
-                                ? "bg-gray-200 border-2 border-gray-500"
-                                : "bg-gray-100"
-                            }`}
-                            onPress={() =>
-                              setEditProfile((prev) => ({
-                                ...prev,
-                                status: "OFF_DUTY",
-                              }))
-                            }
-                          >
-                            <Text
-                              className={`text-center font-semibold ${
-                                editProfile.status === "OFF_DUTY"
-                                  ? "text-gray-700"
-                                  : "text-gray-600"
-                              }`}
-                            >
-                              ⚫ Off Duty
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Responder Information */}
-                    <ResponderFields
-                      formData={editProfile}
-                      onFieldChange={(field, value) => {
-                        setEditProfile((prev) => ({
-                          ...prev,
-                          [field]: value,
-                        }));
-                        // Clear error when user starts typing
-                        if (errors[field as keyof typeof errors]) {
-                          setErrors((prev) => ({
-                            ...prev,
-                            [field]: "",
-                          }));
-                        }
-                      }}
-                      errors={errors}
-                    />
-                  </View>
-                </>
-              )}
-            </ScrollView>
-
-            {/* Action Buttons - Fixed at bottom */}
-            <View className="flex-row space-x-3 mt-4 pt-4 border-t border-gray-200">
-              <TouchableOpacity
-                className="flex-1 bg-gray-200 rounded-lg p-4"
-                onPress={() => setShowFullProfileModal(false)}
-                disabled={isUpdatingProfile}
-              >
-                <Text className="text-center text-gray-700 font-semibold">
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                className="flex-1 bg-[#67082F] rounded-lg p-4"
-                onPress={updateFullProfile}
-                disabled={isUpdatingProfile}
-              >
-                {isUpdatingProfile ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-center text-white font-semibold">
-                    Save Changes
-                  </Text>
-                )}
-              </TouchableOpacity>
+                  if (user) await syncTrustedContacts(user);
+                  const updated = await directSmsSetup();
+                  setSim(updated);
+                  setNotice(updated.savedRecipients === null ? "The offline contact list could not be synced. Try again online." :
+                    "Offline contacts synced.");
+                }); }} />}
             </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Delete Account Modal */}
-      <Modal
-        visible={showDeleteAccountModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowDeleteAccountModal(false)}
-      >
-        <View className="flex-1 bg-black/50 items-center justify-center p-4">
-          <View className="bg-white rounded-lg p-6 w-full max-w-sm">
-            <Text className="text-lg font-bold mb-4 text-center text-red-600">
-              Delete Account
-            </Text>
-
-            <Text className="text-gray-600 mb-4 text-center">
-              This action cannot be undone. All your data will be permanently
-              deleted.
-            </Text>
-
-            {/* Password field - always show for now since we simplified the logic */}
-            <View className="mb-4">
-              <Text className="text-gray-700 mb-2">Enter your password:</Text>
-              <TextInput
-                className="border border-gray-300 rounded-lg p-3"
-                placeholder="Password (leave empty for Google accounts)"
-                secureTextEntry
-                value={deleteAccountData.password}
-                onChangeText={(text) =>
-                  setDeleteAccountData((prev) => ({ ...prev, password: text }))
-                }
-              />
+          </>}
+          {preferences?.smsAlerts && smsRelay && !smsRelay.available && !smsRelay.phone &&
+            <Text style={styles.body}>Online texts require Android notification delivery and phone linking on the server.</Text>}
+          {(smsRelay?.available || smsRelay?.phone) && <View style={{ gap: 8 }}>
+            <Text style={styles.label}>Automatic Android texts</Text>
+            <Text style={styles.body}>{smsRelay.phone ? `${smsRelay.phone} is linked${smsRelay.thisPhone ? " (this phone)" : ""}.` :
+              "Link an Android phone in its SecureHerAI settings to send SOS texts for web and Android."}</Text>
+            {smsRelay.phone && !smsRelay.available && <Text style={styles.body}>Linked SMS delivery is currently unavailable.</Text>}
+            <View style={styles.row}>
+              {smsRelay.available && !smsRelay.thisPhone && sim?.supported && <Action
+                title={smsRelay.phone ? "Replace with this phone" : "Link this phone"} icon="link"
+                disabled={busy || !preferences?.smsAlerts || !sim.simReady || !sim.savedRecipients} onPress={() => {
+                  void change(async () => {
+                    setSmsRelay(await pairAndroidSmsRelay());
+                    setNotice("This phone can now send SOS texts, including for web alerts.");
+                  });
+                }} />}
+              {smsRelay.phone && <Action title="Unlink phone" icon="link-off" disabled={busy} onPress={() => {
+                void change(async () => {
+                  await unlinkAndroidSmsRelay();
+                  setSmsRelay(await androidSmsRelayStatus());
+                  setNotice("Phone unlinked.");
+                });
+              }} />}
             </View>
-
-            <View className="mb-4">
-              <Text className="text-gray-700 mb-2">
-                Type &quot;DELETE MY ACCOUNT&quot; to confirm:
-              </Text>
-              <TextInput
-                className="border border-gray-300 rounded-lg p-3"
-                placeholder="DELETE MY ACCOUNT"
-                value={deleteAccountData.confirmationText}
-                onChangeText={(text) =>
-                  setDeleteAccountData((prev) => ({
-                    ...prev,
-                    confirmationText: text,
-                  }))
-                }
-              />
-            </View>
-
-            <View className="flex-row space-x-3">
-              <TouchableOpacity
-                className="flex-1 bg-gray-200 rounded-lg p-4"
-                onPress={() => {
-                  setShowDeleteAccountModal(false);
-                  setDeleteAccountData({ password: "", confirmationText: "" });
-                }}
-                disabled={isDeletingAccount}
-              >
-                <Text className="text-center text-gray-700 font-semibold">
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                className="flex-1 bg-red-600 rounded-lg p-4"
-                onPress={executeDeleteAccount}
-                disabled={isDeletingAccount}
-              >
-                {isDeletingAccount ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-center text-white font-semibold">
-                    Delete Account
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Image Picker Modal */}
-      <Modal
-        visible={showImagePickerModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowImagePickerModal(false)}
-      >
-        <View className="flex-1 bg-black/50 items-center justify-center p-4">
-          <View className="bg-white rounded-lg p-6 w-full max-w-sm">
-            <Text className="text-lg font-bold mb-4 text-center text-[#67082F]">
-              Select Image Source
-            </Text>
-            <Text className="text-gray-600 text-center mb-6">
-              Choose how you want to add your profile picture
-            </Text>
-
-            {/* Camera Option */}
-            <TouchableOpacity
-              className="flex-row items-center p-4 bg-blue-50 rounded-lg border border-blue-200 mb-3"
-              onPress={() => {
-                setShowImagePickerModal(false);
-                handleCameraUpload();
-              }}
-              disabled={isUploadingImage}
-            >
-              <MaterialIcons name="photo-camera" size={24} color="#3B82F6" />
-              <Text className="text-blue-700 font-medium ml-3 flex-1">
-                Take Photo
-              </Text>
-              <MaterialIcons name="chevron-right" size={20} color="#3B82F6" />
-            </TouchableOpacity>
-
-            {/* Gallery Option */}
-            <TouchableOpacity
-              className="flex-row items-center p-4 bg-green-50 rounded-lg border border-green-200 mb-3"
-              onPress={() => {
-                setShowImagePickerModal(false);
-                handleGalleryUpload();
-              }}
-              disabled={isUploadingImage}
-            >
-              <MaterialIcons name="photo-library" size={24} color="#10B981" />
-              <Text className="text-green-700 font-medium ml-3 flex-1">
-                Gallery
-              </Text>
-              <MaterialIcons name="chevron-right" size={20} color="#10B981" />
-            </TouchableOpacity>
-
-            {/* URL Option */}
-            <TouchableOpacity
-              className="flex-row items-center p-4 bg-purple-50 rounded-lg border border-purple-200 mb-6"
-              onPress={() => {
-                setShowImagePickerModal(false);
-                setProfilePictureUrl(profile?.profilePicture || "");
-                setShowEditModal(true);
-              }}
-              disabled={isUploadingImage}
-            >
-              <MaterialIcons name="link" size={24} color="#8B5CF6" />
-              <Text className="text-purple-700 font-medium ml-3 flex-1">
-                Enter URL
-              </Text>
-              <MaterialIcons name="chevron-right" size={20} color="#8B5CF6" />
-            </TouchableOpacity>
-
-            {/* Cancel Button */}
-            <TouchableOpacity
-              className="bg-gray-200 rounded-lg p-4"
-              onPress={() => setShowImagePickerModal(false)}
-            >
-              <Text className="text-center text-gray-700 font-medium">
-                Cancel
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* SOS Keyword Modal */}
-      <Modal
-        visible={showSosKeywordModal}
-        transparent={true}
-        animationType="slide"
-      >
-        <View className="flex-1 bg-black/50 justify-center items-center">
-          <View className="bg-white rounded-lg p-6 mx-4 w-full max-w-md">
-            <Text className="text-xl font-bold text-gray-800 mb-4">
-              Update SOS Keyword
-            </Text>
-
-            <Text className="text-gray-600 mb-4">
-              This keyword will trigger emergency alerts when used in voice or
-              text commands.
-            </Text>
-
-            <Text className="text-sm font-medium text-gray-700 mb-2">
-              New SOS Keyword
-            </Text>
-            <TextInput
-              className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-4"
-              value={newSosKeyword}
-              onChangeText={setNewSosKeyword}
-              placeholder="Enter new keyword (e.g., emergency)"
-              autoCapitalize="none"
-            />
-
-            <Text className="text-sm font-medium text-gray-700 mb-2">
-              Confirm with Password (optional)
-            </Text>
-            <TextInput
-              className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-6"
-              value={sosKeywordPassword}
-              onChangeText={setSosKeywordPassword}
-              placeholder="Enter your password"
-              secureTextEntry
-            />
-
-            <View className="flex-row space-x-3">
-              <TouchableOpacity
-                className="flex-1 bg-gray-200 rounded-lg p-3"
-                onPress={() => {
-                  setShowSosKeywordModal(false);
-                  setNewSosKeyword("");
-                  setSosKeywordPassword("");
-                }}
-              >
-                <Text className="text-center text-gray-700 font-medium">
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                className="flex-1 bg-[#67082F] rounded-lg p-3"
-                onPress={updateSosKeyword}
-                disabled={isUpdatingSosKeyword}
-              >
-                {isUpdatingSosKeyword ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text className="text-center text-white font-medium">
-                    Update
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Image Upload Loading Overlay */}
-      {(isUploadingImage || isUpdatingProfile) && (
-        <Modal visible={true} transparent={true} animationType="fade">
-          <View className="flex-1 bg-black/70 items-center justify-center">
-            <View className="bg-white rounded-lg p-6 items-center">
-              <ActivityIndicator size="large" color="#67082F" />
-              <Text className="mt-4 text-lg font-semibold text-[#67082F]">
-                {isUploadingImage ? "Selecting Image..." : "Uploading Image..."}
-              </Text>
-              <Text className="mt-2 text-gray-600 text-center">
-                Please wait while we process your image
-              </Text>
-            </View>
-          </View>
-        </Modal>
-      )}
-
-      {/* Note: We've removed the custom WebAlert component since we now use the universal alert system */}
-
-      <NotificationModal
-        visible={showNotifications}
-        onClose={() => setShowNotifications(false)}
-      />
+          </View>}
+          <View style={styles.row}><Action title="Enable background notifications" icon="notifications-active" disabled={busy} onPress={() => {
+            void change(async () => {
+              const enabled = await pushDelivery.enable();
+              setNotice(enabled ? "Background notifications enabled on this device." : "Background notifications are unavailable or permission was declined.");
+            });
+          }} /></View>
+        </Panel>
+        {nearby?.available && <Panel>
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Nearby safety</Text>
+          {([
+            ["shareArea", "Share an approximate area during SOS"],
+            ["receiveNotices", "Receive nearby notices during a trip"],
+          ] as const).map(([key, label]) => <View style={styles.row} key={key}>
+            <SafetySwitch accessibilityLabel={label} value={nearby[key]} disabled={busy}
+              onValueChange={(value) => updateNearby(key, value)} />
+            <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
+          </View>)}
+        </Panel>}
+        {preferences && profile ? <Panel>
+          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
+          <Text style={styles.body}>Current phrase · {preferences.sosKeyword}</Text>
+          <View style={styles.row}><Action title="Edit SOS phrase" icon="mic-none" disabled={busy} onPress={() => {
+            setError(""); setNewPhrase(preferences.sosKeyword);
+          }} /></View>
+        </Panel> : null}
+      </View>
     </View>
-  );
+
+    <SafetySetup />
+    {draft ? <Dialog visible title="Edit profile" onClose={closeProfile}>
+      <Field label="Full name" value={draft.fullName} onChangeText={(fullName) => setDraft({ ...draft, fullName })} maxLength={100} editable={!busy} />
+      <Field label="Phone number (optional)" value={draft.phoneNumber} onChangeText={(phoneNumber) => setDraft({ ...draft, phoneNumber })}
+        keyboardType="phone-pad" maxLength={20} editable={!busy} />
+      <Text style={styles.body}>This profile field is optional. SOS texts use your Android SIM.</Text>
+      <DatePicker label="Date of birth (optional)" value={draft.dateOfBirth} onDateChange={(dateOfBirth) => {
+        if (!busy) setDraft({ ...draft, dateOfBirth });
+      }} />
+      <Field label="Profile photo URL (optional)" value={photo ? "" : draft.profilePicture} onChangeText={(profilePicture) => {
+        setPhoto(""); setDraft({ ...draft, profilePicture });
+      }} keyboardType="url" autoCapitalize="none" maxLength={500} editable={!busy} />
+      {photo || draft.profilePicture ? <MediaImage source={{ uri: photo || draft.profilePicture }} style={{ height: 115, borderRadius: 8 }} resizeMode="contain" /> : null}
+      <View style={styles.row}>
+        <Action title="Choose photo" icon="image" disabled={busy} onPress={() => pickPhoto(false)} />
+        {Platform.OS !== "web" ? <Action title="Take photo" icon="photo-camera" disabled={busy} onPress={() => pickPhoto(true)} /> : null}
+      </View>
+      {profile?.responderInfo ? <>
+        <Text style={styles.heading}>Responder profile</Text>
+        <View style={styles.row}>
+          <Text style={styles.body}>{profile.responderInfo.responderType} · {profile.responderInfo.badgeNumber}</Text>
+        </View>
+        {profile.responderInfo.branchName ? <Text style={styles.body}>{profile.responderInfo.branchName}</Text> : null}
+        <Action title="Choose work location" icon="place" disabled={busy} onPress={() => setPickingLocation(true)} />
+        <Text style={styles.label}>Availability</Text>
+        <View style={styles.row}>
+          {([["AVAILABLE", "Available"], ["BUSY", "Busy"], ["OFF_DUTY", "Off duty"]] as const).map(([status, label]) =>
+            <Action key={status} title={label} selected={draft.status === status} disabled={busy} onPress={() => setDraft({ ...draft, status })} />)}
+        </View>
+      </> : null}
+      {dialogError}
+      <View style={styles.row}>
+        <Action title={busy ? "Saving..." : "Save profile"} primary disabled={busy || !draft.fullName.trim()} onPress={saveProfile} />
+        <Action title="Cancel" disabled={busy} onPress={closeProfile} />
+      </View>
+      <LocationSelectionModal visible={pickingLocation} onClose={() => setPickingLocation(false)}
+        onLocationSelect={(point) => setDraft({ ...draft, currentLatitude: point.latitude, currentLongitude: point.longitude })} />
+    </Dialog> : null}
+
+    {newPhrase !== undefined ? <Dialog visible title="Edit SOS phrase" onClose={closePhrase}>
+      <Text style={styles.body}>Say this phrase after you start Voice SOS.</Text>
+      <Field label="SOS phrase" value={newPhrase} onChangeText={setNewPhrase} autoCapitalize="none" editable={!busy} />
+      {dialogError}
+      <View style={styles.row}>
+        <Action title={busy ? "Saving..." : "Save phrase"} primary disabled={busy || !newPhrase.trim()} onPress={savePhrase} />
+        <Action title="Cancel" disabled={busy} onPress={closePhrase} />
+      </View>
+    </Dialog> : null}
+
+    {deleting ? <Dialog visible title="Delete account" onClose={closeDeletion}>
+      <Text style={styles.body}>This permanently removes your account and its data. Type {deletionPhrase} to confirm.</Text>
+      {requiresPassword ? <Field label="Account password" value={password} onChangeText={setPassword} secureTextEntry editable={!busy} /> : null}
+      <Field label="Confirmation text" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" editable={!busy} />
+      {dialogError}
+      <View style={styles.row}>
+        <Action title={busy ? "Deleting..." : "Delete my account"} variant="danger"
+          disabled={busy || confirmation !== deletionPhrase || (requiresPassword && !password)} onPress={() => {
+            void change(async () => {
+              await api.request("/auth/delete-account", { method: "DELETE", body: JSON.stringify({ password, confirmationText: confirmation }) });
+              await logout();
+            });
+          }} />
+        <Action title="Cancel" disabled={busy} onPress={closeDeletion} />
+      </View>
+    </Dialog> : null}
+  </SafetyScreen>;
 }

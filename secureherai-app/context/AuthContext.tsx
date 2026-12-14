@@ -1,390 +1,208 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  ReactNode,
-  useCallback,
-  useRef,
-} from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as WebBrowser from "expo-web-browser";
-import * as Linking from "expo-linking";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
-
+import api, { authEvents, AUTH_EVENTS } from "../services/api";
+import { deleteBearer, readBearer, saveBearer, WEB_SESSION } from "../services/session";
+import pushNotifications from "../services/pushNotificationService";
 import {
-  AuthContextType,
-  User,
-  AuthResponse,
-  RegisterRequest,
-} from "../types/auth";
-import ApiService, { authEvents, AUTH_EVENTS } from "../services/api";
-
-// Register the URL handler for the OAuth flow
-// This ensures the app can handle the callback from OAuth
-WebBrowser.maybeCompleteAuthSession();
+  emailSignIn, emailSignUp, firebaseAuthMessage, firebaseClientConfigured, firebasePasswordReset,
+} from "../services/firebaseClient";
+import { firebaseGoogleIdToken } from "../services/firebaseGoogle";
+import { clearDeviceSos, offlineEmergencyProfile, reconcileDeviceSos, syncTrustedContacts } from "../services/deviceSos";
+import { unlinkAndroidSmsRelay } from "../services/androidSmsRelay";
+import { forgetDeviceLocation } from "../services/deviceLocation";
+import { dismissAndroidTrip } from "../services/androidTrip";
+import { AuthContextType, User } from "../types/auth";
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-interface AuthProviderProps {
-  children: ReactNode;
-}
-
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+export function AuthProvider({ children }: React.PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  
-  // Track if we're handling a 401 to prevent multiple logout attempts
-  const isHandling401Ref = useRef(false);
+  const [token, setSession] = useState<string | null>(null);
+  const [isLoading, setLoading] = useState(true);
+  const [firebaseEnabled, setFirebaseEnabled] = useState(false);
+  const [emailCodeEnabled, setEmailCodeEnabled] = useState(false);
 
-  // Handle 401 unauthorized from API - called via event emitter
-  const handleUnauthorized = useCallback(async (data: { endpoint: string }) => {
-    if (isHandling401Ref.current) {
-      console.log("AuthContext - Already handling 401, skipping");
+  const revision = useRef(0);
+  const signingOut = useRef(false);
+  const checkAuthState = useCallback(async () => {
+    if (signingOut.current) return;
+    const request = ++revision.current;
+    let bearer: string | null = null;
+    let next: User | null = null;
+    try {
+      bearer = Platform.OS === "web" ? WEB_SESSION : await readBearer();
+      if (bearer && request === revision.current) {
+        const profile = await api.getUserProfile();
+        if (request !== revision.current) return;
+        if (profile.success && profile.data) {
+          next = profile.data;
+          void syncTrustedContacts(profile.data).catch(() => {});
+        }
+      }
+    } catch {
+      if (request === revision.current && bearer && Platform.OS === "android") {
+        next = await offlineEmergencyProfile(bearer).catch(() => null);
+      }
+    }
+    if (request !== revision.current) return;
+    setUser(next);
+    setSession(next ? bearer : null);
+    setLoading(false);
+  }, []);
+
+  const setToken = useCallback(async (bearer: string) => {
+    if (Platform.OS === "android" && bearer !== await readBearer()) await clearDeviceSos().catch(() => {});
+    await saveBearer(bearer);
+    await checkAuthState();
+  }, [checkAuthState]);
+
+  const logout = useCallback(async () => {
+    if (signingOut.current) return;
+    signingOut.current = true;
+    revision.current++;
+    try {
+      if (Platform.OS === "web") await clearDeviceSos().catch(() => {});
+      await dismissAndroidTrip().catch(() => {});
+      forgetDeviceLocation();
+      if (Platform.OS === "android") await unlinkAndroidSmsRelay(true).catch(() => {});
+      await pushNotifications.deactivateToken().catch(() => {});
+      await api.logoutSession();
+    } finally {
+      await Promise.resolve(deleteBearer()).catch(() => {});
+      await clearDeviceSos().catch(() => {});
+      setUser(null);
+      setSession(null);
+      setLoading(false);
+      signingOut.current = false;
+      router.replace("/(auth)");
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const invalidateSession = () => { revision.current++; };
+    void api.request<{ enabled: boolean; emailCodeEnabled: boolean }>("/auth/firebase/config")
+      .then(({ enabled, emailCodeEnabled }) => {
+        if (!mounted) return;
+        setFirebaseEnabled(enabled && firebaseClientConfigured);
+        setEmailCodeEnabled(emailCodeEnabled);
+      }).catch(() => {});
+    void checkAuthState();
+    const expired = () => {
+      invalidateSession();
+      setLoading(false);
+      forgetDeviceLocation();
+      void Promise.resolve(deleteBearer()).catch(() => {});
+      void clearDeviceSos().catch(() => {});
+      setUser(null);
+      setSession(null);
+    };
+    authEvents.on(AUTH_EVENTS.UNAUTHORIZED, expired);
+    return () => {
+      mounted = false;
+      invalidateSession();
+      authEvents.removeListener(AUTH_EVENTS.UNAUTHORIZED, expired);
+    };
+  }, [checkAuthState]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const owner = user?.userId;
+    const reconnect = () => {
+      if (owner) void reconcileDeviceSos(owner).catch(() => {});
+      else void checkAuthState();
+    };
+    if (owner) reconnect();
+    window.addEventListener("online", reconnect);
+    const timer = owner ? window.setInterval(reconnect, 15000) : undefined;
+    return () => {
+      window.removeEventListener("online", reconnect);
+      window.clearInterval(timer);
+    };
+  }, [user?.userId, checkAuthState]);
+
+  useEffect(() => {
+    const owner = user?.userId;
+    if (Platform.OS !== "android" || !owner) return;
+    const reconnect = () => {
+      if (AppState.currentState === "active") void reconcileDeviceSos(owner).catch(() => {});
+    };
+    reconnect();
+    const appState = AppState.addEventListener("change", reconnect);
+    const timer = setInterval(reconnect, 15000);
+    return () => { appState.remove(); clearInterval(timer); };
+  }, [user?.userId]);
+
+  async function establishFirebaseSession(idToken: string) {
+    const result = await api.request<{ token?: string }>("/auth/firebase/session", {
+      method: "POST", body: JSON.stringify({ idToken }),
+    });
+    if (result.token) await setToken(result.token);
+    else await checkAuthState();
+  }
+
+  async function initiateGoogleLogin(link = false) {
+    if (!firebaseEnabled) throw new Error("Firebase sign-in is unavailable.");
+    const idToken = await firebaseGoogleIdToken();
+    if (!idToken) return;
+    if (link) {
+      await api.request<void>("/auth/firebase/link", { method: "POST", body: JSON.stringify({ idToken }) });
       return;
     }
-    
-    isHandling401Ref.current = true;
-    console.log(`AuthContext - Received 401 unauthorized from ${data.endpoint}, logging out...`);
-    
-    // Clear state immediately
-    setToken(null);
-    setUser(null);
+    await establishFirebaseSession(idToken);
+    router.replace("/(tabs)");
+  }
 
-    try {
-      await AsyncStorage.removeItem("auth_token");
-      await AsyncStorage.removeItem("user_data");
-      console.log("AuthContext - Successfully cleared storage due to 401");
-      
-      // Navigate to login page (root)
-      router.replace("/");
-    } catch (error) {
-      console.error("AuthContext - Error during 401 logout:", error);
-    }
-    
-    // Reset the flag after a delay
-    setTimeout(() => {
-      isHandling401Ref.current = false;
-    }, 5000);
-  }, []);
-
-  // Handle OAuth redirect URLs
-  const handleOAuthRedirect = useCallback(async (event: { url: string }) => {
-    try {
-      const url = event.url;
-      console.log("Deep link detected:", url);
-
-      // Parse the URL to extract token and other params
-      const urlObj = new URL(url);
-      const params = new URLSearchParams(urlObj.search);
-      const token = params.get("token");
-      const error = params.get("error");
-
-      if (error) {
-        console.error("OAuth error:", error);
-        return;
-      }
-
-      if (token) {
-        console.log("Got OAuth token, processing...");
-        const response = await handleGoogleLogin(token);
-        if (response.success) {
-          router.replace("/(tabs)");
-        }
-      }
-    } catch (e) {
-      console.error("Error handling OAuth redirect:", e);
-    }
-  }, []);
-
-  useEffect(() => {
-    checkAuthState();
-
-    // Set up URL listener for deep linking (OAuth redirects)
-    const subscription = Linking.addEventListener("url", handleOAuthRedirect);
-
-    // Listen for 401 unauthorized events from API service
-    authEvents.on(AUTH_EVENTS.UNAUTHORIZED, handleUnauthorized);
-
-    return () => {
-      subscription.remove();
-      // Remove the unauthorized event listener
-      authEvents.off(AUTH_EVENTS.UNAUTHORIZED, handleUnauthorized);
-    };
-  }, [handleOAuthRedirect, handleUnauthorized]);
-
-  useEffect(() => {
-    // Log auth state changes for debugging
-    console.log("AuthContext - Auth state changed:", {
-      isAuthenticated: !!token && !!user,
-      user,
-      token,
-    });
-  }, [user, token]);
-
-  const checkAuthState = async () => {
-    try {
-      const storedToken = await AsyncStorage.getItem("auth_token");
-      const storedUser = await AsyncStorage.getItem("user_data");
-
-      if (storedToken && storedUser) {
-        setToken(storedToken);
-        setUser(JSON.parse(storedUser));
-
-        // Optionally refresh user profile
-        try {
-          const profileResponse = await ApiService.getUserProfile();
-          if (profileResponse.success && profileResponse.data) {
-            setUser(profileResponse.data);
-            await AsyncStorage.setItem(
-              "user_data",
-              JSON.stringify(profileResponse.data)
-            );
-          }
-        } catch (error) {
-          console.error("Failed to refresh user profile:", error);
-        }
-      } else {
-        setToken(null);
-        setUser(null);
-        console.log(
-          "No auth token or user data found, setting state to unauthenticated."
-        );
-      }
-    } catch (error) {
-      console.error("Failed to check auth state:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const login = async (
-    email: string,
-    password: string
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await ApiService.login(email, password);
-      return response;
-    } catch (error) {
-      console.error("Login error:", error);
-      return {
-        success: false,
-        error: "Network error. Please try again.",
-      };
-    }
-  };
-
-  const verifyLoginCode = async (
-    email: string,
-    code: string
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await ApiService.verifyLoginCode(email, code);
-
-      if (response.success && response.token) {
-        console.log("AuthContext - Setting token and user data...");
-        await AsyncStorage.setItem("auth_token", response.token);
-        setToken(response.token);
-
-        // Create user object from response
-        const userData: User = {
-          userId: response.userId,
-          fullName: response.fullName,
-          email: email,
-          role: response.role,
-        };
-
-        console.log("AuthContext - User data:", userData);
-        setUser(userData);
-        await AsyncStorage.setItem("user_data", JSON.stringify(userData));
-        console.log("AuthContext - Auth state should now be true");
-      }
-
-      return response;
-    } catch (error) {
-      console.error("Verify login code error:", error);
-      return {
-        success: false,
-        error: "Network error. Please try again.",
-      };
-    }
-  };
-
-  const register = async (data: RegisterRequest): Promise<AuthResponse> => {
-    try {
-      const response = await ApiService.register(data);
-      return response;
-    } catch (error) {
-      console.error("Registration error:", error);
-      return {
-        success: false,
-        error: "Network error. Please try again.",
-      };
-    }
-  };
-
-  // Method to handle Google OAuth authentication
-  const handleGoogleLogin = async (token: string): Promise<AuthResponse> => {
-    try {
-      if (token) {
-        // Validate the token with the backend
-        const response = await ApiService.handleGoogleAuthToken(token);
-
-        if (!response.success) {
-          return response;
-        }
-
-        // Save token
-        await AsyncStorage.setItem("auth_token", token);
-        setToken(token);
-
-        // Create user object from the response
-        const userData: User = {
-          userId: response.userId,
-          fullName: response.fullName || "Google User",
-          email: response.email,
-          role: response.role || "USER",
-        };
-
-        setUser(userData);
-        await AsyncStorage.setItem("user_data", JSON.stringify(userData));
-
-        // Return success response
-        return {
-          success: true,
-          token: token,
-          userId: userData.userId,
-          fullName: userData.fullName,
-          role: userData.role,
-          needsProfileCompletion: response.needsProfileCompletion,
-        };
-      }
-
-      return {
-        success: false,
-        error: "Invalid token received from Google authentication.",
-      };
-    } catch (error) {
-      console.error("Google login error:", error);
-      return {
-        success: false,
-        error: "Failed to process Google login.",
-      };
-    }
-  };
-
-  // Method to initiate Google login
-  const initiateGoogleLogin = async (): Promise<void> => {
-    try {
-      // Get Google auth URL from API service
-      const authUrl = ApiService.getGoogleAuthUrl();
-
-      // Open the auth URL in the browser
-      await Linking.openURL(authUrl);
-    } catch (error) {
-      console.error("Error initiating Google login:", error);
-      throw new Error("Failed to start Google authentication");
-    }
-  };
-
-  const forgotPassword = async (email: string): Promise<AuthResponse> => {
-    try {
-      const response = await ApiService.forgotPassword(email);
-      return response;
-    } catch (error) {
-      console.error("Forgot password error:", error);
-      return {
-        success: false,
-        error: "Network error. Please try again.",
-      };
-    }
-  };
-
-  const resetPassword = async (
-    token: string,
-    newPassword: string
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await ApiService.resetPassword(token, newPassword);
-      return response;
-    } catch (error) {
-      console.error("Reset password error:", error);
-      return {
-        success: false,
-        error: "Network error. Please try again.",
-      };
-    }
-  };
-  const logout = async () => {
-    console.log("AuthContext - Logging out...");
-    // Clear state immediately for instant UI feedback
-    setToken(null);
-    setUser(null);
-
-    try {
-      // Then clear storage
-      await AsyncStorage.removeItem("auth_token");
-      await AsyncStorage.removeItem("user_data");
-      console.log("AuthContext - Successfully cleared storage");
-      
-      // Navigate to login page (root)
-      router.replace("/");
-    } catch (error) {
-      console.error("Logout error:", error);
-      // State is already cleared above, so this is just cleanup
-    }
-    console.log("AuthContext - Logout process completed");
-  };
-  // Expose a method to directly set a token (used for deep links)
-  const setTokenAndUpdateUser = async (newToken: string): Promise<void> => {
-    try {
-      await AsyncStorage.setItem("auth_token", newToken);
-      setToken(newToken);
-
-      // Optionally get user profile with new token
-      try {
-        const profileResponse = await ApiService.getUserProfile();
-        if (profileResponse.success && profileResponse.data) {
-          setUser(profileResponse.data);
-          await AsyncStorage.setItem(
-            "user_data",
-            JSON.stringify(profileResponse.data)
-          );
-        }
-      } catch (error) {
-        console.error("Failed to get user profile after token update:", error);
-      }
-    } catch (error) {
-      console.error("Failed to set token:", error);
-      throw error;
-    }
-  };
+  const signInUnavailable = { success: false, error: "Sign-in is unavailable. Check the service configuration." };
 
   const value: AuthContextType = {
-    user,
-    token,
-    isLoading,
-    login,
-    verifyLoginCode,
-    register,
-    logout,
-    handleGoogleLogin,
-    initiateGoogleLogin, // Add this to expose the method for direct Google login
-    forgotPassword,
-    resetPassword,
-    setToken: setTokenAndUpdateUser,
+    user, token, isLoading, firebaseEnabled, emailCodeEnabled, checkAuthState, setToken, initiateGoogleLogin, logout,
+    login: async (email, password, useEmailCode) => {
+      if (!firebaseEnabled || useEmailCode) return emailCodeEnabled ? api.login(email, password) : signInUnavailable;
+      try {
+        await establishFirebaseSession(await emailSignIn(email, password));
+        return { success: true, signedIn: true };
+      } catch (error) {
+        return { success: false, error: firebaseAuthMessage(error) };
+      }
+    },
+    register: async (data) => {
+      if (!firebaseEnabled) return emailCodeEnabled ? api.register(data) : signInUnavailable;
+      try {
+        await emailSignUp(data.email, data.password, data.fullName);
+        return { success: true, message: "Check your inbox for a verification link before signing in." };
+      } catch (error) {
+        return { success: false, error: firebaseAuthMessage(error) };
+      }
+    },
+    forgotPassword: async (email, useEmailCode) => {
+      if (!firebaseEnabled || useEmailCode) return emailCodeEnabled ? api.forgotPassword(email) : signInUnavailable;
+      try {
+        await firebasePasswordReset(email);
+        return { success: true, message: "Check your inbox for a password reset link." };
+      } catch (error) {
+        return { success: false, error: firebaseAuthMessage(error) };
+      }
+    },
+    resetPassword: async (code, password) => emailCodeEnabled ? api.resetPassword(code, password) : signInUnavailable,
+    verifyLoginCode: async (email, code) => {
+      if (!emailCodeEnabled) return signInUnavailable;
+      const response = await api.verifyLoginCode(email, code);
+      if (response.success) {
+        if (response.token) await setToken(response.token);
+        else await checkAuthState();
+      }
+      return response;
+    },
   };
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
+}
 
-export const useAuth = (): AuthContextType => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+export function useAuth() {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error("AuthProvider is required");
+  return value;
+}
 
 export default AuthProvider;

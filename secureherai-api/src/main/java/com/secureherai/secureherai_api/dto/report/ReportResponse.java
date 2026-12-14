@@ -271,6 +271,10 @@ public class ReportResponse {
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
         private Boolean canEdit; // Whether the current user can edit this report
+        private boolean canManageReport;
+        private boolean canAddEvidence;
+        private boolean narrativeOnly;
+        private List<String> removableEvidence = List.of();
 
         public ReportDetails() {
         }
@@ -411,6 +415,14 @@ public class ReportResponse {
         public void setCanEdit(Boolean canEdit) {
             this.canEdit = canEdit;
         }
+        public boolean isCanManageReport() { return canManageReport; }
+        public void setCanManageReport(boolean value) { canManageReport = value; }
+        public boolean isCanAddEvidence() { return canAddEvidence; }
+        public void setCanAddEvidence(boolean value) { canAddEvidence = value; }
+        public boolean isNarrativeOnly() { return narrativeOnly; }
+        public void setNarrativeOnly(boolean value) { narrativeOnly = value; }
+        public List<String> getRemovableEvidence() { return removableEvidence; }
+        public void setRemovableEvidence(List<String> value) { removableEvidence = value; }
     }
 
     // Location info class

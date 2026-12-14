@@ -1,7 +1,7 @@
 ### SecureHerAI Authentication API Tests
 
 @baseUrl = https://www.secureherai.me/api
-@authToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YTU5NjE0Yi04MDY3LTQxYmMtODhjNi1kODAyNWRlNzk2OGEiLCJlbWFpbCI6InNvbmlha2hhdHVuOTQzNThAZ21haWwuY29tIiwicm9sZSI6IlJFU1BPTkRFUiIsImlhdCI6MTc1MjM1MDI5NSwiZXhwIjoxNzUzMjE0Mjk1fQ.yelJx2esOCl1kQG0uIekUyCTMrEAPJ18FmaV8gSjCeg
+@authToken = {{ $processEnv SECUREHER_TEST_TOKEN }}
 
 ### 1. Health Check
 GET {{baseUrl}}/isOk
@@ -44,7 +44,7 @@ Content-Type: application/json
 {
   "fullName": "AN Swapnil",
   "email": "2005009@ugrad.cse.buet.ac.bd",
-  "password": "password123",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "phoneNumber": "+8801712345678",
   "dateOfBirth": "1990-01-01",
   "role": "USER"
@@ -80,7 +80,7 @@ Content-Type: application/json
 {
   "fullName": "Missing Role User",
   "email": "missing.role@example.com",
-  "password": "password123",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "phoneNumber": "+8801712345677"
 }
 
@@ -99,8 +99,8 @@ Content-Type: application/json
 
 {
   "fullName": "Arimoto kika",
-  "email": "a.n.swapnil2003@gmail.com",
-  "password": "password123",
+  "email": "fixture@example.test",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "phoneNumber": "+8801723456780",
   "dateOfBirth": "1985-03-20",
   "role": "RESPONDER",
@@ -118,8 +118,8 @@ Content-Type: application/json
 
 {
   "fullName": "Dr. Sarah Ahmed",
-  "email": "soniakhatun94358@gmail.com",
-  "password": "password123",
+  "email": "fixture@example.test",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "phoneNumber": "+8801712345681",
   "dateOfBirth": "1980-08-10",
   "role": "RESPONDER",
@@ -138,7 +138,7 @@ Content-Type: application/json
 {
   "fullName": "Invalid Responder",
   "email": "invalid@example.com",
-  "password": "password123",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "phoneNumber": "+8801712345682",
   "role": "RESPONDER",
   "responderType": "INVALID_TYPE",
@@ -156,7 +156,7 @@ Content-Type: application/json
 {
   "fullName": "Missing Badge",
   "email": "missing@example.com",
-  "password": "password123",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "phoneNumber": "+8801712345683",
   "role": "RESPONDER",
   "responderType": "FIRE"
@@ -169,7 +169,7 @@ Content-Type: application/json
 
 {
   "email": "2005009@ugrad.cse.buet.ac.bd",
-  "password": "password123"
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 }
 
 ### Successful Login Response
@@ -190,8 +190,8 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "arimotokika2005025@gmail.com",
-  "password": "password123"
+  "email": "fixture@example.test",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 }
 
 ### 4.1. Verify Login Code (Step 2: Enter the code received via email)
@@ -210,7 +210,7 @@ Content-Type: application/json
 
 {
   "success": true,
-  "token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxYjA1YjBmOS02OGExLTQ1MzktOTg1NS04N2MwOTQ3ODJlMWMiLCJlbWFpbCI6IjIwMDUwMDlAdWdyYWQuY3NlLmJ1ZXQuYWMuYmQiLCJyb2xlIjoiVVNFUiIsImlhdCI6MTc1MDAwNzkyNSwiZXhwIjoxNzUwMDk0MzI1fQ.eViDYSzuZDVirf_qfjeUVHAJ65Ly_WOlNr_owVEaUuE",
+  "token": "{{ $processEnv SECUREHER_TEST_TOKEN }}",
   "userId": "1b05b0f9-68a1-4539-9855-87c094782e1c",
   "fullName": "AN Swapnil",
   "role": "USER",
@@ -232,7 +232,7 @@ Content-Type: application/json
 
 {
   "success": true,
-  "token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZjA2YjljOS1mY2IzLTRhYWItYTBlYy1iNDk4ZDM5MDlmZjQiLCJlbWFpbCI6ImFyaW1vdG9raWthMjAwNTAyNUBnbWFpbC5jb20iLCJyb2xlIjoiUkVTUE9OREVSIiwiaWF0IjoxNzUwMDA4MDk4LCJleHAiOjE3NTAwOTQ0OTh9.iPRhTZgC6y6Au18c945IvTrP3cAoabam-ZDCFjItunk",
+  "token": "{{ $processEnv SECUREHER_TEST_TOKEN }}",
   "userId": "df06b9c9-fcb3-4aab-a0ec-b498d3909ff4",
   "fullName": "Arimotokika",
   "role": "RESPONDER",
@@ -244,7 +244,7 @@ POST {{baseUrl}}/auth/verify-login-code
 Content-Type: application/json
 
 {
-  "email": "soniakhatun94358@gmail.com",
+  "email": "fixture@example.test",
   "loginCode": "538458"
 }
 
@@ -255,7 +255,7 @@ Content-Type: application/json
 
 {
   "email": "2005009@ugrad.cse.buet.ac.bd",
-  "password": "password123"
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 }
 
 ### 6. Get User Profile (Fresh token - valid until May 27, 2025)
@@ -270,7 +270,7 @@ Content-Type: application/json
   "data": {
     "userId": "df06b9c9-fcb3-4aab-a0ec-b498d3909ff4",
     "fullName": "Arimotokika",
-    "email": "arimotokika2005025@gmail.com",
+    "email": "fixture@example.test",
     "phoneNumber": "+8801712345680",
     "profilePicture": 
  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6ITuqiPK83NzNZIdIwBzkaiDYX917_OGOGvkwKYvfGW6G2IEVURVG6dXbWicujCbN4YM&usqp=CAU",   "dateOfBirth": "1985-07-15",
@@ -441,7 +441,7 @@ POST {{baseUrl}}/auth/forgot-password
 Content-Type: application/json
 
 {
-  "email": "arimotokika2005025@gmail.com"
+  "email": "fixture@example.test"
 }
 
 
@@ -523,7 +523,7 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "password": "password123",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "confirmationText": "DELETE MY ACCOUNT"
 }
 
@@ -546,7 +546,7 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "password": "wrongpassword",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "confirmationText": "DELETE MY ACCOUNT"
 }
 
@@ -556,6 +556,6 @@ Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "password": "password123",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "confirmationText": "delete my account"
 }

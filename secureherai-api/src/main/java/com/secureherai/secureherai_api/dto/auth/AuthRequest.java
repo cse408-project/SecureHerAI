@@ -118,62 +118,14 @@ public class AuthRequest {
         public void setLoginCode(String loginCode) { this.loginCode = loginCode; }
     }
     
-    // Complete OAuth Registration Request
-    public static class CompleteOAuthRegistration {
-        @NotBlank(message = "Token is required")
-        private String token;
-        
-        @NotBlank(message = "Phone number is required")
-        @Size(max = 20, message = "Phone number cannot exceed 20 characters")
-        private String phoneNumber;
-        
-        @NotNull(message = "Date of birth is required")
-        private String dateOfBirth; // ISO date format: YYYY-MM-DD
-        
-        @NotBlank(message = "Role is required")
-        private String role; // USER or RESPONDER
-
-        // Responder-specific fields (only required if role is "RESPONDER")
-        private String responderType; // "POLICE", "FIRE_DEPARTMENT", "MEDICAL", "SECURITY"
-        private String badgeNumber;
-        private String branchName;
-        private String address;
-        private Double currentLatitude;
-        private Double currentLongitude;
-
-        // Getters and Setters
-        public String getToken() { return token; }
-        public void setToken(String token) { this.token = token; }
-        
-        public String getPhoneNumber() { return phoneNumber; }
-        public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
-        
-        public String getDateOfBirth() { return dateOfBirth; }
-        public void setDateOfBirth(String dateOfBirth) { this.dateOfBirth = dateOfBirth; }
-        
-        public String getRole() { return role; }
-        public void setRole(String role) { this.role = role; }
-
-        public String getResponderType() { return responderType; }
-        public void setResponderType(String responderType) { this.responderType = responderType; }
-
-        public String getBadgeNumber() { return badgeNumber; }
-        public void setBadgeNumber(String badgeNumber) { this.badgeNumber = badgeNumber; }
-        public String getBranchName() { return branchName; }
-        public void setBranchName(String branchName) { this.branchName = branchName; }
-        public String getAddress() { return address; }
-        public void setAddress(String address) { this.address = address; }
-        public Double getCurrentLatitude() { return currentLatitude; }
-        public void setCurrentLatitude(Double currentLatitude) { this.currentLatitude = currentLatitude; }
-        public Double getCurrentLongitude() { return currentLongitude; }
-        public void setCurrentLongitude(Double currentLongitude) { this.currentLongitude = currentLongitude; }
-    }    // Update Profile Request
+    // Update Profile Request
     public static class UpdateProfile {
         @Size(max = 100, message = "Full name cannot exceed 100 characters")
         private String fullName;
         
         @Size(max = 20, message = "Phone number cannot exceed 20 characters")
         private String phoneNumber;
+        private Boolean clearPhoneNumber;
         
         @Size(max = 500, message = "Profile picture URL cannot exceed 500 characters")
         private String profilePicture; // URL to profile picture, not base64 data
@@ -199,6 +151,8 @@ public class AuthRequest {
         public void setFullName(String fullName) { this.fullName = fullName; }
         public String getPhoneNumber() { return phoneNumber; }
         public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+        public Boolean getClearPhoneNumber() { return clearPhoneNumber; }
+        public void setClearPhoneNumber(Boolean clearPhoneNumber) { this.clearPhoneNumber = clearPhoneNumber; }
         public String getProfilePicture() { return profilePicture; }
         public void setProfilePicture(String profilePicture) { this.profilePicture = profilePicture; }
         public String getDateOfBirth() { return dateOfBirth; }
@@ -227,7 +181,6 @@ public class AuthRequest {
     
     // Delete Account Request
     public static class DeleteAccount {
-        @NotBlank(message = "Password is required for account deletion")
         private String password;
         
         @NotBlank(message = "Confirmation text is required")

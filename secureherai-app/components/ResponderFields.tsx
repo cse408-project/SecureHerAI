@@ -30,9 +30,9 @@ const ResponderFields: React.FC<ResponderFieldsProps> = ({
   showTitle = true,
 }) => {
   return (
-    <View className="mb-4 p-4 bg-[#67082F]/5 rounded-lg border border-[#67082F]/20">
+    <View className="mb-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
       {showTitle && (
-        <Text className="text-base font-semibold text-[#67082F] mb-3">
+        <Text className="text-base font-semibold text-primary mb-3">
           👮‍♀️ Responder Information
         </Text>
       )}

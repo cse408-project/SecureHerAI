@@ -1,7 +1,7 @@
 ### SecureHerAI Responder API Tests
 
 @baseUrl = http://localhost:8080/api
-@authToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJlNjU4Nzg2Yi02M2E1LTQ2OGYtYmJmNS00NzE0NDQzY2JhMjAiLCJlbWFpbCI6ImEubi5zd2FwbmlsMjAwM0BnbWFpbC5jb20iLCJyb2xlIjoiUkVTUE9OREVSIiwiaWF0IjoxNzUyOTIzMjE5LCJleHAiOjE3NTM3ODcyMTl9.KGycbpMrQGGOIm4MSDWBmNcU8g_wEqQoGjjcmUe14Lc
+@authToken = {{ $processEnv SECUREHER_TEST_TOKEN }}
 
 ###############################################
 ## AUTHENTICATION ENDPOINTS
@@ -13,8 +13,8 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "a.n.swapnil2003@gmail.com",
-  "password": "password123"
+  "email": "fixture@example.test",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 }
 
 ###
@@ -22,7 +22,7 @@ POST {{baseUrl}}/auth/verify-login-code
 Content-Type: application/json
 
 {
-  "email": "a.n.swapnil2003@gmail.com",
+  "email": "fixture@example.test",
   "loginCode": "214203"
 }
 
@@ -33,7 +33,7 @@ Content-Type: application/json
 
 {
   "email": "new.responder@example.com",
-  "password": "Password123!",
+  "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
   "fullName": "New Responder",
   "phone": "+1234567890",
   "role": "RESPONDER"

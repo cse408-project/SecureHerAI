@@ -44,5 +44,15 @@ yarn-error.*
 expo-env.d.ts
 # @end expo-cli
 
-android/
-ios/
+*.stackdump
+/android/
+/ios/
+/modules/*/android/build/
+/modules/*/android/.gradle/
+/modules/*/android/.cxx/
+/modules/*/android/.kotlin/
+/modules/*/android/local.properties
+/dist-*/
+
+google-services.json
+*firebase-adminsdk*.json

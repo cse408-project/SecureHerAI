@@ -24,7 +24,7 @@ public class Settings {
     private Boolean emailAlerts = true;
     
     @Column(name = "sms_alerts", nullable = false)
-    private Boolean smsAlerts = true;
+    private Boolean smsAlerts = false;
     
     @Column(name = "push_notifications", nullable = false)
     private Boolean pushNotifications = true;
@@ -46,7 +46,7 @@ public class Settings {
     public Settings(User user) {
         this.user = user;
         this.emailAlerts = true;
-        this.smsAlerts = true;
+        this.smsAlerts = false;
         this.pushNotifications = true;
         this.sosKeyword = "help";
         this.createdAt = LocalDateTime.now();

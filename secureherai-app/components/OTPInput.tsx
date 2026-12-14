@@ -1,3 +1,4 @@
+import palette from "../constants/palette.json";
 import React from "react";
 import { View, Text } from "react-native";
 import { OtpInput } from "react-native-otp-entry";
@@ -27,7 +28,7 @@ const OTPInput: React.FC<OTPInputProps> = ({
 
       <OtpInput
         numberOfDigits={numberOfDigits}
-        focusColor="#67082F"
+        focusColor={palette.accent}
         onTextChange={onTextChange}
         autoFocus={autoFocus}
         disabled={disabled}
@@ -47,9 +48,9 @@ const OTPInput: React.FC<OTPInputProps> = ({
             marginHorizontal: 6,
           },
           focusedPinCodeContainerStyle: {
-            borderColor: "#67082F",
+            borderColor: palette.accent,
             backgroundColor: "#FFF7F5",
-            shadowColor: "#67082F",
+            shadowColor: palette.accent,
             shadowOffset: {
               width: 0,
               height: 2,
@@ -64,7 +65,7 @@ const OTPInput: React.FC<OTPInputProps> = ({
             color: "#1F2937",
           },
           focusStickStyle: {
-            backgroundColor: "#67082F",
+            backgroundColor: palette.accent,
             width: 2,
             height: 32,
           },

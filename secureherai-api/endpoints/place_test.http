@@ -1,6 +1,6 @@
 
 @baseUrl = http://localhost:8080/api
-@authToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI5YjBmZjlmNC04NzUxLTQyN2ItOWI5NC0yYjJiYzlhZGQxMDciLCJlbWFpbCI6ImFyaW1vdG9raWthMjAwNTAyNUBnbWFpbC5jb20iLCJyb2xlIjoiVVNFUiIsImlhdCI6MTc1MjU4Njc2NiwiZXhwIjoxNzUzNDUwNzY2fQ.9K1f34c1TfHIO2CQCNCimzz-b_cFu5mqXF_brFPeN2c
+@authToken = {{ $processEnv SECUREHER_TEST_TOKEN }}
 
 ### Test Authentication - Check if token is valid
 GET {{baseUrl}}/user/profile

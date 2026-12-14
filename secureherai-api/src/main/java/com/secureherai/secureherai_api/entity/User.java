@@ -40,18 +40,38 @@ public class User implements UserDetails {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role = Role.USER;
+
+    @Column(name = "access_version", nullable = false)
+    private int accessVersion;
+
+    @Version
+    @Column(name = "entity_version", nullable = false)
+    private Long entityVersion;
     
     @Column(name = "email_alerts", nullable = false)
     private Boolean emailAlerts = true;
     
     @Column(name = "sms_alerts", nullable = false)
-    private Boolean smsAlerts = true;
+    private Boolean smsAlerts = false;
     
     @Column(name = "push_notifications", nullable = false)
     private Boolean pushNotifications = true;
     
     @Column(name = "oauth_provider")
     private String oauthProvider;
+
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
+    @Column(name = "firebase_uid", unique = true, length = 128)
+    private String firebaseUid;
+
+    public String getFirebaseUid() { return firebaseUid; }
+    public void setFirebaseUid(String firebaseUid) { this.firebaseUid = firebaseUid; }
+
+    public String getGoogleSubject() { return googleSubject; }
+
+    public void setGoogleSubject(String googleSubject) { this.googleSubject = googleSubject; }
     
     @Column(name = "is_profile_complete")
     private Boolean isProfileComplete = false;
@@ -191,6 +211,8 @@ public class User implements UserDetails {
     
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+    public int getAccessVersion() { return accessVersion; }
+    public void advanceAccessVersion() { accessVersion++; }
     
     public Boolean getEmailAlerts() { return emailAlerts; }
     public void setEmailAlerts(Boolean emailAlerts) { this.emailAlerts = emailAlerts; }
@@ -204,6 +226,11 @@ public class User implements UserDetails {
     public Integer getContributionPoints() { return contributionPoints; }
     public void setContributionPoints(Integer contributionPoints) { this.contributionPoints = contributionPoints; }
     
+    public boolean requiresPasswordForDeletion() {
+        return oauthProvider == null || oauthProvider.isBlank()
+                || (passwordHash != null && !passwordHash.isBlank() && !"!".equals(passwordHash));
+    }
+
     public String getOauthProvider() { return oauthProvider; }
     public void setOauthProvider(String oauthProvider) { this.oauthProvider = oauthProvider; }
     

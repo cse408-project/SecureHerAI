@@ -44,7 +44,8 @@ public class SettingsService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found. Please log out and log back in."));
 
-        Settings settings = new Settings(user);
+        Settings settings = new Settings(user, !Boolean.FALSE.equals(user.getEmailAlerts()),
+                !Boolean.FALSE.equals(user.getSmsAlerts()), !Boolean.FALSE.equals(user.getPushNotifications()), "help");
         return settingsRepository.save(settings);
     }
 

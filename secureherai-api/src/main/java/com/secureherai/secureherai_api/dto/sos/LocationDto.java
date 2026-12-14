@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * DTO for representing user location in SOS requests
@@ -28,4 +29,18 @@ public class LocationDto {
     private BigDecimal longitude;
     
     private String address;
+
+    private Instant observedAt;
+    private BigDecimal accuracyMeters;
+
+    public LocationDto(BigDecimal latitude, BigDecimal longitude, String address) {
+        this(latitude, longitude, address, null, null);
+    }
+
+    public boolean isRecentAndUsable(Instant now) {
+        return observedAt != null && !observedAt.isBefore(now.minusSeconds(30))
+                && !observedAt.isAfter(now.plusSeconds(10))
+                && accuracyMeters != null && accuracyMeters.signum() >= 0
+                && accuracyMeters.compareTo(BigDecimal.valueOf(250)) <= 0;
+    }
 }

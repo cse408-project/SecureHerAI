@@ -1,3 +1,14 @@
+export const reportTypes = [
+  ["harassment", "Harassment"], ["theft", "Theft"], ["assault", "Assault"],
+  ["emergency", "Emergency"], ["other", "Other"],
+] as const;
+
+export const reportVisibilities = [
+  ["private", "Private", "Visible to you, administrators and responders who accepted the linked SOS."],
+  ["officials_only", "Approved responders", "Visible to you, administrators and approved responders."],
+  ["public", "Public", "Visible to signed-in users. Public map locations are approximate."],
+] as const;
+
 export interface Location {
   latitude: string;
   longitude: string;
@@ -36,7 +47,7 @@ export interface ReportSummary {
 
 export interface ReportDetails {
   reportId: string;
-  userId: string;
+  userId: string | null;
   alertId?: string;
   incidentType: string;
   description: string;
@@ -52,6 +63,10 @@ export interface ReportDetails {
   createdAt: string;
   updatedAt: string;
   canEdit?: boolean; // Whether the current user can edit this report
+  canManageReport?: boolean;
+  canAddEvidence?: boolean;
+  narrativeOnly?: boolean;
+  removableEvidence?: string[];
 }
 
 export interface GenericReportResponse {
@@ -86,6 +101,7 @@ export interface DeleteEvidenceRequest {
 
 export interface UpdateReportRequest {
   reportId: string;
+  expectedUpdatedAt?: string;
   incidentType?: "harassment" | "theft" | "assault" | "emergency" | "other";
   description?: string;
   location?: Location;

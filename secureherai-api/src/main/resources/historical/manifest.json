@@ -1,0 +1,16 @@
+{
+  "doi": "10.17632/7pmk97ffcs.1",
+  "version": 1,
+  "source_sha256": "5b133c03be68a1fa431dc25b7809324dc38725d80b475796feedc6e5876bedba",
+  "license": "CC BY 4.0",
+  "published": "2025-11-27",
+  "minimum_cell": 5,
+  "source_rows": 883,
+  "possible_duplicates": 27,
+  "uncertain_district": 4,
+  "invalid_date": 1,
+  "included_rows": 705,
+  "suppressed_rows": 146,
+  "groups": 72,
+  "districts": 46
+}

@@ -1,321 +1,197 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  ScrollView,
-  Platform,
-  ActivityIndicator,
-  Image,
-} from "react-native";
-import { useAlert } from "../../context/AlertContext";
+import { useRef, useState, type ComponentRef } from "react";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-// @ts-ignore
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useAuth } from "../../context/AuthContext";
-// Import Google icon
-import * as WebBrowser from "expo-web-browser";
+import { Action, palette, useDesktopWeb } from "../../components/SafetyUI";
 
-// Initialize WebBrowser
-WebBrowser.maybeCompleteAuthSession();
+const steps = [
+  { icon: "people-outline", title: "Choose your contacts", body: "Add the people you want to reach in an emergency and save important places like home." },
+  { icon: "map", title: "Plan your trip", body: "Check recent incident reports on the map. Start Going outside to get area updates along the way." },
+  { icon: "notifications-active", title: "Send an SOS", body: "Alert your trusted contacts and nearby responders. With permission, your location goes with the alert." },
+] as const;
 
-export default function LoginScreen() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loginCode, setLoginCode] = useState("");
-  const [isLoadingLogin, setIsLoadingLogin] = useState(false);
-  const [isLoadingVerify, setIsLoadingVerify] = useState(false);
-  const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
-  const [showCodeInput, setShowCodeInput] = useState(false);
-  const [loginEmail, setLoginEmail] = useState("");
-  const { showAlert } = useAlert();
+const guide = [
+  ["How do I prepare for an emergency?", "Save Home and at least one trusted contact. Allow location access if you want SOS to include your position. In Overview, use Practice to test your voice phrase without sending an alert."],
+  ["When does Voice SOS listen?", "Choose Start listening on Overview to arm it for up to 30 seconds on that screen. Noise or a quiet voice can prevent a match. You can always use the manual SOS button."],
+  ["How do I know someone is helping?", "Recorded means the app saved your alert. Check delivery updates in Alerts. A responder has accepted only when you see an assignment. SOS does not call emergency services."],
+  ["What do the map colors mean?", "Pins show approximate locations from public community reports. Density shows where pins overlap. Green, yellow and red show lower, elevated and high reported activity over 90 days. Unshaded areas have too little data. Green is no guarantee of safety."],
+  ["How do I get trip alerts?", "Start Going outside on Overview and allow location access. Keep the page visible on web. Choose I’m safe to end the trip. An active SOS stays open until you end it separately."],
+  ["Where does district history come from?", "District history uses external news and research only. The 2020–2024 summaries come from Mendeley Data. From 2025, we check The Daily Star monthly for articles naming each district. These counts describe coverage and never affect live warnings."],
+  ["Who sees my reports?", "Administrators can review all reports. Private limits access to you, administrators and responders who accepted your linked SOS. You can expand access to all approved responders or everyone signed in. Avoid identifying details in public descriptions and attachments."],
+];
 
-  const { login, verifyLoginCode, initiateGoogleLogin } = useAuth();
+const team = [
+  ["Ahmmad Nur Swapnil", "AN-SWAPNIL", "an-swapnil"],
+  ["Ekramul Haque Amin", "Amin-2005022", "ekramul-haque-amin22"],
+  ["Most. Sonia Khatun", "Arimotokika", "arimotokika"],
+];
 
-  const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      showAlert("Error", "Please fill in all fields", "error");
-      return;
-    }
-
-    setIsLoadingLogin(true);
-    try {
-      const response = await login(email.trim(), password);
-
-      if (response.success) {
-        setLoginEmail(email.trim());
-        setShowCodeInput(true);
-        setEmail("");
-        setPassword("");
-        showAlert(
-          "Success",
-          response.message || "Login code sent to your email",
-          "success"
-        );
-      } else {
-        showAlert("Error", response.error || "Login failed", "error");
-      }
-    } catch (error) {
-      console.error("Login error:", error);
-      showAlert("Error", "An unexpected error occurred", "error");
-    } finally {
-      setIsLoadingLogin(false);
-    }
-  };
-
-  const handleVerifyCode = async () => {
-    if (!loginCode.trim()) {
-      showAlert("Error", "Please enter the verification code", "error");
-      return;
-    }
-
-    setIsLoadingVerify(true);
-    try {
-      const response = await verifyLoginCode(loginEmail, loginCode.trim());
-
-      if (response.success) {
-        console.log("Login successful, navigating to index for re-routing...");
-        // Navigate to index to trigger auth state check and re-routing
-        router.replace("/");
-      } else {
-        showAlert("Error", response.error || "Verification failed", "error");
-      }
-    } catch (error) {
-      console.error("Verification error:", error);
-      showAlert("Error", "An unexpected error occurred", "error");
-    } finally {
-      setIsLoadingVerify(false);
-    }
-  };
-
-  const handleGoBack = () => {
-    setShowCodeInput(false);
-    setLoginCode("");
-  };
-
-  const handleGoogleAuth = async () => {
-    setIsLoadingGoogle(true);
-    try {
-      // Use the AuthContext's method for Google login
-      await initiateGoogleLogin();
-      // Navigation will be handled in the deep link handler in AuthContext
-    } catch (error) {
-      console.error("Google Auth Error:", error);
-      showAlert(
-        "Authentication Error",
-        "Failed to start Google authentication.",
-        "error"
-      );
-    } finally {
-      setIsLoadingGoogle(false);
-    }
-  };
-
-  return (
-    <SafeAreaView className="flex-1 bg-[#FFE4D6]">
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View className="flex-1 justify-center px-6 py-8 max-w-screen-md mx-auto w-full">
-            {/* Logo and Branding */}
-            <View className="items-center mb-8">
-              <View className="w-24 h-24 rounded-full bg-white shadow-lg items-center justify-center mb-4">
-                <Image
-                  source={require("../../assets/images/secureherai_logo.png")}
-                  style={{
-                    width: 60,
-                    height: 60,
-                    resizeMode: "contain",
-                  }}
-                />
-              </View>
-              <Text className="text-3xl font-bold text-[#67082F] mb-2">
-                SecureHer AI
-              </Text>
-              <Text className="text-base text-gray-600 text-center">
-                Your safety companion
-              </Text>
-            </View>
-
-            {!showCodeInput ? (
-              <>
-                {/* Login Form */}
-                <View className="bg-white rounded-xl p-6 shadow-sm mb-6">
-                  <Text className="text-2xl font-bold text-[#67082F] mb-6 text-center">
-                    Welcome Back
-                  </Text>
-
-                  <View className="mb-4">
-                    <Text className="text-sm font-medium text-gray-700 mb-2">
-                      Email Address
-                    </Text>
-                    <TextInput
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white text-gray-900"
-                      placeholder="Enter your email"
-                      placeholderTextColor="#9CA3AF"
-                      value={email}
-                      onChangeText={setEmail}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                  </View>
-
-                  <View className="mb-6">
-                    <Text className="text-sm font-medium text-gray-700 mb-2">
-                      Password
-                    </Text>
-                    <TextInput
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white text-gray-900"
-                      placeholder="Enter your password"
-                      placeholderTextColor="#9CA3AF"
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry
-                    />
-                  </View>
-
-                  <TouchableOpacity
-                    className={`w-full py-4 rounded-lg mb-4 ${
-                      isLoadingLogin
-                        ? "bg-[#67082F]/50"
-                        : "bg-[#67082F] active:bg-[#67082F]/90"
-                    }`}
-                    onPress={handleLogin}
-                    disabled={isLoadingLogin}
-                  >
-                    {isLoadingLogin ? (
-                      <ActivityIndicator color="white" />
-                    ) : (
-                      <Text className="text-white text-center font-semibold text-lg">
-                        Sign In
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-
-                  <View className="items-center mb-6">
-                    <TouchableOpacity
-                      className="py-3"
-                      onPress={() => router.push("/(auth)/forgot-password")}
-                    >
-                      <Text className="text-[#67082F] font-medium">
-                        Forgot Password?
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Google Auth Button */}
-                  <TouchableOpacity
-                    className="w-full py-4 rounded-lg border border-gray-300 bg-white flex-row items-center justify-center mb-6"
-                    onPress={handleGoogleAuth}
-                    disabled={isLoadingGoogle}
-                  >
-                    {isLoadingGoogle ? (
-                      <ActivityIndicator color="#67082F" className="mr-2" />
-                    ) : (
-                      <View className="flex-row items-center justify-center">
-                        <Image
-                          source={require("../../assets/images/google_icon.png")}
-                          className="w-5 h-5 mr-2"
-                          style={{ width: 20, height: 20, marginRight: 8 }}
-                        />
-                        <Text className="text-gray-700 font-semibold text-lg">
-                          Continue with Google
-                        </Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                </View>
-
-                {/* Sign up link */}
-                <View className="items-center">
-                  <Text className="text-gray-600 mb-2">
-                    Don&apos;t have an account?
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => router.push("/(auth)/register")}
-                  >
-                    <Text className="text-[#67082F] font-semibold">
-                      Create Account
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <>
-                {/* Verification Code Form */}
-                <View className="bg-white rounded-xl p-6 shadow-sm mb-6">
-                  <Text className="text-2xl font-bold text-[#67082F] mb-2 text-center">
-                    Verify Your Email
-                  </Text>
-                  <Text className="text-base text-gray-600 mb-6 text-center">
-                    We&apos;ve sent a verification code to {loginEmail}
-                  </Text>
-
-                  <View className="mb-6">
-                    <Text className="text-sm font-medium text-gray-700 mb-2">
-                      Verification Code
-                    </Text>
-                    <TextInput
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white text-gray-900 text-center text-xl tracking-widest"
-                      placeholder="000000"
-                      placeholderTextColor="#9CA3AF"
-                      value={loginCode}
-                      onChangeText={setLoginCode}
-                      keyboardType="number-pad"
-                      maxLength={6}
-                      autoFocus
-                    />
-                  </View>
-
-                  <TouchableOpacity
-                    className={`w-full py-4 rounded-lg mb-4 ${
-                      isLoadingVerify
-                        ? "bg-[#67082F]/50"
-                        : "bg-[#67082F] active:bg-[#67082F]/90"
-                    }`}
-                    onPress={handleVerifyCode}
-                    disabled={isLoadingVerify}
-                  >
-                    {isLoadingVerify ? (
-                      <ActivityIndicator color="white" />
-                    ) : (
-                      <Text className="text-white text-center font-semibold text-lg">
-                        Verify &amp; Sign In
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-
-                  <View className="items-center mb-6">
-                    <Text className="text-gray-600 mb-2">
-                      Didn&apos;t receive the code?
-                    </Text>
-                    <TouchableOpacity disabled={isLoadingLogin}>
-                      <Text className="text-[#67082F] font-medium">
-                        Resend Code
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <View className="items-center">
-                    <TouchableOpacity onPress={handleGoBack}>
-                      <Text className="text-gray-600">Back to Login</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+function ExternalLink({ label, url, person }: { label: string; url: string; person?: string }) {
+  return <Pressable accessibilityRole="link" accessibilityLabel={person ? person + " on " + label : label}
+    onPress={() => void Linking.openURL(url)} style={s.external}>
+    <Ionicons aria-hidden name={label === "LinkedIn" ? "logo-linkedin" : "logo-github"} size={18} color={palette.accent} />
+    <Text style={s.link}>{label}</Text>
+  </Pressable>;
 }
+
+export default function Welcome() {
+  const [open, setOpen] = useState<number>();
+  const desktop = useDesktopWeb();
+  const { width, height } = useWindowDimensions();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const sections = useRef({ steps: 0, responders: 0, guide: 0 });
+  const go = (key: keyof typeof sections.current) => scroll.current?.scrollTo({ y: sections.current[key] });
+  const register = () => router.push("/(auth)/register");
+  const signIn = () => router.push("/(auth)/login");
+  const size = desktop ? Math.min(70, width * 0.05) : Math.min(46, width * 0.102);
+
+  return <SafeAreaView style={s.page}>
+    <ScrollView ref={scroll}>
+      <View style={[s.wrap, s.header]}>
+        <View style={s.brand}>
+          <Image source={require("../../assets/images/secureherai_logo.png")} resizeMode="contain" style={s.logo} />
+          <Text style={s.wordmark}>SecureHerAI</Text>
+        </View>
+        <View style={s.nav}>
+          {desktop && <>
+            <Action title="How it works" variant="quiet" onPress={() => go("steps")} />
+            <Action title="Quick guide" variant="quiet" onPress={() => go("guide")} />
+            <Action title="For responders" variant="quiet" onPress={() => go("responders")} />
+          </>}
+          <Action title="Sign in" primary onPress={signIn} />
+        </View>
+      </View>
+      <View style={s.hero}>
+        <View style={desktop ? s.city : { height: Math.max(180, Math.min(340, height * 0.34)), marginBottom: -36 }}>
+          <Image source={require("../../assets/images/dhaka-illustration.jpg")} style={s.image}
+            accessible={false} resizeMode="cover" />
+          <LinearGradient style={StyleSheet.absoluteFill}
+            start={{ x: 0, y: 0 }} end={desktop ? { x: 1, y: 0 } : { x: 0, y: 1 }}
+            colors={desktop ? [palette.dark, "#21113fc9", "#21113f00"] : ["#21113f00", "#21113f26", palette.dark]}
+            locations={desktop ? [0, 0.17, 0.58] : [0, 0.58, 1]} />
+        </View>
+        <View style={[s.wrap, desktop ? s.wideHero : s.smallHero]}>
+          <View style={[s.copy, desktop && { width: "60%" }]}>
+            <View style={s.kicker}>
+              <MaterialIcons name="location-on" color="#ff94b2" size={18} />
+              <Text style={s.eyebrow}>PERSONAL SAFETY IN BANGLADESH</Text>
+            </View>
+            <Text accessibilityRole="header" aria-level={1} style={[s.title, { fontSize: size, lineHeight: Math.round(size * 1.1) }]}>
+              Your safety circle,{"\n"}<Text style={s.highlight}>wherever you go.</Text>
+            </Text>
+            <Text style={[s.intro, desktop && { fontSize: 20, lineHeight: 30 }]}>
+              Keep trusted people close, check your route and reach out for help with a single SOS.
+            </Text>
+            <View style={[s.actions, desktop && { flexDirection: "row" }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Create an account" onPress={register}
+                style={({ pressed }) => [s.cta, pressed && { opacity: 0.85 }]}>
+                <Text style={s.ctaText}>Create an account</Text>
+                <MaterialIcons name="arrow-forward" size={21} color={palette.dark} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="How it works" onPress={() => go("steps")} style={s.explore}>
+                <Text style={s.exploreText}>How it works</Text>
+                <MaterialIcons aria-hidden name="arrow-downward" size={18} color={palette.paper} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View onLayout={e => { sections.current.steps = e.nativeEvent.layout.y; }} style={[s.wrap, s.details]}>
+        <Text accessibilityRole="header" aria-level={2} style={s.heading}>How it works</Text>
+        <View style={[s.steps, desktop && { flexDirection: "row" }]}>
+          {steps.map(step => <View key={step.title} style={[s.step, desktop && { flex: 1 }]}>
+            <View style={s.tile}><MaterialIcons name={step.icon} color={palette.accent} size={24} /></View>
+            <View style={s.stepCopy}>
+              <Text style={s.stepTitle}>{step.title}</Text>
+              <Text style={s.body}>{step.body}</Text>
+            </View>
+          </View>)}
+        </View>
+      </View>
+      <View onLayout={e => { sections.current.responders = e.nativeEvent.layout.y; }} style={s.band}>
+        <View style={[s.wrap, s.responders, desktop && { flexDirection: "row", alignItems: "center" }]}>
+          <View style={[s.stepCopy, desktop && { flex: 1 }]}>
+            <Text accessibilityRole="header" aria-level={2} style={s.heading}>For responders</Text>
+            <Text style={s.body}>Work in emergency services? Create an account, then apply for responder access in Settings. Once approved, you can set your duty status and respond to nearby requests.</Text>
+          </View>
+          <Action title="Sign in to your account" icon="arrow-forward" primary onPress={signIn} />
+        </View>
+      </View>
+      <View onLayout={e => { sections.current.guide = e.nativeEvent.layout.y; }} style={[s.wrap, s.details]}>
+        <Text accessibilityRole="header" aria-level={2} style={s.heading}>Quick guide</Text>
+        <View>{guide.map(([question, answer], index) => <View key={question} style={s.question}>
+          <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityState={{ expanded: open===index }}
+            style={s.toggle} onPress={() => setOpen(open===index ? undefined : index)}>
+            <Text style={[s.stepTitle,{flex:1}]}>{question}</Text>
+            <MaterialIcons aria-hidden name={open===index ? "remove" : "add"} size={22} color={palette.accent} />
+          </Pressable>
+          {open===index && <Text style={[s.body,{maxWidth:780,paddingBottom:18}]}>{answer}</Text>}
+        </View>)}</View>
+      </View>
+      <View style={s.band}>
+        <View style={[s.wrap,s.details]}>
+          <View style={s.teamHeader}>
+            <Text accessibilityRole="header" aria-level={2} style={s.heading}>Contributors</Text>
+            <ExternalLink label="Project on GitHub" url="https://github.com/Arimotokika/SecureHerAI" />
+          </View>
+          <View style={[s.steps,desktop && {flexDirection:"row"}]}>{team.map(([name,github,linkedin],i) =>
+            <View key={github} style={desktop && {flex:1}}>
+              <View style={s.nameRow}>
+                <Text style={s.stepTitle}>{name}</Text>
+                {i===0 && <Text style={s.lead}>Lead</Text>}
+              </View>
+              <View style={s.nav}>
+                <ExternalLink label="GitHub" person={name} url={"https://github.com/"+github} />
+                <ExternalLink label="LinkedIn" person={name} url={"https://www.linkedin.com/in/"+linkedin} />
+              </View>
+            </View>)}</View>
+        </View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+const s = StyleSheet.create({
+  question: { borderBottomWidth: 1, borderColor: palette.line },
+  toggle: { flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 17 },
+  teamHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" },
+  nameRow: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" },
+  lead: { color: palette.accent, backgroundColor: palette.pale, fontWeight: "700", paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8 },
+  external: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
+  link: { color: palette.accent, fontWeight: "700", fontSize: 15 },
+  page: { flex: 1, backgroundColor: palette.paper },
+  wrap: { width: "100%", maxWidth: 1248, paddingHorizontal: 22, alignSelf: "center" },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 14, flexWrap: "wrap", gap: 8 },
+  brand: { flexDirection: "row", gap: 7, alignItems: "center" },
+  logo: { width: 36, height: 36 },
+  wordmark: { fontSize: 20, fontWeight: "900", letterSpacing: -0.7, color: palette.ink },
+  nav: { flexDirection: "row", gap: 18, alignItems: "center" },
+  hero: { backgroundColor: palette.dark, overflow: "hidden" },
+  city: { position: "absolute", right: 0, top: 0, bottom: 0, width: "64%" },
+  image: { width: "100%", height: "100%" },
+  wideHero: { paddingVertical: 84 },
+  smallHero: { paddingBottom: 26, maxWidth: 600 },
+  copy: { gap: 18 },
+  kicker: { flexDirection: "row", alignItems: "center", gap: 6 },
+  eyebrow: { fontWeight: "700", fontSize: 11, letterSpacing: 1.35, flexShrink: 1, color: "#f4dced" },
+  title: { color: palette.paper, fontWeight: "800", letterSpacing: -1.5 },
+  highlight: { color: "#ff9cba" },
+  intro: { maxWidth: 480, fontSize: 17, lineHeight: 25, color: "#eee7fa" },
+  actions: { marginTop: 8, gap: 10 },
+  cta: { backgroundColor: palette.paper, paddingHorizontal: 22, minHeight: 54, borderRadius: 12, flexDirection: "row", gap: 14, justifyContent: "center", alignItems: "center" },
+  ctaText: { color: palette.dark, fontWeight: "800", fontSize: 16, flexShrink: 1 },
+  explore: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16, minHeight: 44 },
+  exploreText: { color: palette.paper, fontWeight: "600", fontSize: 16 },
+  details: { paddingVertical: 42, gap: 26 },
+  heading: { color: palette.ink, fontWeight: "800", fontSize: 28, letterSpacing: -0.7 },
+  steps: { gap: 28 },
+  step: { flexDirection: "row", gap: 14 },
+  tile: { width: 46, height: 46, borderRadius: 14, backgroundColor: palette.pale, alignItems: "center", justifyContent: "center" },
+  stepCopy: { flexShrink: 1, gap: 7, maxWidth: 760 },
+  stepTitle: { fontWeight: "700", fontSize: 18, color: palette.ink },
+  body: { fontSize: 16, lineHeight: 24, color: palette.muted },
+  band: { backgroundColor: palette.background },
+  responders: { paddingVertical: 36, justifyContent: "space-between", gap: 24 },
+});

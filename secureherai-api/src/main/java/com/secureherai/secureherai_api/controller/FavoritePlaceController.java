@@ -1,8 +1,9 @@
 package com.secureherai.secureherai_api.controller;
 
+import java.security.Principal;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -10,225 +11,71 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.secureherai.secureherai_api.dto.fav_place.*;
-
+import com.secureherai.secureherai_api.dto.fav_place.FavoritePlaceRequest;
+import com.secureherai.secureherai_api.dto.fav_place.FavoritePlaceResponse;
 import com.secureherai.secureherai_api.service.FavoritePlaceService;
-import com.secureherai.secureherai_api.service.JwtService;
-
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/favorite_place")
 public class FavoritePlaceController {
+    private final FavoritePlaceService places;
 
-    @Autowired
-    private FavoritePlaceService FavoritePlaceService;
+    public FavoritePlaceController(FavoritePlaceService places) {
+        this.places = places;
+    }
 
-    @Autowired
-    private JwtService jwtService;    
     @PostMapping("/add")
-    public ResponseEntity<FavoritePlaceResponse.GenericResponse> addFavoritePlace(
-            @RequestHeader("Authorization") String authHeader,
-            @Valid @RequestBody FavoritePlaceRequest.AddPlaceInfo request) {
-        try {
-            String token = authHeader.replace("Bearer ", "");
-            
-            // Validate token and extract user ID in one step to catch all JWT exceptions
-            UUID userId;
-            try {
-                if (!jwtService.isTokenValid(token)) {
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to add FavoritePlaces with invalid token"));
-                }
-                userId = jwtService.extractUserId(token);
-            } catch (io.jsonwebtoken.ExpiredJwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to add FavoritePlaces with invalid token"));
-            } catch (io.jsonwebtoken.JwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to add FavoritePlaces with invalid token"));            } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to add FavoritePlaces with invalid token"));
-            }
-            
-            FavoritePlaceResponse.GenericResponse response = FavoritePlaceService.addFavoritePlace(userId, request);
-            if (response.isSuccess()) {
-                return ResponseEntity.ok(response);
-            } else {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-            }        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "An unexpected error occurred"));
-        }
+    public ResponseEntity<FavoritePlaceResponse.GenericResponse> add(
+            Principal principal, @Valid @RequestBody FavoritePlaceRequest.AddPlaceInfo request) {
+        return mutation(places.addFavoritePlace(UUID.fromString(principal.getName()), request));
     }
 
-
-
-    @GetMapping("")
-    public ResponseEntity<Object> getFavoritePlaces(
-            @RequestHeader("Authorization") String authHeader) {
-        try {
-            String token = authHeader.replace("Bearer ", "");
-            
-            // Validate token and extract user ID in one step to catch all JWT exceptions
-            UUID tokenUserId;
-            try {
-                if (!jwtService.isTokenValid(token)) {
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to get FavoritePlaces with invalid token"));
-                }
-                tokenUserId = jwtService.extractUserId(token);
-            } catch (io.jsonwebtoken.ExpiredJwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to get FavoritePlaces with invalid token"));
-            } catch (io.jsonwebtoken.JwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to get FavoritePlaces with invalid token"));            } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to get FavoritePlaces with invalid token"));
-            }
-            
-            Object response = FavoritePlaceService.getFavoritePlaces(tokenUserId);
-            if (response instanceof FavoritePlaceResponse.GetFavoritePlacesResponse) {
-                return ResponseEntity.ok(response);
-            } else {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-            }        } 
-            catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "An unexpected error occurred"));
-        }
+    @GetMapping
+    public FavoritePlaceResponse.GetFavoritePlacesResponse list(Principal principal) {
+        return places.getFavoritePlaces(UUID.fromString(principal.getName()));
     }
-
-    @DeleteMapping("/delete")
-    public ResponseEntity<FavoritePlaceResponse.GenericResponse> deleteFavoritePlace(
-            @RequestHeader("Authorization") String authHeader,
-            @Valid @RequestBody FavoritePlaceRequest.DeletePlaceInfo request) {
-        try {
-            String token = authHeader.replace("Bearer ", "");
-            
-            // Validate token and extract user ID in one step to catch all JWT exceptions
-            UUID tokenUserId;
-            try {
-                if (!jwtService.isTokenValid(token)) {
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-                }
-                tokenUserId = jwtService.extractUserId(token);            } catch (io.jsonwebtoken.ExpiredJwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-            } catch (io.jsonwebtoken.JwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-            } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-            }
-            
-            UUID FavoritePlaceId = UUID.fromString(request.getplace_id());
-            FavoritePlaceResponse.GenericResponse response = FavoritePlaceService.deleteFavoritePlace(tokenUserId, FavoritePlaceId);
-            
-            if (response.isSuccess()) {
-                return ResponseEntity.ok(response);
-            } else {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-            }        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "Invalid FavoritePlace ID format"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "An unexpected error occurred"));
-        }
-    }
-    
 
     @GetMapping("/get_one")
-    public ResponseEntity<Object> getoneFavoritePlace(
-            @RequestHeader("Authorization") String authHeader,
-            @Valid @RequestBody FavoritePlaceRequest.GetonePlaceInfo request) {
+    public ResponseEntity<Object> get(
+            Principal principal,
+            @RequestParam(name = "place_id", required = false) String placeId,
+            @Valid @RequestBody(required = false) FavoritePlaceRequest.PlaceId legacyRequest) {
+        String id = placeId != null ? placeId : legacyRequest == null ? null : legacyRequest.placeId();
         try {
-            String token = authHeader.replace("Bearer ", "");
-            
-            // Validate token and extract user ID in one step to catch all JWT exceptions
-            UUID tokenUserId;
-            try {
-                if (!jwtService.isTokenValid(token)) {
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-                }
-                tokenUserId = jwtService.extractUserId(token);            } catch (io.jsonwebtoken.ExpiredJwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-            } catch (io.jsonwebtoken.JwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-            } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to delete FavoritePlaces with invalid token"));
-            }
-            
-            UUID FavoritePlaceId = UUID.fromString(request.getplace_id());
-            Object response = FavoritePlaceService.getOneFavoritePlace(tokenUserId, FavoritePlaceId);
-            
-                        
-            if (response instanceof FavoritePlaceResponse.GetFavoritePlaceResponse) {
-                return ResponseEntity.ok(response);
-            } else {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-            }  
-        } 
-            catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "Invalid FavoritePlace ID format"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "An unexpected error occurred"));
+            if (id == null) return ResponseEntity.badRequest().body(invalidId());
+            Object response = places.getOneFavoritePlace(UUID.fromString(principal.getName()), UUID.fromString(id));
+            return ResponseEntity.status(response instanceof FavoritePlaceResponse.GetFavoritePlaceResponse
+                    ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(invalidId());
         }
     }
 
     @PutMapping("/update")
-    public ResponseEntity<FavoritePlaceResponse.GenericResponse> updateFavoritePlace(
-            @RequestHeader("Authorization") String authHeader,
-            @Valid @RequestBody FavoritePlaceRequest.UpdatePlaceInfo request) {
+    public ResponseEntity<FavoritePlaceResponse.GenericResponse> update(
+            Principal principal, @Valid @RequestBody FavoritePlaceRequest.UpdatePlaceInfo request) {
+        return mutation(places.updateFavoritePlace(UUID.fromString(principal.getName()), request));
+    }
+
+    @DeleteMapping("/delete")
+    public ResponseEntity<FavoritePlaceResponse.GenericResponse> delete(
+            Principal principal, @Valid @RequestBody FavoritePlaceRequest.PlaceId request) {
         try {
-            String token = authHeader.replace("Bearer ", "");
-            
-            // Validate token and extract user ID in one step to catch all JWT exceptions
-            UUID tokenUserId;
-            try {
-                if (!jwtService.isTokenValid(token)) {
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to update FavoritePlaces with invalid token"));
-                }
-                tokenUserId = jwtService.extractUserId(token);
-            } catch (io.jsonwebtoken.ExpiredJwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to update FavoritePlaces with invalid token"));
-            } catch (io.jsonwebtoken.JwtException e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to update FavoritePlaces with invalid token"));
-            } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new FavoritePlaceResponse.GenericResponse(false, null, "Unable to update FavoritePlaces with invalid token"));
-            }
-            
-            FavoritePlaceResponse.GenericResponse response = FavoritePlaceService.updateFavoritePlace(tokenUserId, request);
-            
-            if (response.isSuccess()) {
-                return ResponseEntity.ok(response);
-            } else {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-            }
+            return mutation(places.deleteFavoritePlace(UUID.fromString(principal.getName()), UUID.fromString(request.placeId())));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "Invalid FavoritePlace ID format"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new FavoritePlaceResponse.GenericResponse(false, null, "An unexpected error occurred"));
+            return ResponseEntity.badRequest().body(invalidId());
         }
+    }
+
+    private static ResponseEntity<FavoritePlaceResponse.GenericResponse> mutation(FavoritePlaceResponse.GenericResponse response) {
+        return ResponseEntity.status(response.success() ? HttpStatus.OK : HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    private static FavoritePlaceResponse.GenericResponse invalidId() {
+        return new FavoritePlaceResponse.GenericResponse(false, null, "A valid saved place ID is required.");
     }
 }

@@ -2,11 +2,11 @@ package com.secureherai.secureherai_api.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
@@ -14,17 +14,28 @@ import jakarta.mail.internet.MimeMessage;
 public class EmailService {
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
 
-    @Autowired
-    private JavaMailSender mailSender;
+    private final JavaMailSender mailSender;
+    private final String fromEmail;
 
-    @Value("${spring.mail.username}")
-    private String fromEmail;
+    @Value("${spring.mail.host}")
+    private String smtpHost;
 
     @Value("${app.frontend.url:http://localhost:8081}")
     private String frontendUrl;
     
     // Add mobile app scheme for deep linking
     private static final String APP_SCHEME = "secureheraiapp://";
+
+    public EmailService(JavaMailSender mailSender, @Value("${MAIL_FROM:}") String sender,
+                        @Value("${spring.mail.username:}") String username) {
+        this.mailSender = mailSender;
+        fromEmail = senderAddress(sender, username);
+    }
+
+    static String senderAddress(String configured, String username) {
+        if (StringUtils.hasText(configured)) return configured.strip();
+        return username != null && username.contains("@") ? username.strip() : "secureherai@example.test";
+    }
 
     /**
      * Creates a consistent email header with SecureHerAI branding
@@ -266,6 +277,7 @@ public class EmailService {
     }
 
     public void sendAccountDeletionConfirmation(String toEmail, String name) {
+        if (smtpHost.isBlank()) return;
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");

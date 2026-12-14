@@ -8,6 +8,7 @@ export interface Notification {
   updatedAt: string;
   recipientId: string;
   senderId?: string;
+  payload?: { reportId?: string };
 
   // TTL-specific fields
   alertId?: string;
@@ -25,6 +26,7 @@ export interface Notification {
 
 export enum NotificationType {
   GENERAL = "GENERAL",
+  EMERGENCY_NEARBY = "EMERGENCY_NEARBY",
   EMERGENCY_REQUEST = "EMERGENCY_REQUEST",
   EMERGENCY_ACCEPTED = "EMERGENCY_ACCEPTED",
   EMERGENCY_EXPIRED = "EMERGENCY_EXPIRED",

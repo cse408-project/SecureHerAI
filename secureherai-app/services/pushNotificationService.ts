@@ -1,15 +1,16 @@
+import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
-import Constants from "expo-constants";
+import { disableBrowserPush, enableBrowserPush } from "./browserPush";
 import api from "./api";
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
+  handleNotification: async (notification) => ({
     shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
+    shouldPlaySound: Boolean(notification.request.content.data?.tripWarning) || !notification.request.content.data?.tripId,
+    shouldSetBadge: !notification.request.content.data?.tripId,
     shouldShowBanner: true,
     shouldShowList: true,
     priority: Notifications.AndroidNotificationPriority.MAX,
@@ -20,63 +21,26 @@ Notifications.setNotificationHandler({
  * Service for handling push notifications with Expo
  */
 class PushNotificationService {
-  private expoPushToken: string | null = null;
+  private deviceToken: string | null = null;
   private notificationListener: Notifications.Subscription | null = null;
   private responseListener: Notifications.Subscription | null = null;
 
-  /**
-   * Initialize push notifications and register device
-   */
-  async initialize(): Promise<string | null> {
-    try {
-      // Check if it's a physical device (push notifications don't work on simulators)
-      if (Platform.OS !== "web" && !Device.isDevice) {
-        console.log("Push notifications require a physical device");
-        return null;
-      }
+  async initialize(prompt = false): Promise<string | null> {
+    const cfg = await api.request<{ android: boolean; vapidPublicKey: string }>("/push/config");
+    if (Platform.OS === "web") return enableBrowserPush(cfg.vapidPublicKey, prompt);
+    if (Platform.OS !== "android" || !cfg.android) return null;
+    await this.configureAndroidChannel();
+    const permissions = prompt ? await Notifications.requestPermissionsAsync() : await Notifications.getPermissionsAsync();
+    if (!permissions.granted) return null;
+    const native = await Notifications.getDevicePushTokenAsync();
+    this.deviceToken = String(native.data);
+    return this.deviceToken;
+  }
 
-      // Get notification permissions
-      const { status: existingStatus } =
-        await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-
-      if (existingStatus !== "granted") {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-
-      if (finalStatus !== "granted") {
-        console.log("Push notification permission not granted");
-        return null;
-      }
-
-      // Get Expo push token
-      const projectId =
-        Constants.expoConfig?.extra?.eas?.projectId ??
-        Constants.easConfig?.projectId;
-
-      if (!projectId) {
-        console.log("Project ID not found, cannot get push token");
-        return null;
-      }
-
-      const tokenData = await Notifications.getExpoPushTokenAsync({
-        projectId,
-      });
-
-      this.expoPushToken = tokenData.data;
-      console.log("Expo Push Token:", this.expoPushToken);
-
-      // Configure Android notification channel
-      if (Platform.OS === "android") {
-        await this.configureAndroidChannel();
-      }
-
-      return this.expoPushToken;
-    } catch (error) {
-      console.error("Error initializing push notifications:", error);
-      return null;
-    }
+  async enable(): Promise<boolean> {
+    const token = await this.initialize(true);
+    if (!token) return false;
+    return Platform.OS === "web" || this.registerWithBackend();
   }
 
   /**
@@ -85,19 +49,19 @@ class PushNotificationService {
   private async configureAndroidChannel(): Promise<void> {
     await Notifications.setNotificationChannelAsync("emergency-alerts", {
       name: "Emergency Alerts",
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: "#FF0000",
       sound: "default",
       enableLights: true,
       enableVibrate: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: true,
+      lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
+      bypassDnd: false,
     });
 
     await Notifications.setNotificationChannelAsync("general", {
       name: "General Notifications",
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
       sound: "default",
     });
   }
@@ -109,21 +73,20 @@ class PushNotificationService {
     deviceId?: string,
     deviceName?: string
   ): Promise<boolean> {
-    if (!this.expoPushToken) {
+    if (!this.deviceToken) {
       console.log("No push token available to register");
       return false;
     }
 
     try {
-      await api.registerDeviceToken({
-        token: this.expoPushToken,
-        tokenType: "EXPO_PUSH",
+      const result = await api.registerDeviceToken({
+        token: this.deviceToken,
+        tokenType: "FCM",
         platform: Platform.OS.toUpperCase(),
-        deviceId: deviceId || Device.deviceName || "unknown",
+        deviceId,
         deviceName: deviceName || Device.modelName || "Unknown Device",
       });
-      console.log("Push token registered with backend");
-      return true;
+      return result.success;
     } catch (error) {
       console.error("Failed to register push token with backend:", error);
       return false;
@@ -155,11 +118,11 @@ class PushNotificationService {
    */
   removeListeners(): void {
     if (this.notificationListener) {
-      Notifications.removeNotificationSubscription(this.notificationListener);
+      this.notificationListener.remove();
       this.notificationListener = null;
     }
     if (this.responseListener) {
-      Notifications.removeNotificationSubscription(this.responseListener);
+      this.responseListener.remove();
       this.responseListener = null;
     }
   }
@@ -168,7 +131,7 @@ class PushNotificationService {
    * Get current push token
    */
   getPushToken(): string | null {
-    return this.expoPushToken;
+    return this.deviceToken;
   }
 
   /**
@@ -263,15 +226,16 @@ class PushNotificationService {
    * Deactivate token on logout
    */
   async deactivateToken(): Promise<void> {
-    if (this.expoPushToken) {
+    if (Platform.OS === "web") { await disableBrowserPush(); return; }
+    if (this.deviceToken) {
       try {
-        await api.deactivateDeviceToken(this.expoPushToken);
+        await api.deactivateDeviceToken(this.deviceToken);
         console.log("Push token deactivated");
       } catch (error) {
         console.error("Failed to deactivate push token:", error);
       }
     }
-    this.expoPushToken = null;
+    this.deviceToken = null;
   }
 }
 

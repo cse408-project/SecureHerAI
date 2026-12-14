@@ -13,7 +13,8 @@ public class ContactRequest {
         private String name;
         
         @NotBlank(message = "Phone number is required")
-        @Pattern(regexp = "^\\+[1-9]\\d{1,14}$", message = "Invalid phone number format. Use international format: +1234567890")
+        @Pattern(regexp = "^(?:\\+[1-9]\\d{1,14}|01[3-9]\\d{8})$",
+                message = "Use a Bangladesh mobile number or an international number with its country code")
         private String phone;
         
         @NotBlank(message = "Relationship is required")
@@ -23,6 +24,7 @@ public class ContactRequest {
         private String email;
         
         private Boolean shareLocation = true;
+        private Boolean smsEnabled;
         
         // Getters and Setters
         public String getName() { return name; }
@@ -39,6 +41,8 @@ public class ContactRequest {
         
         public Boolean getShareLocation() { return shareLocation; }
         public void setShareLocation(Boolean shareLocation) { this.shareLocation = shareLocation; }
+        public Boolean getSmsEnabled() { return smsEnabled; }
+        public void setSmsEnabled(Boolean smsEnabled) { this.smsEnabled = smsEnabled; }
     }
     
     // Add Trusted Contact Request

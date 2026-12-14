@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.entity.AlertResponder;
@@ -54,6 +55,15 @@ public class ResponderController {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private com.secureherai.secureherai_api.service.NotificationService notificationService;
+
+    private boolean hasCurrentResponderAccess(UUID userId, int version) {
+        return userRepository.lockById(userId).filter(User::isEnabled)
+                .filter(user -> user.getRole() == User.Role.RESPONDER && user.getAccessVersion() == version)
+                .isPresent();
+    }
 
     @GetMapping("/profile")
     public ResponseEntity<Object> getResponderProfile(@RequestHeader("Authorization") String authHeader) {
@@ -282,13 +292,11 @@ public class ResponderController {
 
             Responder responder = responderOpt.get();
 
-            // Update badge number if provided
             String badgeNumber = request.get("badgeNumber");
-            if (badgeNumber != null && !badgeNumber.isEmpty()) {
-                responder.setBadgeNumber(badgeNumber);
+            if (badgeNumber != null && !badgeNumber.isBlank() && !badgeNumber.strip().equalsIgnoreCase(responder.getBadgeNumber())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(createErrorResponse("Ask an administrator to update verified responder credentials."));
             }
-
-            responderRepository.save(responder);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -402,10 +410,6 @@ public class ResponderController {
                 // Create alert data with full details
                 Map<String, Object> alertData = new HashMap<>();
                 alertData.put("id", alert.getId());
-                alertData.put("userId", alert.getUserId());
-                alertData.put("latitude", alert.getLatitude());
-                alertData.put("longitude", alert.getLongitude());
-                alertData.put("address", alert.getAddress());
                 alertData.put("status", alert.getStatus().getValue());
                 alertData.put("alertMessage", alert.getAlertMessage());
                 alertData.put("triggerMethod", alert.getTriggerMethod());
@@ -429,13 +433,6 @@ public class ResponderController {
                         alertData.put("forwardedFrom", forwarderOpt.get().getFullName());
                     }
                     alertData.put("forwardedAt", ar.getForwardedAt());
-                }
-
-                // Get victim's name
-                Optional<User> victimOpt = userRepository.findById(alert.getUserId());
-                if (victimOpt.isPresent()) {
-                    alertData.put("victimName", victimOpt.get().getFullName());
-                    alertData.put("victimPhone", victimOpt.get().getPhone());
                 }
 
                 // Include batch information for debugging
@@ -535,6 +532,11 @@ public class ResponderController {
 
             AlertResponder alertResponder = alertResponderOpt.get();
 
+            if (!canViewAlertLocation(alertResponder.getStatus())) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(createErrorResponse("Alert not found or not assigned to you"));
+            }
+
             // Get the full Alert details from the relationship
             Alert alert = alertResponder.getAlert();
             if (alert == null) {
@@ -559,9 +561,11 @@ public class ResponderController {
             Map<String, Object> alertDetails = new HashMap<>();
             alertDetails.put("alertId", alert.getId());
             alertDetails.put("userId", alert.getUserId());
-            alertDetails.put("latitude", alert.getLatitude());
-            alertDetails.put("longitude", alert.getLongitude());
-            alertDetails.put("address", alert.getAddress());
+            if (alert.getStatus().isAlertOngoing()) {
+                alertDetails.put("latitude", alert.getLatitude());
+                alertDetails.put("longitude", alert.getLongitude());
+                alertDetails.put("address", alert.getAddress());
+            }
             alertDetails.put("triggerMethod", alert.getTriggerMethod());
             alertDetails.put("alertMessage", alert.getAlertMessage());
             alertDetails.put("audioRecording", alert.getAudioRecording());
@@ -603,6 +607,7 @@ public class ResponderController {
         }
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping("/accept-alert")
     public ResponseEntity<Object> acceptAlert(
             @RequestBody Map<String, String> request,
@@ -614,10 +619,13 @@ public class ResponderController {
             }
 
             UUID responderId = jwtService.extractUserId(token);
+            if (!hasCurrentResponderAccess(responderId, jwtService.extractAccessVersion(token))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(createErrorResponse("Responder access is unavailable."));
+            }
             UUID alertId = UUID.fromString(request.get("alertId"));
 
             // Verify the alert exists and is waiting or active
-            Optional<Alert> alertOpt = alertRepository.findById(alertId);
+            Optional<Alert> alertOpt = alertRepository.lockById(alertId);
             if (alertOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(createErrorResponse("Alert not found"));
@@ -655,10 +663,8 @@ public class ResponderController {
                 alertResponder.setAcceptedAt(java.time.LocalDateTime.now());
                 alertResponderRepository.save(alertResponder);
             } else {
-                // Create new AlertResponder record with accepted status
-                AlertResponder newAlertResponder = new AlertResponder(alertId, responderId, AlertStatus.ACCEPTED);
-                newAlertResponder.setAcceptedAt(java.time.LocalDateTime.now());
-                alertResponderRepository.save(newAlertResponder);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(createErrorResponse("No invitation for this alert."));
+
             }
 
             // Delete all other PENDING AlertResponder records for this alert
@@ -671,6 +677,9 @@ public class ResponderController {
                 alertRepository.save(alert);
             }
 
+            notificationService.sendEmergencyAcceptedNotification(alert.getUserId(), responderId,
+                    userRepository.findById(responderId).orElseThrow().getFullName());
+
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "message", "Alert accepted successfully",
@@ -681,6 +690,7 @@ public class ResponderController {
         }
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping("/reject-alert")
     public ResponseEntity<Object> rejectAlert(
             @RequestBody Map<String, String> request,
@@ -692,10 +702,13 @@ public class ResponderController {
             }
 
             UUID responderId = jwtService.extractUserId(token);
+            if (!hasCurrentResponderAccess(responderId, jwtService.extractAccessVersion(token))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(createErrorResponse("Responder access is unavailable."));
+            }
             UUID alertId = UUID.fromString(request.get("alertId"));
 
             // First verify the alert exists and is ongoing (WAITING or ACTIVE)
-            Optional<Alert> alertOpt = alertRepository.findById(alertId);
+            Optional<Alert> alertOpt = alertRepository.lockById(alertId);
             if (alertOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(createErrorResponse("Alert not found"));
@@ -723,9 +736,7 @@ public class ResponderController {
                 alertResponder.setStatus(AlertStatus.REJECTED);
                 alertResponderRepository.save(alertResponder);
             } else {
-                // Create new AlertResponder record with rejected status
-                AlertResponder newAlertResponder = new AlertResponder(alertId, responderId, AlertStatus.REJECTED);
-                alertResponderRepository.save(newAlertResponder);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(createErrorResponse("No invitation for this alert."));
             }
 
             // Alert status does not change - it stays WAITING/ACTIVE for other responders
@@ -747,135 +758,80 @@ public class ResponderController {
      * - "responderIds": array of responder user IDs (preferred)
      * - "badgeNumber": single badge number (legacy support)
      */
+    public record ForwardInvitation(@jakarta.validation.constraints.NotNull UUID alertId,
+            @jakarta.validation.constraints.Size(max = 20) List<@jakarta.validation.constraints.NotNull UUID> responderIds,
+            String badgeNumber) {}
+
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping("/forward-alert")
-    public ResponseEntity<Object> forwardAlert(
-            @RequestBody Map<String, Object> request,
-            @RequestHeader("Authorization") String authHeader) {
-        try {
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(createErrorResponse("Invalid token"));
-            }
-
-            UUID currentResponderId = jwtService.extractUserId(token);
-            UUID alertId = UUID.fromString((String) request.get("alertId"));
-
-            // Verify the alert exists and is ongoing (WAITING or ACTIVE)
-            Optional<Alert> alertOpt = alertRepository.findById(alertId);
-            if (alertOpt.isEmpty()) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(createErrorResponse("Alert not found"));
-            }
-            AlertStatus alertStatus = alertOpt.get().getStatus();
-            if (!alertStatus.isAlertOngoing()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(createErrorResponse(
-                                "Alert is not active - current status: " + alertStatus.getValue()));
-            }
-
-            // Verify the current responder has PENDING status for this alert
-            Optional<AlertResponder> currentAlertResponderOpt = alertResponderRepository
-                    .findByAlertIdAndResponderId(alertId, currentResponderId);
-
-            if (currentAlertResponderOpt.isEmpty()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(createErrorResponse("You don't have this alert assigned"));
-            }
-
-            AlertResponder currentAlertResponder = currentAlertResponderOpt.get();
-            if (!AlertStatus.PENDING.equals(currentAlertResponder.getStatus()) &&
-                    !AlertStatus.FORWARDED.equals(currentAlertResponder.getStatus())) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(createErrorResponse("Cannot forward alert - current responder status: " +
-                                currentAlertResponder.getStatus().getValue()));
-            }
-
-            // Get target responder IDs - either from array or single badge number
-            java.util.List<UUID> targetResponderIds = new java.util.ArrayList<>();
-
-            @SuppressWarnings("unchecked")
-            java.util.List<String> responderIdStrings = (java.util.List<String>) request.get("responderIds");
-            if (responderIdStrings != null && !responderIdStrings.isEmpty()) {
-                // New format: array of responder IDs
-                for (String idStr : responderIdStrings) {
-                    targetResponderIds.add(UUID.fromString(idStr));
-                }
-            } else {
-                // Legacy format: single badge number
-                String targetBadgeNumber = (String) request.get("badgeNumber");
-                if (targetBadgeNumber == null || targetBadgeNumber.trim().isEmpty()) {
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                            .body(createErrorResponse("Either responderIds or badgeNumber is required"));
-                }
-                Optional<Responder> targetResponderOpt = responderRepository.findByBadgeNumber(targetBadgeNumber);
-                if (targetResponderOpt.isEmpty()) {
-                    return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                            .body(createErrorResponse("Responder with badge number not found"));
-                }
-                targetResponderIds.add(targetResponderOpt.get().getUserId());
-            }
-
-            // Validate all target responders exist and are not the current responder
-            for (UUID targetId : targetResponderIds) {
-                if (targetId.equals(currentResponderId)) {
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                            .body(createErrorResponse("Cannot forward to yourself"));
-                }
-            }
-
-            java.time.LocalDateTime now = java.time.LocalDateTime.now();
-            int forwardedCount = 0;
-
-            // Create PENDING records for each target responder with forward tracking
-            for (UUID targetResponderId : targetResponderIds) {
-                Optional<AlertResponder> targetAlertResponderOpt = alertResponderRepository
-                        .findByAlertIdAndResponderId(alertId, targetResponderId);
-
-                if (targetAlertResponderOpt.isEmpty()) {
-                    // Create new record with forwarding info
-                    AlertResponder newTargetAlertResponder = new AlertResponder(alertId, targetResponderId,
-                            AlertStatus.PENDING);
-                    newTargetAlertResponder.setForwardedFromResponderId(currentResponderId);
-                    newTargetAlertResponder.setForwardedAt(now);
-                    newTargetAlertResponder.setNotes("forwarded");
-                    alertResponderRepository.save(newTargetAlertResponder);
-                    forwardedCount++;
-                } else {
-                    AlertResponder targetAlertResponder = targetAlertResponderOpt.get();
-                    // Only update if not already accepted/resolved
-                    if (AlertStatus.REJECTED.equals(targetAlertResponder.getStatus()) ||
-                            AlertStatus.CANCELED.equals(targetAlertResponder.getStatus())) {
-                        // Re-assign to pending with forward info
-                        targetAlertResponder.setStatus(AlertStatus.PENDING);
-                        targetAlertResponder.setForwardedFromResponderId(currentResponderId);
-                        targetAlertResponder.setForwardedAt(now);
-                        targetAlertResponder.setNotes("forwarded");
-                        alertResponderRepository.save(targetAlertResponder);
-                        forwardedCount++;
-                    }
-                    // Skip if already PENDING, ACCEPTED, EN_ROUTE, ARRIVED, or RESOLVED
-                }
-            }
-
-            // Update forwarder's record to FORWARDED status
-            currentAlertResponder.setStatus(AlertStatus.FORWARDED);
-            alertResponderRepository.save(currentAlertResponder);
-
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "message", "Alert forwarded successfully to " + forwardedCount + " responder(s)",
-                    "forwardedCount", forwardedCount));
-        } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(createErrorResponse("Unexpected error occurred: " + e.getMessage()));
+    public Map<String, Object> forwardAlert(java.security.Principal principal,
+            @jakarta.validation.Valid @RequestBody ForwardInvitation request) {
+        UUID sender = UUID.fromString(principal.getName());
+        int accessVersion = principal instanceof org.springframework.security.core.Authentication auth
+                && auth.getDetails() instanceof Integer version ? version : 0;
+        if (!hasCurrentResponderAccess(sender, accessVersion)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Responder access is unavailable.");
         }
+        UUID alertId = request.alertId();
+        var alert = alertRepository.lockById(alertId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Alert not found."));
+        var current = alertResponderRepository.findByAlertIdAndResponderId(alertId, sender)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No invitation for this alert."));
+        if (!alert.getStatus().isAlertOngoing() || !List.of(AlertStatus.PENDING, AlertStatus.FORWARDED).contains(current.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This invitation can no longer be forwarded.");
+        }
+
+        List<UUID> targets = request.responderIds();
+        if (targets == null || targets.isEmpty()) {
+            if (request.badgeNumber() == null || request.badgeNumber().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a responder.");
+            }
+            targets = List.of(responderRepository.findByBadgeNumber(request.badgeNumber().strip())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Responder not found.")).getUserId());
+        }
+        targets = targets.stream().distinct().toList();
+        if (targets.contains(sender)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose another responder.");
+        }
+        long eligibleTargets = responderRepository.findByUserIdIn(targets).stream()
+                .filter(responder -> Boolean.TRUE.equals(responder.getIsActive()) && responder.getUser().isEnabled()
+                        && responder.getUser().getRole() == User.Role.RESPONDER)
+                .count();
+        if (eligibleTargets != targets.size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "One or more responders are unavailable.");
+        }
+
+        int forwarded = 0;
+        var now = java.time.LocalDateTime.now();
+        for (UUID target : targets) {
+            var recipient = alertResponderRepository.findByAlertIdAndResponderId(alertId, target)
+                    .orElseGet(() -> new AlertResponder(alertId, target, AlertStatus.PENDING));
+            if (recipient.getForwardedFromResponderId() != null && recipient.getStatus() == AlertStatus.PENDING
+                    || !List.of(AlertStatus.PENDING, AlertStatus.REJECTED, AlertStatus.CANCELED).contains(recipient.getStatus())) {
+                continue;
+            }
+            recipient.setStatus(AlertStatus.PENDING);
+            recipient.setForwardedFromResponderId(sender);
+            recipient.setForwardedAt(now);
+            recipient.setNotes("forwarded");
+            alertResponderRepository.save(recipient);
+            notificationService.refreshInboxAfterCommit(target);
+            forwarded++;
+        }
+        if (forwarded == 0 && current.getStatus() != AlertStatus.FORWARDED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "These responders already have an active invitation or assignment.");
+        }
+        current.setStatus(AlertStatus.FORWARDED);
+        alertResponderRepository.save(current);
+        notificationService.refreshInboxAfterCommit(sender);
+        return Map.of("success", true, "forwardedCount", forwarded);
     }
 
     /**
      * Cancel an accepted alert - responder can no longer respond.
      * Only ACCEPTED, EN_ROUTE, or ARRIVED statuses can be canceled.
      */
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping("/cancel-alert")
     public ResponseEntity<Object> cancelAlert(
             @RequestBody Map<String, String> request,
@@ -887,11 +843,14 @@ public class ResponderController {
             }
 
             UUID responderId = jwtService.extractUserId(token);
+            if (!hasCurrentResponderAccess(responderId, jwtService.extractAccessVersion(token))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(createErrorResponse("Responder access is unavailable."));
+            }
             UUID alertId = UUID.fromString(request.get("alertId"));
             String reason = request.get("reason");
 
             // Verify the alert exists
-            Optional<Alert> alertOpt = alertRepository.findById(alertId);
+            Optional<Alert> alertOpt = alertRepository.lockById(alertId);
             if (alertOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(createErrorResponse("Alert not found"));
@@ -935,6 +894,7 @@ public class ResponderController {
      * Update responder status for an alert (EN_ROUTE, ARRIVED, RESOLVED).
      * Responder can only update their own AlertResponder status.
      */
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping("/update-status")
     public ResponseEntity<Object> updateAlertResponderStatus(
             @RequestBody Map<String, String> request,
@@ -946,6 +906,9 @@ public class ResponderController {
             }
 
             UUID responderId = jwtService.extractUserId(token);
+            if (!hasCurrentResponderAccess(responderId, jwtService.extractAccessVersion(token))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(createErrorResponse("Responder access is unavailable."));
+            }
             UUID alertId = UUID.fromString(request.get("alertId"));
             String newStatusStr = request.get("status");
 
@@ -972,7 +935,7 @@ public class ResponderController {
             }
 
             // Verify the alert exists
-            Optional<Alert> alertOpt = alertRepository.findById(alertId);
+            Optional<Alert> alertOpt = alertRepository.lockById(alertId);
             if (alertOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(createErrorResponse("Alert not found"));
@@ -1039,18 +1002,6 @@ public class ResponderController {
         }
     }
 
-    // @PutMapping("/update-alert-status")
-    // public ResponseEntity<Object> updateAlertStatus(
-    // @RequestBody Map<String, String> request,
-    // @RequestHeader("Authorization") String authHeader) {
-    // try {
-    // String token = authHeader.replace("Bearer ", "");
-    // if (!jwtService.isTokenValid(token)) {
-    // return
-    // ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(createErrorResponse("Invalid
-    // token"));
-    // }
-
     // UUID responderId = jwtService.extractUserId(token);
     // UUID alertId = UUID.fromString(request.get("alertId"));
     // String newStatus = request.get("status");
@@ -1109,6 +1060,7 @@ public class ResponderController {
     private Map<String, Object> createAlertResponderSummary(AlertResponder alertResponder) {
         Map<String, Object> data = new HashMap<>();
         data.put("alertId", alertResponder.getAlertId());
+        data.put("id", alertResponder.getAlertId());
         data.put("responderId", alertResponder.getResponderId());
         data.put("status", alertResponder.getStatus().getValue());
         data.put("acceptedAt", alertResponder.getAcceptedAt());
@@ -1124,6 +1076,7 @@ public class ResponderController {
 
         // Basic alert responder info
         data.put("alertId", alertResponder.getAlertId());
+        data.put("id", alertResponder.getAlertId());
         data.put("responderId", alertResponder.getResponderId());
         data.put("responderStatus", alertResponder.getStatus().getValue());
         data.put("acceptedAt", alertResponder.getAcceptedAt());
@@ -1152,9 +1105,11 @@ public class ResponderController {
         if (alertOpt.isPresent()) {
             Alert alert = alertOpt.get();
             data.put("alertStatus", alert.getStatus().getValue());
-            data.put("latitude", alert.getLatitude());
-            data.put("longitude", alert.getLongitude());
-            data.put("address", alert.getAddress());
+            if (alert.getStatus().isAlertOngoing() && canViewAlertLocation(alertResponder.getStatus())) {
+                data.put("latitude", alert.getLatitude());
+                data.put("longitude", alert.getLongitude());
+                data.put("address", alert.getAddress());
+            }
             data.put("alertMessage", alert.getAlertMessage());
             data.put("triggerMethod", alert.getTriggerMethod());
             data.put("triggeredAt", alert.getTriggeredAt());
@@ -1187,6 +1142,10 @@ public class ResponderController {
         return response;
     }
 
+    private static boolean canViewAlertLocation(AlertStatus status) {
+        return status == AlertStatus.ACCEPTED || status == AlertStatus.EN_ROUTE || status == AlertStatus.ARRIVED;
+    }
+
     private Map<String, Object> createResponderProfileData(User user, Responder responder) {
         Map<String, Object> data = new HashMap<>();
         data.put("userId", user.getId());
@@ -1214,107 +1173,6 @@ public class ResponderController {
 
     /**
      * Get all users and their contact information for responders
-     */
-    @GetMapping("/all-users-contacts")
-    public ResponseEntity<Object> getAllUsersContacts(@RequestHeader("Authorization") String authHeader) {
-        try {
-            // Extract token and validate
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(createErrorResponse("Authentication token is invalid or expired"));
-            }
-
-            Optional<User> userOpt = userRepository.findByEmail(jwtService.extractEmail(token));
-
-            if (userOpt.isEmpty()) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(createErrorResponse("User not found"));
-            }
-
-            User user = userOpt.get();
-            if (!user.getRole().equals(User.Role.RESPONDER)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(createErrorResponse("Access denied. User is not a responder"));
-            }
-
-            // Get all users
-            List<User> allUsers = userRepository.findAll();
-
-            // Get all responders
-            List<Responder> allResponders = responderRepository.findAll();
-            Map<UUID, Responder> responderMap = allResponders.stream()
-                    .collect(Collectors.toMap(Responder::getUserId, r -> r));
-
-            // Get all trusted contacts
-            List<TrustedContact> allTrustedContacts = trustedContactRepository.findAll();
-            Map<UUID, List<TrustedContact>> contactsMap = allTrustedContacts.stream()
-                    .collect(Collectors.groupingBy(TrustedContact::getUserId));
-
-            // Build response with user info and their contacts
-            List<Map<String, Object>> userContactsData = allUsers.stream()
-                    .map(u -> {
-                        Map<String, Object> userData = new HashMap<>();
-                        userData.put("userId", u.getId());
-                        userData.put("fullName", u.getFullName());
-                        userData.put("email", u.getEmail());
-                        userData.put("phone", u.getPhone());
-                        userData.put("role", u.getRole().toString());
-                        userData.put("profilePicture", u.getProfilePicture());
-                        userData.put("dateOfBirth", u.getDateOfBirth());
-                        userData.put("isVerified", u.getIsVerified());
-
-                        // Add responder info if user is a responder
-                        if (u.getRole() == User.Role.RESPONDER && responderMap.containsKey(u.getId())) {
-                            Responder responder = responderMap.get(u.getId());
-                            Map<String, Object> responderInfo = new HashMap<>();
-                            responderInfo.put("responderType", responder.getResponderType());
-                            responderInfo.put("badgeNumber", responder.getBadgeNumber());
-                            responderInfo.put("branchName", responder.getBranchName());
-                            responderInfo.put("address", responder.getAddress());
-                            responderInfo.put("status", responder.getStatus());
-                            responderInfo.put("isActive", responder.getIsActive());
-                            responderInfo.put("lastStatusUpdate", responder.getLastStatusUpdate());
-                            userData.put("responderInfo", responderInfo);
-                        }
-
-                        // Add trusted contacts for this user
-                        List<TrustedContact> userContacts = contactsMap.getOrDefault(u.getId(),
-                                Collections.emptyList());
-                        List<Map<String, Object>> contactsData = userContacts.stream()
-                                .map(contact -> {
-                                    Map<String, Object> contactData = new HashMap<>();
-                                    contactData.put("contactId", contact.getId());
-                                    contactData.put("name", contact.getName());
-                                    contactData.put("phone", contact.getPhone());
-                                    contactData.put("email", contact.getEmail());
-                                    contactData.put("relationship", contact.getRelationship());
-                                    contactData.put("shareLocation", contact.getShareLocation());
-                                    contactData.put("createdAt", contact.getCreatedAt());
-                                    return contactData;
-                                })
-                                .collect(Collectors.toList());
-                        userData.put("trustedContacts", contactsData);
-
-                        return userData;
-                    })
-                    .collect(Collectors.toList());
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("data", userContactsData);
-            response.put("message", "All users and contacts retrieved successfully");
-
-            return ResponseEntity.ok(response);
-
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(createErrorResponse("Internal server error"));
-        }
-    }
-
-    /**
-     * Get all alerts for the current responder (excluding ACTIVE and CANCELED)
-     * GET /api/responder/my-alerts
      */
     @GetMapping("/my-alerts")
     public ResponseEntity<Map<String, Object>> getResponderMyAlerts(@RequestHeader("Authorization") String authHeader) {
@@ -1354,9 +1212,11 @@ public class ResponderController {
                             // Alert information - using field names that match frontend expectations
                             alertData.put("id", alert.getId().toString()); // Use "id" not "alertId"
                             alertData.put("userId", alert.getUserId().toString());
-                            alertData.put("latitude", alert.getLatitude());
-                            alertData.put("longitude", alert.getLongitude());
-                            alertData.put("address", alert.getAddress());
+                            if (alert.getStatus().isAlertOngoing() && canViewAlertLocation(alertResponder.getStatus())) {
+                                alertData.put("latitude", alert.getLatitude());
+                                alertData.put("longitude", alert.getLongitude());
+                                alertData.put("address", alert.getAddress());
+                            }
                             alertData.put("alertMessage", alert.getAlertMessage());
                             alertData.put("triggerMethod", alert.getTriggerMethod());
                             alertData.put("triggeredAt", alert.getTriggeredAt().toString());

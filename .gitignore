@@ -39,7 +39,10 @@ target/
 
 # Environment variables - NEVER COMMIT THESE!
 .env
+.env.old
+.env.example.old
 .env.local
+.env.*.local
 .env.development
 .env.production
 
@@ -58,6 +61,8 @@ logs/
 
 # secrets
 client_secret*.json
+*firebase-adminsdk*.json
+/secureherai-api/supabase-root.crt
 
 
 ### VS Code ###
@@ -68,3 +73,8 @@ Expo_Doc/
 ### Expo Doc ###
 Expo_Doc/
 !Expo_Doc.zip
+/secureherai-app/dist-android/
+/secureherai-app/dist-web-verify/
+__pycache__/
+# Local certificates and provider settings generated during setup.
+/secureherai-api/.local/

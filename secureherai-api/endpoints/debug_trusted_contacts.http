@@ -1,7 +1,7 @@
 ### Debug Trusted Contacts and Email Notifications
 
 @baseUrl = http://localhost:8080/api
-@authToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YTU5NjE0Yi04MDY3LTQxYmMtODhjNi1kODAyNWRlNzk2OGEiLCJlbWFpbCI6InNvbmlha2hhdHVuOTQzNThAZ21haWwuY29tIiwicm9sZSI6IlJFU1BPTkRFUiIsImlhdCI6MTc1MjM1MDI5NSwiZXhwIjoxNzUzMjE0Mjk1fQ.yelJx2esOCl1kQG0uIekUyCTMrEAPJ18FmaV8gSjCeg
+@authToken = {{ $processEnv SECUREHER_TEST_TOKEN }}
 
 ### Step 1: Check if you have any trusted contacts
 GET {{baseUrl}}/contacts
@@ -22,7 +22,7 @@ Content-Type: application/json
     "name": "Emergency Test Contact",
     "phone": "+8801712345678",
     "relationship": "friend",
-    "email": "your-real-email@gmail.com",
+    "email": "fixture@example.test",
     "shareLocation": true
   }
 }
@@ -48,7 +48,7 @@ Content-Type: application/json
 
 ### Expected: 
 ### - SOS alert created ✅
-### - HTML email sent to your-real-email@gmail.com ✅
+### - HTML email sent to fixture@example.test ✅
 ### - In-app notifications sent to responders ✅
 
 ###
@@ -63,7 +63,7 @@ Authorization: Bearer {{authToken}}
 
 ### Step 5: Check application logs for email confirmation
 ### Run in terminal: docker logs secureherai_api --tail 50 | grep -i "email"
-### Should see: "Emergency email sent to trusted contact: Emergency Test Contact (your-real-email@gmail.com)"
+### Should see: "Emergency email sent to trusted contact: Emergency Test Contact (fixture@example.test)"
 
 ###
 

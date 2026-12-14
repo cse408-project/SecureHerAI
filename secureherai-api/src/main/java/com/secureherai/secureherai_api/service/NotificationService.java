@@ -5,8 +5,6 @@ import com.secureherai.secureherai_api.dto.notification.NotificationCreateDto;
 import com.secureherai.secureherai_api.dto.notification.NotificationResponseDto;
 import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.entity.AlertResponder;
-import com.secureherai.secureherai_api.entity.DeviceToken;
-import com.secureherai.secureherai_api.entity.DeviceToken.TokenType;
 import com.secureherai.secureherai_api.entity.Notification;
 import com.secureherai.secureherai_api.entity.Responder;
 import com.secureherai.secureherai_api.entity.TrustedContact;
@@ -14,14 +12,10 @@ import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.enums.AlertStatus;
 import com.secureherai.secureherai_api.repository.AlertRepository;
 import com.secureherai.secureherai_api.repository.AlertResponderRepository;
-import com.secureherai.secureherai_api.repository.DeviceTokenRepository;
 import com.secureherai.secureherai_api.repository.NotificationRepository;
 import com.secureherai.secureherai_api.repository.ResponderRepository;
 import com.secureherai.secureherai_api.repository.TrustedContactRepository;
 import com.secureherai.secureherai_api.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import okhttp3.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +28,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -52,25 +45,12 @@ public class NotificationService {
     private final EmailService emailService;
     private final AlertResponderRepository alertResponderRepository;
     private final AlertRepository alertRepository;
-    private final DeviceTokenRepository deviceTokenRepository;
+    private final AlertDeliveryService delivery;
+    private final ContactSmsService sms;
     private final SimpMessagingTemplate messagingTemplate;
-    private final ObjectMapper objectMapper;
-
-    @Value("${expo.push.url:https://exp.host/--/api/v2/push/send}")
-    private String expoPushUrl;
-
-    private final OkHttpClient httpClient = new OkHttpClient.Builder()
-            .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-            .build();
-
-    // TTL Configuration
-    // TODO: BATCH_SIZE = 2 & MAX_RESPONDERS = 10 $ EMERGENCY_TTL = 1 hour for
-    // production
-    private static final Duration EMERGENCY_TTL = Duration.ofMinutes(10); // 10 minutes TTL for testing (production: 1
-                                                                          // hour)
-    private static final int BATCH_SIZE = 1; // Send to 1 responder at a time (for testing, production: 2)
-    private static final int MAX_RESPONDERS = 2; // Maximum responders to notify per alert (for testing, production: 10)
+    private static final Duration EMERGENCY_TTL = Duration.ofMinutes(30);
+    private static final int BATCH_SIZE = 10;
+    private static final int MAX_RESPONDERS = 10;
 
     /**
      * Create a new notification
@@ -99,6 +79,7 @@ public class NotificationService {
 
         // Send notification asynchronously if needed
         sendNotificationAsync(saved);
+        refreshInboxAfterCommit(saved.getUserId());
 
         return NotificationResponseDto.fromEntity(saved);
     }
@@ -114,7 +95,7 @@ public class NotificationService {
         sendTrustedContactNotifications(alert);
 
         // Send to nearest active responders
-        sendNearbyResponderNotifications(alert);
+        sendNearbyResponderNotifications(alert, Set.of());
     }
 
     /**
@@ -122,20 +103,16 @@ public class NotificationService {
      */
     private void sendTrustedContactNotifications(Alert alert) {
         List<TrustedContact> trustedContacts = trustedContactRepository.findByUserId(alert.getUserId());
+        sms.queue(alert, trustedContacts);
 
         for (TrustedContact contact : trustedContacts) {
             // Send email directly to trusted contact if email is available
             // Trusted contacts are external people, not app users, so we don't create
             // in-app notifications
             if (contact.getEmail() != null && !contact.getEmail().isEmpty()) {
-                sendEmergencyEmailToContact(contact, alert);
+                delivery.queueEmail(alert, contact);
             }
 
-            // Note: SMS to trusted contacts is handled via EmergencyNotificationService
-            // with Twilio integration
-            // This service focuses on email notifications for trusted contacts
-
-            log.info("Emergency notification sent to trusted contact: {} ({})", contact.getName(), contact.getPhone());
         }
     }
 
@@ -143,9 +120,18 @@ public class NotificationService {
      * Send notifications to nearby active responders with TTL and 10-responder
      * limit
      */
-    private void sendNearbyResponderNotifications(Alert alert) {
+    public void inviteReplacementResponders(Alert alert) {
+        var assigned = alertResponderRepository.findByAlertId(alert.getId()).stream()
+                .map(AlertResponder::getResponderId).collect(Collectors.toSet());
+        sendNearbyResponderNotifications(alert, assigned);
+    }
+
+    private void sendNearbyResponderNotifications(Alert alert, Set<UUID> excluded) {
         // Get all active responders
-        List<Responder> activeResponders = responderRepository.findByStatusAndIsActiveTrue(Responder.Status.AVAILABLE);
+        List<Responder> activeResponders = responderRepository.findByStatusAndIsActiveTrue(Responder.Status.AVAILABLE).stream()
+                .filter(responder -> !excluded.contains(responder.getUserId()) && responder.getUser().isEnabled()
+                        && responder.getUser().getRole() == User.Role.RESPONDER)
+                .toList();
 
         if (activeResponders.isEmpty()) {
             log.warn("No active responders available for alert: {}", alert.getId());
@@ -153,17 +139,7 @@ public class NotificationService {
         }
 
         // Calculate distance and sort by nearest
-        List<ResponderWithDistance> sortedResponders = activeResponders.stream()
-                .map(responder -> new ResponderWithDistance(responder,
-                        calculateDistance(alert.getLatitude(), alert.getLongitude(),
-                                responder.getUser().getCurrentLatitude(), responder.getUser().getCurrentLongitude()))) // Get
-                                                                                                                       // location
-                                                                                                                       // from
-                                                                                                                       // User
-                                                                                                                       // entity
-                .sorted(Comparator.comparingDouble(ResponderWithDistance::getDistance))
-                .limit(MAX_RESPONDERS) // Limit to maximum 10 responders
-                .collect(Collectors.toList());
+        List<ResponderWithDistance> sortedResponders = selectResponders(alert, activeResponders, MAX_RESPONDERS);
 
         if (sortedResponders.isEmpty()) {
             log.warn("No responders found within range for alert: {}", alert.getId());
@@ -456,18 +432,12 @@ public class NotificationService {
 
             // Create notification payload
             Map<String, Object> payload = createAlertPayload(alert);
-            payload.put("distance", responderWithDistance.getDistance());
             payload.put("responderType", responder.getResponderType());
             payload.put("batchNumber", batchNumber);
             payload.put("expiresAt", LocalDateTime.now().plus(EMERGENCY_TTL));
 
-            String title = "🚨 Emergency Alert - Immediate Response Needed";
-            String message = String.format(
-                    "Emergency alert %.2fkm away. Location: %s. " +
-                            "Please respond within 1 hour if available. Batch %d.",
-                    responderWithDistance.getDistance(),
-                    alert.getAddress() != null ? alert.getAddress() : "Location not available",
-                    batchNumber);
+            String title = "SOS invitation";
+            String message = "An SOS needs a responder. Open Alerts to review the invitation.";
 
             // Create and save notification with TTL
             createNotificationWithTTL(
@@ -486,7 +456,7 @@ public class NotificationService {
         }
 
         // Schedule expiration check for this batch
-        scheduleExpirationCheck(alert, allResponders, batchNumber);
+
     }
 
     /**
@@ -510,63 +480,22 @@ public class NotificationService {
         notification.setStatus(Notification.NotificationStatus.PENDING);
 
         notification = notificationRepository.save(notification);
-
-        // Send the notification asynchronously
         sendNotificationAsync(notification);
-
+        refreshInboxAfterCommit(userId);
         return notification;
     }
 
-    /**
-     * Schedule expiration check for emergency notifications
-     */
-    public void scheduleExpirationCheck(Alert alert, List<ResponderWithDistance> allResponders, int batchNumber) {
-        CompletableFuture.runAsync(() -> {
-            try {
-                // Wait for TTL duration
-                Thread.sleep(EMERGENCY_TTL.toMillis());
-
-                // Check if any responder from this batch accepted
-                List<Notification> batchNotifications = notificationRepository.findByAlertIdAndTypeAndStatus(
-                        alert.getId(),
-                        Notification.NotificationType.EMERGENCY_NEARBY,
-                        Notification.NotificationStatus.PENDING);
-
-                boolean batchExpired = batchNotifications.stream()
-                        .filter(n -> n.getBatchNumber() != null && n.getBatchNumber().equals(batchNumber))
-                        .allMatch(Notification::isExpired);
-
-                if (batchExpired) {
-                    log.info("Batch {} expired for alert {}, checking if need to send next batch",
-                            batchNumber, alert.getId());
-
-                    // Mark expired notifications as failed
-                    batchNotifications.stream()
-                            .filter(n -> n.getBatchNumber() != null && n.getBatchNumber().equals(batchNumber))
-                            .filter(Notification::isExpired)
-                            .forEach(n -> {
-                                n.setStatus(Notification.NotificationStatus.FAILED);
-                                notificationRepository.save(n);
-                            });
-
-                    // Check if alert is still active (not resolved)
-                    long totalNotified = notificationRepository.countRespondersNotifiedForAlert(
-                            alert.getId(), Notification.NotificationType.EMERGENCY_NEARBY);
-
-                    if (totalNotified < MAX_RESPONDERS && !isAlertResolved(alert.getId())) {
-                        // Send to next batch
-                        sendEmergencyBatch(alert, allResponders, batchNumber + 1);
-                    } else {
-                        log.info("Alert {} - max responders reached or alert resolved, stopping TTL process",
-                                alert.getId());
+    public void refreshInboxAfterCommit(UUID recipient) {
+        if (!org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            sendWebSocketNotification(recipient, "SYSTEM", Map.of());
+            return;
+        }
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override public void afterCommit() {
+                        sendWebSocketNotification(recipient, "SYSTEM", Map.of());
                     }
-                }
-
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.error("Expiration check interrupted for alert: {}", alert.getId());
-            }
-        });
+                });
     }
 
     /**
@@ -600,21 +529,6 @@ public class NotificationService {
     }
 
     /**
-     * Check if alert is resolved based on the alert's status
-     * Alert statuses: ACTIVE, FINISHED, DELETED, EXPIRED
-     * Only ACTIVE alerts should receive notifications
-     */
-    private boolean isAlertResolved(UUID alertId) {
-        return alertRepository.findById(alertId)
-                .map(alert -> {
-                    AlertStatus status = alert.getStatus();
-                    // Alert is "resolved" (no more notifications) if status is not ACTIVE
-                    return status != AlertStatus.ACTIVE;
-                })
-                .orElse(true); // If alert not found, treat as resolved (don't send notifications)
-    }
-
-    /**
      * Send notification asynchronously
      */
     private void sendNotificationAsync(Notification notification) {
@@ -645,7 +559,9 @@ public class NotificationService {
                 // createNotification)
                 // But we can also send real-time push notifications to user's devices
 
-                sendPushNotificationToUser(notification);
+                if (notification.getAlertId() != null) {
+                    delivery.queuePush(notification.getAlertId(), notification.getUserId());
+                }
             }
 
             // Mark as sent
@@ -660,39 +576,12 @@ public class NotificationService {
     }
 
     /**
-     * Send emergency email to trusted contact
-     */
-    private void sendEmergencyEmailToContact(TrustedContact contact, Alert alert) {
-        try {
-            // Use the EmailService to send the emergency alert email
-            emailService.sendEmergencyAlertEmail(
-                    contact.getEmail(),
-                    contact.getName(),
-                    contact.getPhone(),
-                    alert.getAlertMessage() != null ? alert.getAlertMessage() : "Emergency assistance needed",
-                    alert.getAddress() != null ? alert.getAddress() : "Location not available",
-                    alert.getTriggeredAt().toString());
-
-            log.info("Emergency email sent to trusted contact: {} ({})", contact.getName(), contact.getEmail());
-
-        } catch (Exception e) {
-            log.error("Failed to send emergency email to trusted contact: {} ({})", contact.getName(),
-                    contact.getEmail(), e);
-        }
-    }
-
-    /**
      * Create alert payload for notifications
      */
     private Map<String, Object> createAlertPayload(Alert alert) {
         Map<String, Object> payload = new HashMap<>();
         payload.put("alertId", alert.getId());
-        payload.put("latitude", alert.getLatitude());
-        payload.put("longitude", alert.getLongitude());
-        payload.put("address", alert.getAddress());
         payload.put("triggerMethod", alert.getTriggerMethod());
-        payload.put("alertMessage", alert.getAlertMessage());
-        payload.put("audioRecording", alert.getAudioRecording());
         payload.put("triggeredAt", alert.getTriggeredAt());
         return payload;
     }
@@ -701,7 +590,7 @@ public class NotificationService {
      * Calculate distance between two points using Haversine formula
      */
     private double calculateDistance(BigDecimal lat1, BigDecimal lon1, BigDecimal lat2, BigDecimal lon2) {
-        if (lat2 == null || lon2 == null) {
+        if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) {
             return Double.MAX_VALUE; // Responder location not available
         }
 
@@ -716,6 +605,24 @@ public class NotificationService {
         double distance = R * c; // Distance in km
 
         return distance;
+    }
+
+    private List<ResponderWithDistance> selectResponders(Alert alert, List<Responder> available, int limit) {
+        var now = LocalDateTime.now();
+        var fresh = available.stream().filter(responder -> {
+            User person = responder.getUser();
+            return person != null && person.getLastLocationUpdate() != null
+                    && person.getLastLocationUpdate().isAfter(now.minusMinutes(15));
+        }).map(responder -> new ResponderWithDistance(responder,
+                calculateDistance(alert.getLatitude(), alert.getLongitude(), responder.getUser().getCurrentLatitude(),
+                        responder.getUser().getCurrentLongitude())))
+                .filter(candidate -> candidate.getDistance() <= 15)
+                .sorted(Comparator.comparingDouble(ResponderWithDistance::getDistance))
+                .limit(limit).toList();
+        if (!fresh.isEmpty()) return fresh;
+        return available.stream().filter(responder -> responder.getUser() != null
+                && (alert.getLatitude() == null || responder.getUser().getLastLocationUpdate() == null))
+                .limit(limit).map(responder -> new ResponderWithDistance(responder, Double.MAX_VALUE)).toList();
     }
 
     /**
@@ -736,79 +643,6 @@ public class NotificationService {
 
         public double getDistance() {
             return distance;
-        }
-    }
-
-    /**
-     * Send push notification to user's devices via Expo Push Service
-     * Uses the same infrastructure as EmergencyNotificationService
-     */
-    private void sendPushNotificationToUser(Notification notification) {
-        try {
-            // Get user's Expo push tokens from database
-            List<DeviceToken> tokens = deviceTokenRepository.findActiveTokensByType(
-                    notification.getUserId(), TokenType.EXPO_PUSH);
-
-            if (tokens.isEmpty()) {
-                log.debug("No Expo push tokens found for user {}", notification.getUserId());
-                return;
-            }
-
-            for (DeviceToken token : tokens) {
-                try {
-                    sendExpoPushNotification(
-                            token.getToken(),
-                            notification.getTitle(),
-                            notification.getMessage(),
-                            notification.getPayload());
-                    token.setLastUsedAt(LocalDateTime.now());
-                    deviceTokenRepository.save(token);
-                    log.debug("✅ Push notification sent to token {}", token.getId());
-                } catch (Exception e) {
-                    log.error("Failed to send push notification to token {}: {}", token.getId(), e.getMessage());
-                    // Deactivate invalid tokens
-                    if (e.getMessage() != null && (e.getMessage().contains("DeviceNotRegistered") ||
-                            e.getMessage().contains("InvalidCredentials"))) {
-                        token.setIsActive(false);
-                        deviceTokenRepository.save(token);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.error("Failed to send push notification for notification: {}", notification.getId(), e);
-        }
-    }
-
-    /**
-     * Send notification via Expo Push API
-     */
-    private void sendExpoPushNotification(String expoPushToken, String title, String body, Map<String, Object> data)
-            throws Exception {
-        Map<String, Object> notification = new HashMap<>();
-        notification.put("to", expoPushToken);
-        notification.put("title", title);
-        notification.put("body", body);
-        notification.put("sound", "default");
-        notification.put("priority", "high");
-
-        if (data != null) {
-            notification.put("data", data);
-        }
-
-        String json = objectMapper.writeValueAsString(notification);
-
-        Request request = new Request.Builder()
-                .url(expoPushUrl)
-                .post(RequestBody.create(json, MediaType.parse("application/json")))
-                .addHeader("Accept", "application/json")
-                .addHeader("Accept-Encoding", "gzip, deflate")
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        try (Response response = httpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new RuntimeException("Expo push failed: " + response.code() + " - " + response.body().string());
-            }
         }
     }
 
@@ -920,9 +754,6 @@ public class NotificationService {
 
         createNotification(notificationDto);
 
-        // Also send via WebSocket for real-time update
-        sendWebSocketNotification(userId, "ALERT_STATUS_UPDATE", payload);
-
         log.info("Alert status update notification sent successfully for alert {}", alertId);
     }
 
@@ -953,13 +784,7 @@ public class NotificationService {
         }
 
         // Calculate distance and sort by nearest
-        List<ResponderWithDistance> sortedResponders = activeResponders.stream()
-                .map(responder -> new ResponderWithDistance(responder,
-                        calculateDistance(alert.getLatitude(), alert.getLongitude(),
-                                responder.getUser().getCurrentLatitude(), responder.getUser().getCurrentLongitude())))
-                .sorted(Comparator.comparingDouble(ResponderWithDistance::getDistance))
-                .limit(BATCH_SIZE) // Send to BATCH_SIZE new responders per poke
-                .collect(Collectors.toList());
+        List<ResponderWithDistance> sortedResponders = selectResponders(alert, activeResponders, BATCH_SIZE);
 
         if (sortedResponders.isEmpty()) {
             log.warn("No new responders found within range for poke alert: {}", alert.getId());
@@ -986,31 +811,26 @@ public class NotificationService {
 
             // Create notification payload
             Map<String, Object> payload = createAlertPayload(alert);
-            payload.put("distance", responderWithDistance.getDistance());
             payload.put("responderType", responder.getResponderType());
             payload.put("pokeNumber", pokeNumber);
             payload.put("expiresAt", LocalDateTime.now().plus(EMERGENCY_TTL));
             payload.put("isPoke", true);
 
-            String title = "🚨 Urgent! Emergency Alert - Additional Help Needed";
-            String message = String.format(
-                    "Emergency alert %.2fkm away needs additional help! Location: %s. " +
-                            "This is poke #%d - please respond urgently if available.",
-                    responderWithDistance.getDistance(),
-                    alert.getAddress() != null ? alert.getAddress() : "Location not available",
-                    pokeNumber);
+            String title = "SOS invitation";
+            String message = "An SOS needs more responders. Open Alerts to review the invitation.";
 
             // Create and save notification with TTL
             createNotificationWithTTL(
                     responder.getUserId(),
                     Notification.NotificationType.EMERGENCY_NEARBY,
-                    Notification.NotificationChannel.BOTH,
+                    Notification.NotificationChannel.IN_APP,
                     title,
                     message,
                     payload,
                     15, // High priority for emergency
                     alert.getId(),
                     pokeNumber);
+            delivery.queuePush(alert.getId(), responder.getUserId());
 
             log.info("Poke notification sent to responder: {} for alert: {} (poke {})",
                     responder.getUserId(), alert.getId(), pokeNumber);

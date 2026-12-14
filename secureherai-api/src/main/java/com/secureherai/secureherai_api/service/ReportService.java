@@ -14,13 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.secureherai.secureherai_api.dto.report.ReportRequest;
 import com.secureherai.secureherai_api.dto.report.ReportResponse;
-import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.entity.AlertResponder;
 import com.secureherai.secureherai_api.entity.IncidentReport;
 import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.entity.ReportEvidence;
 import com.secureherai.secureherai_api.enums.AlertStatus;
 import com.secureherai.secureherai_api.repository.AlertResponderRepository;
+import com.secureherai.secureherai_api.repository.AlertRepository;
 import com.secureherai.secureherai_api.repository.IncidentReportRepository;
 import com.secureherai.secureherai_api.repository.UserRepository;
 import com.secureherai.secureherai_api.repository.ReportEvidenceRepository;
@@ -29,6 +29,12 @@ import java.time.LocalDateTime;
 @Service
 @Transactional
 public class ReportService {
+
+    @Autowired
+    private ReportCollaborationService collaboration;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private StoredMediaService storedMedia;
 
     private static final Logger logger = LoggerFactory.getLogger(ReportService.class);
 
@@ -44,124 +50,13 @@ public class ReportService {
     @Autowired
     private AlertResponderRepository alertResponderRepository;
 
-    /**
-     * Auto-generate incident report from SOS alert
-     * Uses the AI-analyzed incident type and severity from the alert
-     */
-    public IncidentReport autoGenerateReportFromAlert(Alert alert) {
-        try {
-            logger.info("Auto-generating incident report from SOS alert: {}", alert.getId());
+    @Autowired
+    private AlertRepository alertRepository;
 
-            // Check if report already exists for this alert
-            Optional<IncidentReport> existingReport = reportRepository.findByAlertId(alert.getId());
-            if (existingReport.isPresent()) {
-                logger.warn("Report already exists for alert: {}", alert.getId());
-                return existingReport.get();
-            }
-
-            // Create new incident report with AI-analyzed incident type
-            // Use alert's triggered time, or current time if null (to prevent database
-            // constraint violation)
-            LocalDateTime incidentTime = alert.getTriggeredAt() != null ? alert.getTriggeredAt() : LocalDateTime.now();
-
-            // Use AI-analyzed incident type from alert, or default to emergency
-            String incidentType = alert.getIncidentType() != null && !alert.getIncidentType().isEmpty()
-                    ? alert.getIncidentType()
-                    : "emergency";
-
-            // Build description including AI summary if available
-            String description = alert.getAlertMessage() != null ? alert.getAlertMessage()
-                    : "Emergency SOS alert triggered";
-            if (alert.getAiSummary() != null && !alert.getAiSummary().isEmpty()) {
-                description = description + " | AI Analysis: " + alert.getAiSummary();
-            }
-
-            IncidentReport report = new IncidentReport(
-                    alert.getUserId(),
-                    incidentType, // Use AI-analyzed incident type
-                    description,
-                    alert.getLatitude(),
-                    alert.getLongitude(),
-                    incidentTime,
-                    "officials_only", // Default visibility for SOS-generated reports
-                    false // Not anonymous since it's from SOS
-            );
-
-            // Set optional fields
-            if (alert.getAddress() != null) {
-                report.setAddress(alert.getAddress());
-            }
-
-            // Link to the alert
-            report.setAlertId(alert.getId());
-
-            // Log severity information for responders
-            if (alert.getSeverity() != null) {
-                logger.info("Alert severity: {} | Incident type: {}", alert.getSeverity(), incidentType);
-            }
-
-            // Save the report
-            IncidentReport savedReport = reportRepository.save(report);
-            logger.info("Auto-generated report saved with ID: {} | Type: {} | Severity: {}",
-                    savedReport.getId(), incidentType, alert.getSeverity());
-
-            // Handle audio evidence if available
-            if (alert.getAudioRecording() != null && !alert.getAudioRecording().isEmpty()) {
-                try {
-                    ReportEvidence evidence = new ReportEvidence(
-                            savedReport.getId(),
-                            alert.getAudioRecording(),
-                            "audio",
-                            "SOS voice recording");
-                    evidenceRepository.save(evidence);
-                    logger.info("Added audio evidence to auto-generated report");
-                } catch (Exception e) {
-                    logger.warn("Failed to add audio evidence to auto-generated report: {}", e.getMessage());
-                }
-            }
-
-            return savedReport;
-
-        } catch (Exception e) {
-            logger.error("Error auto-generating report from alert {}: {}", alert.getId(), e.getMessage(), e);
-            return null;
-        }
-    }
-
-    /**
-     * Get incident report by alert ID
-     */
-    public ReportResponse.ReportDetailsResponse getReportByAlertId(UUID alertId, UUID requestingUserId,
-            String userRole) {
-        try {
-            logger.info("Getting report for alert: {} by user: {}", alertId, requestingUserId);
-
-            Optional<IncidentReport> reportOpt = reportRepository.findByAlertId(alertId);
-            if (reportOpt.isEmpty()) {
-                return new ReportResponse.ReportDetailsResponse(false, null, "No report found for this alert");
-            }
-
-            IncidentReport report = reportOpt.get();
-
-            // Check authorization: report owner, responders can view officials_only/public
-            // reports
-            boolean canView = report.getUserId().equals(requestingUserId) ||
-                    ("RESPONDER".equals(userRole) && !report.getVisibility().equals("private")) ||
-                    "ADMIN".equals(userRole);
-
-            if (!canView) {
-                return new ReportResponse.ReportDetailsResponse(false, null,
-                        "You don't have permission to view this report");
-            }
-
-            ReportResponse.ReportDetails details = convertToReportDetails(report);
-            return new ReportResponse.ReportDetailsResponse(true, details, null);
-
-        } catch (Exception e) {
-            logger.error("Error getting report for alert {}: {}", alertId, e.getMessage(), e);
-            return new ReportResponse.ReportDetailsResponse(false, null,
-                    "An error occurred while retrieving the report");
-        }
+    public ReportResponse.ReportDetailsResponse getReportByAlertId(UUID alertId, UUID requestingUserId, String userRole) {
+        return reportRepository.findByAlertId(alertId)
+                .map(report -> getReportDetails(report.getId(), requestingUserId, userRole))
+                .orElseGet(() -> new ReportResponse.ReportDetailsResponse(false, null, "No report found for this alert"));
     }
 
     /**
@@ -195,7 +90,10 @@ public class ReportService {
 
             // Check if alert already has a report (if alertId provided)
             if (request.getAlertId() != null) {
-                logger.debug("Checking for existing report with alertId: {}", request.getAlertId());
+                var alert = alertRepository.lockById(request.getAlertId());
+                if (alert.isEmpty() || !alert.get().getUserId().equals(userId)) {
+                    return new ReportResponse.GenericResponse(false, null, "Alert is unavailable for this report.");
+                }
                 Optional<IncidentReport> existingReport = reportRepository.findByAlertId(request.getAlertId());
                 if (existingReport.isPresent()) {
                     logger.warn("Report already exists for alert: {}", request.getAlertId());
@@ -291,7 +189,7 @@ public class ReportService {
                 // Validate URL formats
                 List<String> validatedUrls = new ArrayList<>();
                 for (String evidenceUrl : request.getEvidence()) {
-                    if (!isValidUrl(evidenceUrl)) {
+                    if (!storedMedia.ownedBy(userId, evidenceUrl)) {
                         logger.warn("Invalid URL format in initial evidence: {}", evidenceUrl);
                         continue; // Skip invalid URLs instead of failing the whole report
                     }
@@ -315,6 +213,7 @@ public class ReportService {
                                 fileType,
                                 null // No description for initial evidence
                         );
+                        evidence.setUploaderId(userId);
                         evidenceList.add(evidence);
                     }
 
@@ -359,7 +258,7 @@ public class ReportService {
                 return new ReportResponse.UserReportsResponse(false, null, "User not found");
             }
 
-            List<IncidentReport> reports = reportRepository.findByUserIdOrderByCreatedAtDesc(userId);
+            List<IncidentReport> reports = authoredReports(userOpt.get());
             logger.debug("Found {} reports for user: {}", reports.size(), userId);
 
             List<ReportResponse.ReportSummary> reportSummaries = reports.stream()
@@ -387,7 +286,7 @@ public class ReportService {
                 return new ReportResponse.UserReportsResponse(false, null, "User not found");
             }
 
-            List<IncidentReport> reports = reportRepository.findByUserIdOrderByCreatedAtDesc(userId);
+            List<IncidentReport> reports = authoredReports(userOpt.get());
             logger.debug("Found {} reports for user: {}", reports.size(), userId);
 
             List<ReportResponse.ReportSummary> reportSummaries = reports.stream()
@@ -485,27 +384,10 @@ public class ReportService {
                         "Access denied. You don't have permission to view this report.");
             }
 
-            // Determine edit permissions:
-            // - Only report owner and accepted responder can edit
-            // - Admin can also edit
-            boolean canEdit = isOwner || isAcceptedResponder || isAdmin;
-
-            // Determine evidence visibility level
-            String evidenceVisibilityLevel;
-            if (isOwner || isAcceptedResponder || isAdmin) {
-                evidenceVisibilityLevel = "private"; // Can see all evidence including private
-            } else if (isResponder) {
-                evidenceVisibilityLevel = "officials_only"; // Can see officials_only and public
-            } else {
-                evidenceVisibilityLevel = "public"; // Can only see public evidence
-            }
-
-            ReportResponse.ReportDetails reportDetails = convertToReportDetailsWithPermissions(
-                    report, canEdit, evidenceVisibilityLevel);
-
-            logger.debug(
-                    "Successfully retrieved report details for: {} by user: {} (role: {}, canEdit: {}, evidenceLevel: {})",
-                    reportId, userId, userRole, canEdit, evidenceVisibilityLevel);
+            boolean fullAccess = isOwner || isAcceptedResponder || isAdmin;
+            boolean coauthor = !isOwner && collaboration.isCoauthor(report, userId, userRole);
+            var reportDetails = convertToReportDetailsWithPermissions(report, userId, isOwner, isAcceptedResponder,
+                    coauthor, fullAccess, fullAccess || isResponder);
             return new ReportResponse.ReportDetailsResponse(true, reportDetails, null);
 
         } catch (Exception e) {
@@ -524,7 +406,7 @@ public class ReportService {
             logger.debug("Uploading evidence for report: {} by user: {}", request.getReportId(), userId);
 
             // First, try to find the report
-            Optional<IncidentReport> reportOpt = reportRepository.findById(request.getReportId());
+            Optional<IncidentReport> reportOpt = reportRepository.lockById(request.getReportId());
             if (reportOpt.isEmpty()) {
                 logger.warn("Report not found for evidence upload - Report: {}", request.getReportId());
                 return new ReportResponse.GenericResponse(false, null, "Report not found");
@@ -551,19 +433,20 @@ public class ReportService {
                 }
             }
 
-            if (!isOwner && !isAcceptedResponder) {
+            boolean coauthor = !isOwner && !isAcceptedResponder && isCurrentCoauthor(report, userId);
+            if (!isOwner && !isAcceptedResponder && !coauthor) {
                 logger.warn(
                         "Access denied for evidence upload - Report: {}, User: {} (not owner or accepted responder)",
                         request.getReportId(), userId);
                 return new ReportResponse.GenericResponse(false, null,
-                        "Access denied: Only the report owner or accepted responder can upload evidence");
+                        "Access denied: You cannot attach evidence to this report");
             }
 
             // Implement evidence upload logic
             // 1. Validate URL formats and accessibility
             List<String> validatedUrls = new ArrayList<>();
-            for (String evidenceUrl : request.getEvidence()) {
-                if (!isValidUrl(evidenceUrl)) {
+            for (String evidenceUrl : request.getEvidence().stream().distinct().toList()) {
+                if (!storedMedia.ownedBy(userId, evidenceUrl)) {
                     logger.warn("Invalid URL format: {}", evidenceUrl);
                     return new ReportResponse.GenericResponse(false, null, "Invalid URL format: " + evidenceUrl);
                 }
@@ -573,6 +456,7 @@ public class ReportService {
             // 2. Determine file types from URLs
             List<ReportEvidence> evidenceList = new ArrayList<>();
             for (String url : validatedUrls) {
+                if (evidenceRepository.findByReportIdAndFileUrl(request.getReportId(), url).isPresent()) continue;
                 String fileType = determineFileTypeFromUrl(url);
                 if (fileType == null) {
                     logger.warn("Unsupported file type for URL: {}", url);
@@ -585,6 +469,7 @@ public class ReportService {
                         url,
                         fileType,
                         request.getDescription());
+                evidence.setUploaderId(userId);
                 evidenceList.add(evidence);
             }
 
@@ -610,7 +495,7 @@ public class ReportService {
             logger.debug("Deleting evidence from report: {} by user: {}", request.getReportId(), userId);
 
             // First, try to find the report
-            Optional<IncidentReport> reportOpt = reportRepository.findById(request.getReportId());
+            Optional<IncidentReport> reportOpt = reportRepository.lockById(request.getReportId());
             if (reportOpt.isEmpty()) {
                 logger.warn("Report not found for evidence deletion - Report: {}", request.getReportId());
                 return new ReportResponse.GenericResponse(false, null, "Report not found");
@@ -637,12 +522,13 @@ public class ReportService {
                 }
             }
 
-            if (!isOwner && !isAcceptedResponder) {
+            boolean coauthor = !isOwner && !isAcceptedResponder && isCurrentCoauthor(report, userId);
+            if (!isOwner && !isAcceptedResponder && !coauthor) {
                 logger.warn(
                         "Access denied for evidence deletion - Report: {}, User: {} (not owner or accepted responder)",
                         request.getReportId(), userId);
                 return new ReportResponse.GenericResponse(false, null,
-                        "Access denied: Only the report owner or accepted responder can delete evidence");
+                        "Access denied: You cannot remove evidence from this report");
             }
 
             // Check if evidence exists
@@ -652,6 +538,10 @@ public class ReportService {
                 logger.warn("Evidence not found for deletion - Report: {}, URL: {}", request.getReportId(),
                         request.getEvidenceUrl());
                 return new ReportResponse.GenericResponse(false, null, "Evidence not found");
+            }
+
+            if (coauthor && !userId.equals(evidenceOpt.get().getUploaderId())) {
+                return new ReportResponse.GenericResponse(false, null, "Co-authors can remove only their own attachments");
             }
 
             // Delete evidence from database
@@ -681,7 +571,7 @@ public class ReportService {
             logger.debug("Updating report: {} by user: {} with role: {}", request.getReportId(), userId, userRole);
 
             // Verify report exists
-            Optional<IncidentReport> reportOpt = reportRepository.findById(request.getReportId());
+            Optional<IncidentReport> reportOpt = reportRepository.lockById(request.getReportId());
             if (reportOpt.isEmpty()) {
                 logger.warn("Report not found - Report: {}", request.getReportId());
                 return new ReportResponse.GenericResponse(false, null, "Report not found");
@@ -710,6 +600,23 @@ public class ReportService {
 
             // Determine if user can edit full report (owner or accepted responder)
             boolean canEditFull = isOwner || isAcceptedResponder;
+            boolean coauthor = !canEditFull && collaboration.isCoauthor(report, userId, userRole);
+            if (!canEditFull && !coauthor && !("ADMIN".equals(userRole)
+                    || (isResponder && ReportCollaborationService.communityVisible(report, userRole)))) {
+                return new ReportResponse.GenericResponse(false, null, "Access denied");
+            }
+            if (request.getExpectedUpdatedAt() != null && !request.getExpectedUpdatedAt().equals(report.getUpdatedAt())) {
+                return new ReportResponse.GenericResponse(false, null, "This report changed. Reopen it before editing again.");
+            }
+            if (coauthor) {
+                if (request.getLocation() != null || request.getAddress() != null || request.getIncidentTime() != null
+                        || request.getVisibility() != null || request.getAnonymous() != null || request.getStatus() != null
+                        || request.getInvolvedParties() != null || request.getActionTaken() != null || request.getIncidentType() != null) {
+                    return new ReportResponse.GenericResponse(false, null, "Co-authors can edit the incident description only");
+                }
+                updateNarrative(report, userId, request.getDescription());
+                return new ReportResponse.GenericResponse(true, "Report updated successfully", null);
+            }
 
             // Access control: Regular users can only modify their own reports
             // Responders can modify status of any report OR full edit if they accepted
@@ -745,9 +652,14 @@ public class ReportService {
             }
 
             // Update fields if they are provided (for report owner or accepted responder)
-            if (request.getDescription() != null && !request.getDescription().trim().isEmpty()) {
-                report.setDescription(request.getDescription().trim());
+            String newType = isOwner && request.getIncidentType() != null ? request.getIncidentType() : report.getIncidentType();
+            var newTime = request.getIncidentTime() != null ? request.getIncidentTime() : report.getIncidentTime();
+            if ((!newType.equals(report.getIncidentType()) || !newTime.equals(report.getIncidentTime()))
+                    && reportRepository.existsByUserIdAndIncidentTimeAndIncidentType(report.getUserId(), newTime, newType)) {
+                return new ReportResponse.GenericResponse(false, null, "Another report already uses this incident time and type");
             }
+            report.setIncidentType(newType);
+            updateNarrative(report, userId, request.getDescription());
 
             if (request.getLocation() != null) {
                 if (request.getLocation().getLatitude() != null) {
@@ -766,11 +678,11 @@ public class ReportService {
                 report.setIncidentTime(request.getIncidentTime());
             }
 
-            if (request.getVisibility() != null && !request.getVisibility().trim().isEmpty()) {
+            if (isOwner && request.getVisibility() != null && !request.getVisibility().trim().isEmpty()) {
                 report.setVisibility(request.getVisibility().trim());
             }
 
-            if (request.getAnonymous() != null) {
+            if (isOwner && request.getAnonymous() != null) {
                 report.setAnonymous(request.getAnonymous());
             }
 
@@ -843,9 +755,9 @@ public class ReportService {
                 : report.getDescription();
 
         ReportResponse.LocationInfo location = new ReportResponse.LocationInfo(
-                report.getLatitude(),
-                report.getLongitude(),
-                report.getAddress());
+                publicCoordinate(report, report.getLatitude()),
+                publicCoordinate(report, report.getLongitude()),
+                "public".equals(report.getVisibility()) ? null : report.getAddress());
 
         return new ReportResponse.ReportSummary(
                 report.getId(),
@@ -859,44 +771,14 @@ public class ReportService {
                 report.getCreatedAt());
     }
 
+    private java.math.BigDecimal publicCoordinate(IncidentReport report, java.math.BigDecimal coordinate) {
+        return coordinate == null || !"public".equals(report.getVisibility()) ? coordinate
+                : coordinate.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
     /**
      * Convert IncidentReport entity to ReportDetails DTO
      */
-    private ReportResponse.ReportDetails convertToReportDetails(IncidentReport report) {
-        ReportResponse.ReportDetails details = new ReportResponse.ReportDetails();
-
-        details.setReportId(report.getId());
-        details.setUserId(report.getUserId());
-        details.setAlertId(report.getAlertId());
-        details.setIncidentType(report.getIncidentType());
-        details.setDescription(report.getDescription());
-
-        ReportResponse.LocationInfo location = new ReportResponse.LocationInfo(
-                report.getLatitude(),
-                report.getLongitude(),
-                report.getAddress());
-        details.setLocation(location);
-
-        details.setAddress(report.getAddress());
-        details.setIncidentTime(report.getIncidentTime());
-        details.setStatus(report.getStatus());
-        details.setVisibility(report.getVisibility());
-        details.setAnonymous(report.getAnonymous());
-        details.setActionTaken(report.getActionTaken());
-        details.setInvolvedParties(report.getInvolvedParties());
-        details.setCreatedAt(report.getCreatedAt());
-        details.setUpdatedAt(report.getUpdatedAt());
-
-        // Load evidence URLs from evidence table
-        List<ReportEvidence> evidenceList = evidenceRepository.findByReportIdOrderByUploadedAt(report.getId());
-        List<String> evidenceUrls = evidenceList.stream()
-                .map(ReportEvidence::getFileUrl)
-                .collect(Collectors.toList());
-        details.setEvidence(evidenceUrls);
-
-        return details;
-    }
-
     /**
      * Convert IncidentReport entity to ReportDetails DTO with permissions
      * Permission levels for evidence visibility:
@@ -911,68 +793,61 @@ public class ReportService {
      * @return ReportDetails with appropriate evidence filtering
      */
     private ReportResponse.ReportDetails convertToReportDetailsWithPermissions(
-            IncidentReport report, boolean canEdit, String evidenceVisibilityLevel) {
+            IncidentReport report, UUID viewer, boolean owner, boolean acceptedResponder, boolean coauthor,
+            boolean fullAccess, boolean readEvidence) {
         ReportResponse.ReportDetails details = new ReportResponse.ReportDetails();
 
         details.setReportId(report.getId());
-        details.setUserId(report.getUserId());
-        details.setAlertId(report.getAlertId());
+        details.setUserId(owner ? report.getUserId() : null);
+        details.setAlertId(fullAccess ? report.getAlertId() : null);
         details.setIncidentType(report.getIncidentType());
         details.setDescription(report.getDescription());
 
         ReportResponse.LocationInfo location = new ReportResponse.LocationInfo(
-                report.getLatitude(),
-                report.getLongitude(),
-                report.getAddress());
+                fullAccess ? report.getLatitude() : publicCoordinate(report, report.getLatitude()),
+                fullAccess ? report.getLongitude() : publicCoordinate(report, report.getLongitude()),
+                fullAccess || !"public".equals(report.getVisibility()) ? report.getAddress() : null);
         details.setLocation(location);
 
-        details.setAddress(report.getAddress());
+        details.setAddress(location.getAddress());
         details.setIncidentTime(report.getIncidentTime());
         details.setStatus(report.getStatus());
         details.setVisibility(report.getVisibility());
         details.setAnonymous(report.getAnonymous());
         details.setActionTaken(report.getActionTaken());
-        details.setInvolvedParties(report.getInvolvedParties());
+        details.setInvolvedParties(fullAccess ? report.getInvolvedParties() : null);
         details.setCreatedAt(report.getCreatedAt());
         details.setUpdatedAt(report.getUpdatedAt());
-        details.setCanEdit(canEdit);
-
-        // Load and filter evidence based on visibility level
-        // "private" level can see all evidence
-        // "officials_only" level can see evidence if report visibility allows
-        // "public" level can only see evidence if report is public
-        List<ReportEvidence> evidenceList = evidenceRepository.findByReportIdOrderByUploadedAt(report.getId());
-        List<String> evidenceUrls;
-
-        String reportVisibility = report.getVisibility();
-        if ("private".equals(evidenceVisibilityLevel)) {
-            // Owner or accepted responder - can see all evidence
-            evidenceUrls = evidenceList.stream()
-                    .map(ReportEvidence::getFileUrl)
-                    .collect(Collectors.toList());
-        } else if ("officials_only".equals(evidenceVisibilityLevel)) {
-            // Other responders - can see evidence if report is officials_only or public
-            if ("public".equals(reportVisibility) || "officials_only".equals(reportVisibility)) {
-                evidenceUrls = evidenceList.stream()
-                        .map(ReportEvidence::getFileUrl)
-                        .collect(Collectors.toList());
-            } else {
-                evidenceUrls = new ArrayList<>();
-            }
-        } else {
-            // Normal users - can only see evidence if report is public
-            if ("public".equals(reportVisibility)) {
-                evidenceUrls = evidenceList.stream()
-                        .map(ReportEvidence::getFileUrl)
-                        .collect(Collectors.toList());
-            } else {
-                evidenceUrls = new ArrayList<>();
-            }
+        details.setCanEdit(owner || acceptedResponder || coauthor);
+        details.setCanManageReport(owner);
+        details.setCanAddEvidence(owner || acceptedResponder || coauthor);
+        details.setNarrativeOnly(coauthor && !acceptedResponder);
+        if (readEvidence || coauthor) {
+            var attachments = evidenceRepository.findByReportIdOrderByUploadedAt(report.getId());
+            details.setEvidence(attachments.stream().filter(file -> readEvidence || viewer.equals(file.getUploaderId()))
+                    .map(ReportEvidence::getFileUrl).toList());
+            details.setRemovableEvidence(attachments.stream().filter(file -> owner || acceptedResponder
+                    || (coauthor && viewer.equals(file.getUploaderId()))).map(ReportEvidence::getFileUrl).toList());
         }
 
-        details.setEvidence(evidenceUrls);
-
         return details;
+    }
+
+    private List<IncidentReport> authoredReports(User user) {
+        boolean official = user.getRole() == User.Role.ADMIN || user.getRole() == User.Role.RESPONDER;
+        return reportRepository.findAuthoredReports(user.getId(), official, com.secureherai.secureherai_api.entity.ReportClaim.Status.APPROVED);
+    }
+
+    private boolean isCurrentCoauthor(IncidentReport report, UUID userId) {
+        return userRepository.findById(userId).filter(User::isEnabled)
+                .map(user -> collaboration.isCoauthor(report, userId, user.getRole().name())).orElse(false);
+    }
+
+    private void updateNarrative(IncidentReport report, UUID editor, String description) {
+        if (description != null && !description.isBlank() && !description.strip().equals(report.getDescription())) {
+            report.setDescription(description.strip());
+            collaboration.recordNarrativeEdit(report.getId(), editor);
+        }
     }
 
     /**
@@ -1173,7 +1048,7 @@ public class ReportService {
         try {
             logger.info("Attempting to delete report: {} by user: {} with role: {}", reportId, userId, userRole);
 
-            Optional<IncidentReport> reportOpt = reportRepository.findById(reportId);
+            Optional<IncidentReport> reportOpt = reportRepository.lockById(reportId);
             if (reportOpt.isEmpty()) {
                 return new ReportResponse.GenericResponse(false, null, "Report not found");
             }
@@ -1295,15 +1170,6 @@ public class ReportService {
     }
 
     // Helper method to validate URL format
-    private boolean isValidUrl(String urlString) {
-        try {
-            new java.net.URL(urlString);
-            return urlString.startsWith("http://") || urlString.startsWith("https://");
-        } catch (java.net.MalformedURLException e) {
-            return false;
-        }
-    }
-
     // Helper method to determine file type from URL
     private String determineFileTypeFromUrl(String url) {
         String lowerUrl = url.toLowerCase();
@@ -1316,7 +1182,7 @@ public class ReportService {
         }
 
         // Video types
-        if (lowerUrl.endsWith(".mp4") || lowerUrl.endsWith(".avi") ||
+        if (lowerUrl.endsWith(".webm") || lowerUrl.endsWith(".mp4") || lowerUrl.endsWith(".avi") ||
                 lowerUrl.endsWith(".mov") || lowerUrl.endsWith(".wmv") ||
                 lowerUrl.endsWith(".flv") || lowerUrl.endsWith(".webm")) {
             return "video";

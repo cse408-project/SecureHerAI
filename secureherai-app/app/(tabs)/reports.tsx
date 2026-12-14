@@ -1,978 +1,121 @@
-import React, { useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-  Modal,
-} from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { MaterialIcons } from "@expo/vector-icons";
+import { useCallback, useState } from "react";
+import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import apiService from "../../services/api";
-import { ReportSummary } from "../../types/report";
-import Header from "../../components/Header";
-import PageControlBar from "../../components/PageControlBar";
+import { Action, Dialog, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import DatePicker from "../../components/DatePicker";
-import { useAlert } from "../../context/AlertContext";
+import PageControlBar from "../../components/PageControlBar";
+import ReportClaimsInbox from "../../components/ReportClaimsInbox";
 import { useAuth } from "../../context/AuthContext";
-import NotificationModal from "../../components/NotificationModal";
+import api from "../../services/api";
+import { reportTypes, reportVisibilities, type ReportSummary, type UserReportsResponse } from "../../types/report";
 
-interface Time {
-  start: string;
-  end: string;
-}
+const blank = { incidentType: "", visibility: "", status: "", start: "", end: "" };
+const statuses = [["submitted", "Submitted"], ["under_review", "Under review"], ["resolved", "Resolved"]] as const;
+const titleFor = (values: readonly (readonly [string, string, ...string[]])[], value: string) =>
+  values.find(([key]) => key === value.toLowerCase())?.[1] ?? value.replaceAll("_", " ");
 
-// Filter Modal Component - moved outside to prevent re-creation
-const FilterModal = ({
-  visible,
-  onClose,
-  activeFilters,
-  setActiveFilters,
-  onApplyFilter,
-  onClearFilters,
-  timeFilter,
-  setTimeFilter,
-  onTimeFilter,
-  isTimeSubmitting,
-  getIncidentTypeIcon,
-  getIncidentTypeColor,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  activeFilters: any;
-  setActiveFilters: (filters: any) => void;
-  onApplyFilter: (filters: any) => void;
-  onClearFilters: () => void;
-  timeFilter: Time;
-  setTimeFilter: (time: Time) => void;
-  onTimeFilter: () => void;
-  isTimeSubmitting: boolean;
-  getIncidentTypeIcon: (type: string) => string;
-  getIncidentTypeColor: (type: string) => string;
-}) => {
-  const [showTimeSection, setShowTimeSection] = useState(false);
-
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
-    >
-      <View className="flex-1 bg-black/50 justify-center items-center">
-        <View className="bg-white rounded-lg p-6 m-4 w-11/12 max-w-md max-h-4/5">
-          <View className="flex-row justify-between items-center mb-4">
-            <Text className="text-lg font-bold text-[#67082F]">
-              Filter Reports
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              className="p-1 rounded-full"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <MaterialIcons name="close" size={24} color="#6B7280" />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-            {/* Incident Type Filter */}
-            <Text className="text-sm font-semibold text-gray-700 mb-2">
-              Incident Type
-            </Text>
-            <View className="flex-row flex-wrap mb-4">
-              {["harassment", "theft", "assault", "emergency", "other"].map(
-                (type) => (
-                  <TouchableOpacity
-                    key={type}
-                    className={`flex-row items-center px-3 py-2 rounded-lg mr-2 mb-2 border ${
-                      activeFilters.incidentType === type
-                        ? "border-2"
-                        : "bg-gray-100 border-gray-200"
-                    }`}
-                    style={
-                      activeFilters.incidentType === type
-                        ? {
-                            backgroundColor: `${getIncidentTypeColor(type)}15`,
-                            borderColor: getIncidentTypeColor(type),
-                          }
-                        : {}
-                    }
-                    onPress={() => {
-                      const newFilters = { ...activeFilters };
-                      if (newFilters.incidentType === type) {
-                        delete newFilters.incidentType;
-                      } else {
-                        newFilters.incidentType = type;
-                      }
-                      setActiveFilters(newFilters);
-                    }}
-                  >
-                    <MaterialIcons
-                      name={getIncidentTypeIcon(type) as any}
-                      size={16}
-                      color={
-                        activeFilters.incidentType === type
-                          ? getIncidentTypeColor(type)
-                          : "#6B7280"
-                      }
-                      style={{ marginRight: 6 }}
-                    />
-                    <Text
-                      className={`capitalize text-sm font-medium`}
-                      style={{
-                        color:
-                          activeFilters.incidentType === type
-                            ? getIncidentTypeColor(type)
-                            : "#374151",
-                      }}
-                    >
-                      {type}
-                    </Text>
-                  </TouchableOpacity>
-                ),
-              )}
-            </View>
-
-            {/* Visibility Filter */}
-            <Text className="text-sm font-semibold text-gray-700 mb-2">
-              Visibility
-            </Text>
-            <View className="flex-row flex-wrap mb-4">
-              {["public", "officials_only", "private"].map((visibility) => (
-                <TouchableOpacity
-                  key={visibility}
-                  className={`px-3 py-2 rounded-lg mr-2 mb-2 ${
-                    activeFilters.visibility === visibility
-                      ? "bg-[#67082F]"
-                      : "bg-gray-200"
-                  }`}
-                  onPress={() => {
-                    const newFilters = { ...activeFilters };
-                    if (newFilters.visibility === visibility) {
-                      delete newFilters.visibility;
-                    } else {
-                      newFilters.visibility = visibility;
-                    }
-                    setActiveFilters(newFilters);
-                  }}
-                >
-                  <Text
-                    className={`capitalize ${
-                      activeFilters.visibility === visibility
-                        ? "text-white"
-                        : "text-gray-700"
-                    }`}
-                  >
-                    {visibility.replace("_", " ")}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Status Filter */}
-            <Text className="text-sm font-semibold text-gray-700 mb-2">
-              Status
-            </Text>
-            <View className="flex-row flex-wrap mb-4">
-              {["submitted", "under_review", "resolved"].map((status) => (
-                <TouchableOpacity
-                  key={status}
-                  className={`px-3 py-2 rounded-lg mr-2 mb-2 ${
-                    activeFilters.status === status
-                      ? "bg-[#67082F]"
-                      : "bg-gray-200"
-                  }`}
-                  onPress={() => {
-                    const newFilters = { ...activeFilters };
-                    if (newFilters.status === status) {
-                      delete newFilters.status;
-                    } else {
-                      newFilters.status = status;
-                    }
-                    setActiveFilters(newFilters);
-                  }}
-                >
-                  <Text
-                    className={`capitalize ${
-                      activeFilters.status === status
-                        ? "text-white"
-                        : "text-gray-700"
-                    }`}
-                  >
-                    {status.replace("_", " ")}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Time Filter Section */}
-            <TouchableOpacity
-              className="flex-row items-center justify-between p-3 bg-gray-50 rounded-lg mb-4"
-              onPress={() => setShowTimeSection(!showTimeSection)}
-            >
-              <View className="flex-row items-center">
-                <MaterialIcons name="date-range" size={20} color="#67082F" />
-                <Text className="text-sm font-semibold text-gray-700 ml-2">
-                  Time Filter
-                </Text>
-              </View>
-              <MaterialIcons
-                name={showTimeSection ? "expand-less" : "expand-more"}
-                size={20}
-                color="#67082F"
-              />
-            </TouchableOpacity>
-
-            {showTimeSection && (
-              <View className="mb-4 p-4 bg-gray-50 rounded-lg">
-                <DatePicker
-                  label="Start Date"
-                  value={timeFilter.start}
-                  onDateChange={(date) =>
-                    setTimeFilter({ ...timeFilter, start: date })
-                  }
-                  placeholder="Select start date"
-                />
-
-                <DatePicker
-                  label="End Date"
-                  value={timeFilter.end}
-                  onDateChange={(date) =>
-                    setTimeFilter({ ...timeFilter, end: date })
-                  }
-                  placeholder="Select end date"
-                />
-              </View>
-            )}
-          </ScrollView>
-
-          <View className="flex-row justify-end space-x-3 mt-4 pt-4 border-t border-gray-200">
-            <TouchableOpacity
-              className="px-4 py-2 bg-gray-200 rounded-lg mr-3"
-              onPress={() => {
-                onClearFilters();
-                onClose();
-              }}
-            >
-              <Text className="text-gray-700">Clear & Close</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              className="px-4 py-2 bg-[#67082F] rounded-lg"
-              onPress={() => {
-                // Apply both regular filters and time filter if time filter has values
-                if (timeFilter.start && timeFilter.end) {
-                  onTimeFilter(); // Apply time filter
-                } else {
-                  onApplyFilter(activeFilters); // Apply regular filters only
-                }
-                onClose();
-              }}
-            >
-              <Text className="text-white font-semibold">Apply Filters</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-};
-
-export default function ReportsScreen() {
-  const { showAlert } = useAlert();
+export default function IncidentReports() {
   const { user } = useAuth();
-
+  const desktop = useDesktopWeb();
+  const [scope, setScope] = useState<"my" | "all">("all");
+  const [limit, setLimit] = useState(24);
   const [reports, setReports] = useState<ReportSummary[]>([]);
-  const [allReports, setAllReports] = useState<ReportSummary[]>([]);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState(blank);
+  const [draft, setDraft] = useState<typeof blank>();
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [timeFilter, setTimeFilter] = useState<Time>({
-    start: "",
-    end: "",
-  });
-  const [isTimeSubmitting, setIsTimeSubmitting] = useState(false);
-  const [isResponder, setIsResponder] = useState(false);
+  const [error, setError] = useState("");
 
-  // Report view state
-  const [viewMode, setViewMode] = useState<"user" | "all">("user");
-  const [userReports, setUserReports] = useState<ReportSummary[]>([]);
-  const [publicReports, setPublicReports] = useState<ReportSummary[]>([]);
-
-  // Filter state
-  const [showFilterModal, setShowFilterModal] = useState(false);
-  const [activeFilters, setActiveFilters] = useState<{
-    incidentType?: string;
-    visibility?: string;
-    status?: string;
-  }>({});
-
-  // Notification modal state
-  const [showNotifications, setShowNotifications] = useState(false);
-
-  // Search state
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // Reload reports when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      const loadReportsForFocus = async () => {
-        try {
-          setLoading(true);
-
-          if (viewMode === "user") {
-            // Load user's own reports
-            const response = await apiService.getUserReports();
-            if (response.success && response.reports) {
-              setUserReports(response.reports);
-              setReports(response.reports);
-              setAllReports(response.reports);
-            } else {
-              const errorMessage =
-                response.error || "Failed to load user reports";
-              showAlert("Error", errorMessage, "error");
-            }
-          } else {
-            // Load all accessible reports (user + public)
-            try {
-              const [userResponse, publicResponse] = await Promise.all([
-                apiService.getUserReports(),
-                apiService.getPublicReports(),
-              ]);
-
-              let combinedReports: ReportSummary[] = [];
-
-              if (userResponse.success && userResponse.reports) {
-                setUserReports(userResponse.reports);
-                combinedReports = [...userResponse.reports];
-              }
-
-              if (publicResponse.success && publicResponse.reports) {
-                setPublicReports(publicResponse.reports);
-                // Filter out duplicates (user's own reports that are also public)
-                const userReportIds = new Set(
-                  userResponse.reports?.map((r) => r.reportId) || [],
-                );
-                const uniquePublicReports = publicResponse.reports.filter(
-                  (report) => !userReportIds.has(report.reportId),
-                );
-                combinedReports = [...combinedReports, ...uniquePublicReports];
-              }
-
-              setReports(combinedReports);
-              setAllReports(combinedReports);
-            } catch (error) {
-              console.error("Error loading public reports:", error);
-              // Fallback to user reports if public reports fail
-              const userResponse = await apiService.getUserReports();
-              if (userResponse.success && userResponse.reports) {
-                setUserReports(userResponse.reports);
-                setReports(userResponse.reports);
-                setAllReports(userResponse.reports);
-                showAlert(
-                  "Warning",
-                  "Could not load public reports, showing your reports only",
-                  "warning",
-                );
-              } else {
-                throw new Error(userResponse.error || "Failed to load reports");
-              }
-            }
-          }
-        } catch (error) {
-          console.error("Load reports error:", error);
-          const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Network error occurred. Please check your connection.";
-          showAlert("Error", errorMessage, "error");
-        } finally {
-          setLoading(false);
-        }
-      };
-
-      loadReportsForFocus();
-    }, [viewMode, showAlert]),
-  );
-
-  const loadReports = async (mode: "user" | "all" = viewMode) => {
-    try {
-      setLoading(true);
-
-      if (mode === "user") {
-        // Load user's own reports
-        const response = await apiService.getUserReports();
-        if (response.success && response.reports) {
-          setUserReports(response.reports);
-          setReports(response.reports);
-          setAllReports(response.reports);
-        } else {
-          const errorMessage = response.error || "Failed to load user reports";
-          showAlert("Error", errorMessage, "error");
-        }
-      } else {
-        // Load all accessible reports (user + public)
-        try {
-          const [userResponse, publicResponse] = await Promise.all([
-            apiService.getUserReports(),
-            apiService.getPublicReports(),
-          ]);
-
-          let combinedReports: ReportSummary[] = [];
-
-          if (userResponse.success && userResponse.reports) {
-            setUserReports(userResponse.reports);
-            combinedReports = [...userResponse.reports];
-          }
-
-          if (publicResponse.success && publicResponse.reports) {
-            setPublicReports(publicResponse.reports);
-            // Filter out duplicates (user's own reports that are also public)
-            const userReportIds = new Set(
-              userResponse.reports?.map((r) => r.reportId) || [],
-            );
-            const uniquePublicReports = publicResponse.reports.filter(
-              (report) => !userReportIds.has(report.reportId),
-            );
-            combinedReports = [...combinedReports, ...uniquePublicReports];
-          }
-
-          setReports(combinedReports);
-          setAllReports(combinedReports);
-        } catch (error) {
-          console.error("Error loading public reports:", error);
-          // Fallback to user reports if public reports fail
-          const userResponse = await apiService.getUserReports();
-          if (userResponse.success && userResponse.reports) {
-            setUserReports(userResponse.reports);
-            setReports(userResponse.reports);
-            setAllReports(userResponse.reports);
-            showAlert(
-              "Warning",
-              "Could not load public reports, showing your reports only",
-              "warning",
-            );
-          } else {
-            throw new Error(userResponse.error || "Failed to load reports");
-          }
-        }
-      }
-    } catch (error) {
-      console.error("Load reports error:", error);
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Network error occurred. Please check your connection.";
-      showAlert("Error", errorMessage, "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadReports(viewMode);
-    setRefreshing(false);
-  };
-
-  // Filter functionality
-  const handleFilter = async (filters: {
-    incidentType?: string;
-    visibility?: string;
-    status?: string;
-  }) => {
+  useFocusEffect(useCallback(() => {
+    let current = true;
     setLoading(true);
-    try {
-      if (Object.keys(filters).length === 0) {
-        setReports(allReports);
-        setActiveFilters({});
-        setLoading(false);
-        return;
-      }
+    setError("");
+    const requests = [api.request<UserReportsResponse>("/report/user-reports")];
+    if (scope === "all") requests.push(api.request<UserReportsResponse>("/report/all-reports"));
+    void Promise.all(requests).then((results) => {
+      if (!current) return;
+      const failure = results.find((result) => !result.success);
+      if (failure) throw new Error(failure.error ?? "Could not load reports.");
+      const unique = new Map(results.slice().reverse().flatMap((result) => result.reports ?? []).map((report) => [report.reportId, report]));
+      setReports([...unique.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    }).catch((cause: Error) => { if (current) setError(cause.message); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [scope]));
 
-      // Try API filter first
-      const response = await apiService.filterReports(filters);
-      if (response.success && response.reports) {
-        setReports(response.reports);
-      } else {
-        // Fallback to local filtering with case-insensitive comparison
-        console.log("Using local filtering");
-        console.log(
-          "All reports status values:",
-          allReports.map((r) => r.status),
-        );
-        console.log("Filter status:", filters.status);
+  const active = Object.values(filters).some(Boolean);
+  const query = search.trim().toLowerCase();
+  const visible = reports.filter((report) => {
+    const date = report.incidentTime.slice(0, 10);
+    return (!filters.incidentType || filters.incidentType === report.incidentType.toLowerCase())
+      && (!filters.visibility || filters.visibility === report.visibility.toLowerCase())
+      && (!filters.status || filters.status === report.status.toLowerCase())
+      && (!filters.start || date >= filters.start) && (!filters.end || date <= filters.end)
+      && (!query || [report.description, titleFor(reportTypes, report.incidentType), report.location?.address].some((text) => text?.toLowerCase().includes(query)));
+  });
 
-        let filteredReports = [...allReports];
-
-        if (filters.incidentType) {
-          filteredReports = filteredReports.filter(
-            (report) =>
-              report.incidentType.toLowerCase() ===
-              filters.incidentType!.toLowerCase(),
-          );
-        }
-
-        if (filters.visibility) {
-          filteredReports = filteredReports.filter(
-            (report) =>
-              report.visibility.toLowerCase() ===
-              filters.visibility!.toLowerCase(),
-          );
-        }
-
-        if (filters.status) {
-          filteredReports = filteredReports.filter(
-            (report) =>
-              report.status.toLowerCase() === filters.status!.toLowerCase(),
-          );
-          console.log("Filtered reports count:", filteredReports.length);
-        }
-
-        setReports(filteredReports);
-      }
-
-      setActiveFilters(filters);
-    } catch (error) {
-      console.error("Filter error:", error);
-      showAlert("Error", "Failed to apply filters", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleTimeFilter = async () => {
-    setIsTimeSubmitting(true);
-    try {
-      if (
-        !timeFilter.start ||
-        !timeFilter.end ||
-        new Date(timeFilter.start) > new Date(timeFilter.end)
-      ) {
-        showAlert("Validation Error", "Please enter valid time", "error");
-        return;
-      }
-
-      const start = new Date(timeFilter.start).toISOString();
-      const endDate = new Date(timeFilter.end);
-      endDate.setHours(23, 59, 59, 999);
-      const end = endDate.toISOString();
-
-      const response = await apiService.getUserReportsByTime(start, end);
-
-      if (response.success && response.reports) {
-        setReports(response.reports);
-      } else {
-        showAlert(
-          "Validation Error",
-          response.error || "Failed to apply time filter",
-          "error",
-        );
-      }
-    } catch (error) {
-      console.error("Time filter error:", error);
-      showAlert("Validation Error", "Failed to apply time filter", "error");
-    } finally {
-      setIsTimeSubmitting(false);
-    }
-  };
-
-  const clearFilters = () => {
-    setActiveFilters({});
-    setReports(allReports);
-  };
-
-  // Search filter function
-  const getFilteredReports = () => {
-    if (!searchQuery.trim()) return reports;
-    const query = searchQuery.toLowerCase();
-    return reports.filter(
-      (report) =>
-        report.incidentType.toLowerCase().includes(query) ||
-        report.description.toLowerCase().includes(query) ||
-        report.location.address?.toLowerCase().includes(query) ||
-        report.reportId.toLowerCase().includes(query) ||
-        report.status.toLowerCase().includes(query),
-    );
-  };
-
-  const getIncidentTypeIcon = (type: string) => {
-    switch (type) {
-      case "harassment":
-        return "person-off";
-      case "theft":
-        return "money-off";
-      case "assault":
-        return "pan-tool";
-      case "emergency":
-        return "emergency";
-      default:
-        return "category";
-    }
-  };
-
-  const getIncidentTypeColor = (type: string) => {
-    switch (type) {
-      case "harassment":
-        return "#DC2626"; // Red
-      case "theft":
-        return "#7C2D12"; // Brown
-      case "assault":
-        return "#B91C1C"; // Dark Red
-      case "emergency":
-        return "#EF4444"; // Bright Red for emergencies
-      default:
-        return "#6B7280"; // Gray
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "submitted":
-        return "#3B82F6";
-      case "under_review":
-        return "#F59E0B";
-      case "resolved":
-        return "#10B981";
-      default:
-        return "#6B7280";
-    }
-  };
-
-  const getVisibilityIcon = (visibility: string) => {
-    switch (visibility) {
-      case "public":
-        return "public";
-      case "officials_only":
-        return "admin-panel-settings";
-      case "private":
-        return "lock";
-      default:
-        return "visibility";
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const navigateToDetails = (reportId: string) => {
-    router.push(`/reports/details?id=${reportId}` as any);
-  };
-
-  const navigateToSubmit = () => {
-    router.push(`/reports/submit` as any);
-  };
-
-  const renderReportCard = (report: ReportSummary) => (
-    <TouchableOpacity
-      key={report.reportId}
-      className="bg-white rounded-lg p-4 mb-3 shadow-sm border border-gray-100"
-      onPress={() => navigateToDetails(report.reportId)}
-      activeOpacity={0.7}
-    >
-      {/* Header with incident type and status */}
-      <View className="flex-row justify-between items-center mb-3">
-        <View className="flex-row items-center flex-1">
-          <View
-            className="w-12 h-12 rounded-full items-center justify-center mr-3 shadow-sm"
-            style={{
-              backgroundColor: `${getIncidentTypeColor(report.incidentType)}15`,
-            }}
-          >
-            <MaterialIcons
-              name={getIncidentTypeIcon(report.incidentType) as any}
-              size={24}
-              color={getIncidentTypeColor(report.incidentType)}
-            />
-          </View>
-          <View className="flex-1">
-            <Text className="text-base font-bold text-gray-800 capitalize">
-              {report.incidentType}
-            </Text>
-            <Text className="text-xs text-gray-500 mt-1">
-              ID: {report.reportId.slice(-8)}
-            </Text>
-          </View>
-        </View>
-
-        <View className="flex-row items-center space-x-2">
-          {report.anonymous && (
-            <MaterialIcons name="visibility-off" size={16} color="#F59E0B" />
-          )}
-          <MaterialIcons
-            name={getVisibilityIcon(report.visibility) as any}
-            size={16}
-            color="#6B7280"
-          />
-          <View
-            className="px-2 py-1 rounded-full"
-            style={{ backgroundColor: `${getStatusColor(report.status)}20` }}
-          >
-            <Text
-              className="text-xs font-bold capitalize"
-              style={{ color: getStatusColor(report.status) }}
-            >
-              {report.status.replace("_", " ")}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Description */}
-      <Text
-        className="text-gray-700 text-sm mb-3 leading-relaxed"
-        numberOfLines={2}
-      >
-        {report.description}
-      </Text>
-
-      {/* Location and dates */}
-      <View className="flex-row justify-between items-center">
-        <View className="flex-row items-center flex-1">
-          <MaterialIcons name="location-on" size={14} color="#6B7280" />
-          <Text className="text-xs text-gray-500 ml-1 flex-1" numberOfLines={1}>
-            {report.location.address ||
-              `${report.location.latitude}, ${report.location.longitude}`}
-          </Text>
-        </View>
-      </View>
-
-      <View className="flex-row justify-between items-center mt-2 pt-2 border-t border-gray-100">
-        <View className="flex-1">
-          <Text className="text-xs text-gray-500">
-            Incident: {formatDate(report.incidentTime)}
-          </Text>
-          <Text className="text-xs text-gray-500">
-            Submitted: {formatDate(report.createdAt)}
-          </Text>
-        </View>
-
-        {/* Quick action for evidence upload */}
-        <TouchableOpacity
-          className="flex-row items-center px-3 py-1 bg-[#67082F]/10 rounded-full"
-          onPress={(e) => {
-            e.stopPropagation(); // Prevent navigating to details
-            router.push(`/reports/evidence?reportId=${report.reportId}` as any);
-          }}
-        >
-          <MaterialIcons name="add-photo-alternate" size={14} color="#67082F" />
-          <Text className="text-[#67082F] text-xs font-medium ml-1">
-            Evidence
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
-  );
-
-  return (
-    <View className="flex-1 bg-[#FFE4D6] max-w-screen-md mx-auto w-full">
-      <Header
-        title={viewMode === "user" ? "My Reports" : "All Reports"}
-        onNotificationPress={() => setShowNotifications(true)}
-        showNotificationDot={false}
-      />
-
-      {/* Standardized Control Bar */}
-      <PageControlBar
-        viewMode={viewMode === "user" ? "my" : "all"}
-        onViewModeChange={(mode) => {
-          const newMode = mode === "my" ? "user" : "all";
-          setViewMode(newMode as "user" | "all");
-          loadReports(newMode as "user" | "all");
-        }}
-        myLabel="My Reports"
-        allLabel="All Reports"
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search reports..."
-        onFilterPress={() => setShowFilterModal(true)}
-        filterLabel="Filter"
-        hasActiveFilter={Object.keys(activeFilters).length > 0}
-        onAddPress={!isResponder ? navigateToSubmit : undefined}
-        addLabel="New Report"
-        showAdd={!isResponder}
-      />
-
-      {loading ? (
-        <View className="flex-1 justify-center items-center py-20">
-          <View className="bg-white rounded-lg p-8 shadow-sm items-center">
-            <ActivityIndicator size="large" color="#67082F" />
-            <Text className="text-gray-600 mt-4 font-medium">
-              Loading {viewMode === "user" ? "your" : "all"} reports...
-            </Text>
-            <Text className="text-gray-400 text-sm mt-2">
-              Please wait a moment
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <ScrollView
-          className="flex-1 px-4"
-          contentContainerStyle={{ paddingBottom: 80 }}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
-          }
-          showsVerticalScrollIndicator={false}
-        >
-          {getFilteredReports().length === 0 ? (
-            <>
-              {Object.keys(activeFilters).length > 0 ||
-              searchQuery.length > 0 ? (
-                // Filtered or search empty state
-                <View className="bg-white rounded-lg p-8 shadow-sm items-center">
-                  <View className="w-16 h-16 bg-gray-100 rounded-full items-center justify-center mb-4">
-                    <MaterialIcons
-                      name={
-                        searchQuery.length > 0
-                          ? "search-off"
-                          : "filter-list-off"
-                      }
-                      size={32}
-                      color="#6B7280"
-                    />
-                  </View>
-                  <Text className="text-gray-800 text-lg font-bold mb-2">
-                    No Reports Found
-                  </Text>
-                  <Text className="text-gray-500 text-center leading-relaxed">
-                    {searchQuery.length > 0
-                      ? "No reports match your search."
-                      : "No report of this type"}
-                  </Text>
-                  <TouchableOpacity
-                    className="bg-gray-100 rounded-lg px-6 py-3 mt-4"
-                    onPress={() => {
-                      clearFilters();
-                      setSearchQuery("");
-                    }}
-                  >
-                    <Text className="text-gray-700 font-medium">
-                      Clear Filters
-                    </Text>
-                  </TouchableOpacity>
+  return <SafetyScreen>
+    <PageTitle title="Incident reports" description="Review reports and their supporting evidence."
+      action={<View style={styles.row}>
+        <Action title="District history" icon="history" onPress={() => router.push("/archive")} />
+        <Action title="Notifications" icon="notifications-none" onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } })} /></View>} />
+    <PageControlBar viewMode={scope} onViewModeChange={setScope} myLabel="My reports" allLabel="All reports"
+      searchQuery={search} onSearchChange={setSearch} searchPlaceholder="Search reports"
+      onFilterPress={() => setDraft(filters)} hasActiveFilter={active}
+      onAddPress={user?.role !== "RESPONDER" ? () => router.push("/reports/submit") : undefined} />
+    {scope === "my" && <ReportClaimsInbox />}
+    {error ? <Text style={styles.error} accessibilityLiveRegion="assertive">{error}</Text> : null}
+    {loading ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading reports...</Text>
+      : !error && !visible.length ? <Panel>
+        <IconTile icon={active || query ? "search-off" : "assignment"} />
+        <Text style={styles.heading}>{active || query ? "No matching reports" : "No reports yet"}</Text>
+        <Text style={styles.body}>{active || query ? "Try another search or clear your filters." : "Reports you can access will appear here."}</Text>
+        {active || query ? <View style={styles.row}><Action title="Clear filters and search" onPress={() => { setFilters(blank); setSearch(""); }} /></View> : null}
+      </Panel> : !error ? <>
+        <Text accessibilityLiveRegion="polite" style={styles.label}>{visible.length} {visible.length === 1 ? "report" : "reports"}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+          {visible.slice(0,limit).map((report) => <Panel key={report.reportId} style={{ flexBasis: desktop ? "47%" : "100%", flexGrow: 1 }}>
+            <View style={styles.pageTitle}>
+              <View style={[styles.row, { flexShrink: 1 }]}>
+                <IconTile icon="description" />
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={styles.heading}>{titleFor(reportTypes, report.incidentType)}</Text>
+                  <Text style={styles.body}>{new Date(report.incidentTime).toLocaleString()}</Text>
                 </View>
-              ) : (
-                // Default empty state when no filters applied
-                <View className="bg-white rounded-lg p-8 shadow-sm items-center">
-                  <View className="w-20 h-20 bg-[#67082F]/10 rounded-full items-center justify-center mb-4">
-                    <MaterialIcons
-                      name="assignment"
-                      size={40}
-                      color="#67082F"
-                    />
-                  </View>
-                  <Text className="text-gray-800 text-xl font-bold mt-2">
-                    {isResponder ? "No Reports Available" : "No Reports Yet"}
-                  </Text>
-                  <Text className="text-gray-500 text-center mt-3 leading-relaxed">
-                    {isResponder
-                      ? "No reports have been submitted to the system yet. Public and officials-only reports will appear here."
-                      : "You haven't submitted any incident reports. Your safety matters - start by creating your first report."}
-                  </Text>
+              </View>
+              <Text style={styles.label}>{titleFor(statuses, report.status)}</Text>
+            </View>
+            <Text style={styles.body} numberOfLines={2}>{report.description}</Text>
+            <Text style={styles.body}>{titleFor(reportVisibilities, report.visibility)}{report.anonymous ? " · Anonymous" : ""}</Text>
+            <View style={styles.row}>
+              <Action title="View report" icon="arrow-forward" onPress={() => router.push({ pathname: "/reports/details", params: { id: report.reportId } })} />
+              {scope === "my" ? <Action title="Add evidence" icon="attach-file"
+                onPress={() => router.push({ pathname: "/reports/evidence", params: { reportId: report.reportId } })} /> : null}
+            </View>
+          </Panel>)}
+        </View>
+        {limit < visible.length && <Action title="Show more reports" onPress={() => setLimit(limit+24)} />}
+      </> : null}
 
-                  {/* Feature highlights */}
-                  {!isResponder && (
-                    <View className="w-full mt-6 space-y-3">
-                      <View className="flex-row items-center">
-                        <MaterialIcons
-                          name="security"
-                          size={16}
-                          color="#67082F"
-                        />
-                        <Text className="text-gray-600 text-sm ml-2">
-                          Secure and confidential reporting
-                        </Text>
-                      </View>
-                      <View className="flex-row items-center">
-                        <MaterialIcons
-                          name="location-on"
-                          size={16}
-                          color="#67082F"
-                        />
-                        <Text className="text-gray-600 text-sm ml-2">
-                          GPS location tracking
-                        </Text>
-                      </View>
-                      <View className="flex-row items-center">
-                        <MaterialIcons
-                          name="cloud-upload"
-                          size={16}
-                          color="#67082F"
-                        />
-                        <Text className="text-gray-600 text-sm ml-2">
-                          Evidence upload support
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
-                  {!isResponder && (
-                    <TouchableOpacity
-                      className="bg-[#67082F] rounded-lg px-8 py-4 mt-8 w-full shadow-sm"
-                      onPress={navigateToSubmit}
-                    >
-                      <View className="flex-row items-center justify-center">
-                        <MaterialIcons
-                          name="add-circle"
-                          size={20}
-                          color="white"
-                        />
-                        <Text className="text-white font-bold text-base ml-2">
-                          Submit First Report
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-            </>
-          ) : (
-            <>
-              {/* Reports List Header */}
-              <Text className="text-lg font-bold text-[#67082F] mb-4">
-                {isResponder
-                  ? `All System Reports (${getFilteredReports().length})`
-                  : `Your Reports (${getFilteredReports().length})`}
-              </Text>
-
-              {/* Reports List */}
-              {getFilteredReports().map(renderReportCard)}
-            </>
-          )}
-        </ScrollView>
-      )}
-
-      {/* Filter Modal */}
-      <FilterModal
-        visible={showFilterModal}
-        onClose={() => setShowFilterModal(false)}
-        activeFilters={activeFilters}
-        setActiveFilters={setActiveFilters}
-        onApplyFilter={handleFilter}
-        onClearFilters={clearFilters}
-        timeFilter={timeFilter}
-        setTimeFilter={setTimeFilter}
-        onTimeFilter={handleTimeFilter}
-        isTimeSubmitting={isTimeSubmitting}
-        getIncidentTypeIcon={getIncidentTypeIcon}
-        getIncidentTypeColor={getIncidentTypeColor}
-      />
-
-      {/* Notification Modal */}
-      <NotificationModal
-        visible={showNotifications}
-        onClose={() => setShowNotifications(false)}
-      />
-    </View>
-  );
+    {draft ? <Dialog visible title="Filter reports" onClose={() => setDraft(undefined)}>
+      <Text style={styles.label}>Incident type</Text>
+      <View style={styles.row}>{reportTypes.map(([value, label]) => <Action key={value} title={label}
+        selected={draft.incidentType === value} onPress={() => setDraft({ ...draft, incidentType: draft.incidentType === value ? "" : value })} />)}</View>
+      <Text style={styles.label}>Visibility</Text>
+      <View style={styles.row}>{reportVisibilities.map(([value, label]) => <Action key={value} title={label}
+        selected={draft.visibility === value} onPress={() => setDraft({ ...draft, visibility: draft.visibility === value ? "" : value })} />)}</View>
+      <Text style={styles.label}>Status</Text>
+      <View style={styles.row}>{statuses.map(([value, label]) => <Action key={value} title={label}
+        selected={draft.status === value} onPress={() => setDraft({ ...draft, status: draft.status === value ? "" : value })} />)}</View>
+      <DatePicker label="From date" value={draft.start} onDateChange={(start) => setDraft({ ...draft, start })} />
+      <DatePicker label="Through date" value={draft.end} onDateChange={(end) => setDraft({ ...draft, end })} />
+      {draft.start && draft.end && draft.start > draft.end ? <Text style={styles.error}>The end date must follow the start date.</Text> : null}
+      <View style={styles.row}>
+        <Action title="Apply filters" primary disabled={Boolean(draft.start && draft.end && draft.start > draft.end)}
+          onPress={() => { setFilters(draft); setDraft(undefined); }} />
+        <Action title="Clear filters" onPress={() => { setFilters(blank); setDraft(undefined); }} />
+        <Action title="Cancel" onPress={() => setDraft(undefined)} />
+      </View>
+    </Dialog> : null}
+  </SafetyScreen>;
 }

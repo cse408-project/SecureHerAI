@@ -11,8 +11,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -34,14 +34,13 @@ class ContactControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private ContactService contactService;
 
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     private final String validToken = "valid-jwt-token";
     private final String invalidToken = "invalid-jwt-token";
@@ -107,7 +106,7 @@ class ContactControllerTest {
         contactInfo.setRelationship("Friend");
         request.setContact(contactInfo);
 
-        when(jwtService.isTokenValid(validToken)).thenThrow(new ExpiredJwtException(null, null, "Token expired"));
+        when(jwtService.isTokenValid(validToken)).thenReturn(false);
 
         // Act & Assert
         mockMvc.perform(post("/api/contacts/add")
@@ -143,15 +142,6 @@ class ContactControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error").value("Contact already exists"));
-    }
-
-    @Test
-    void testContactsEndpoint_Success() throws Exception {
-        // Act & Assert
-        mockMvc.perform(get("/api/contacts/test"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.message").value("Contacts API is working"));
     }
 
     @Test

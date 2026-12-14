@@ -16,6 +16,9 @@ public class ReportEvidence {
     
     @Column(name = "report_id", nullable = false)
     private UUID reportId;
+
+    @Column(name = "uploader_id")
+    private UUID uploaderId;
     
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "report_id", insertable = false, updatable = false)
@@ -52,6 +55,8 @@ public class ReportEvidence {
     
     public UUID getReportId() { return reportId; }
     public void setReportId(UUID reportId) { this.reportId = reportId; }
+    public UUID getUploaderId() { return uploaderId; }
+    public void setUploaderId(UUID uploaderId) { this.uploaderId = uploaderId; }
     
     public IncidentReport getReport() { return report; }
     public void setReport(IncidentReport report) { this.report = report; }

@@ -6,11 +6,12 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "alerts")
+@Table(name = "alerts", uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "client_request_id"}))
 public class Alert {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
@@ -19,11 +20,20 @@ public class Alert {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
-    @Column(nullable = false, precision = 9, scale = 6)
+    @Column(name = "client_request_id")
+    private UUID clientRequestId;
+
+    public UUID getClientRequestId() { return clientRequestId; }
+
+    public void setClientRequestId(UUID clientRequestId) { this.clientRequestId = clientRequestId; }
+
+    @Column(precision = 9, scale = 6)
     private BigDecimal latitude;
 
-    @Column(nullable = false, precision = 9, scale = 6)
+    @Column(precision = 9, scale = 6)
     private BigDecimal longitude;
+
+    private Instant locationObservedAt;
 
     private String address;
 
@@ -132,6 +142,14 @@ public class Alert {
 
     public void setLongitude(BigDecimal longitude) {
         this.longitude = longitude;
+    }
+
+    public Instant getLocationObservedAt() {
+        return locationObservedAt;
+    }
+
+    public void setLocationObservedAt(Instant locationObservedAt) {
+        this.locationObservedAt = locationObservedAt;
     }
 
     public String getAddress() {

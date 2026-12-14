@@ -1,0 +1,16 @@
+{
+  "verified": "#116642",
+  "background": "#f6f4f9",
+  "paper": "#ffffff",
+  "ink": "#251937",
+  "muted": "#655a71",
+  "line": "#e5deed",
+  "accent": "#43257a",
+  "pale": "#f0e9fb",
+  "controlTrack": "#c9b5e8",
+  "dark": "#21113f",
+  "danger": "#b12d43",
+  "dangerPale": "#fff3f3",
+  "dangerLine": "#f2d5db",
+  "dangerTile": "#fbe2e8"
+}

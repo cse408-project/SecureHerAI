@@ -48,6 +48,7 @@ export interface ResponderDetails {
  * Responder info for search results (used in forward modal)
  */
 export interface ResponderSearchResult {
+  phone?: string;
   id: string;
   badgeNumber: string;
   fullName: string;

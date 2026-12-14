@@ -1,23 +1,17 @@
 package com.secureherai.secureherai_api.service;
 
-import com.secureherai.secureherai_api.dto.sos.LocationDto;
 import com.secureherai.secureherai_api.entity.Alert;
+import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.repository.AlertRepository;
-import com.secureherai.secureherai_api.enums.AlertStatus;
-import com.secureherai.secureherai_api.service.GeminiSpeechService.SpeechTranscriptionResult;
-import org.junit.jupiter.api.BeforeEach;
+import com.secureherai.secureherai_api.repository.NotificationJobRepository;
+import com.secureherai.secureherai_api.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
-import java.math.BigDecimal;
-import java.util.Arrays;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,206 +20,69 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class SOSServiceTest {
-
-    @Mock
-    private AlertRepository alertRepository;
-
-    @Mock
-    private GeminiSpeechService geminiSpeechService;
-
-    @InjectMocks
-    private SOSService sosService;
-
-    private UUID testUserId;
-    private LocationDto locationDto;
-    private MultipartFile mockAudioFile;
-
-    @BeforeEach
-    void setUp() {
-        testUserId = UUID.randomUUID();
-        
-        // Setup location data
-        locationDto = new LocationDto();
-        locationDto.setLatitude(BigDecimal.valueOf(23.8103));
-        locationDto.setLongitude(BigDecimal.valueOf(90.4125));
-        locationDto.setAddress("Dhaka, Bangladesh");
-        
-        // Mock audio file
-        mockAudioFile = new MockMultipartFile(
-            "audioFile",
-            "test-audio.wav",
-            "audio/wav",
-            "dummy audio content".getBytes()
-        );
-    }
-
-    // Removed problematic test: processTextCommand_WithHelpKeyword_CreatesAlert (null pointer on notificationService)
+    @Mock AlertRepository alerts;
+    @Mock UserRepository users;
+    @Mock NotificationJobRepository jobs;
+    @Mock SettingsService settings;
+    @InjectMocks SOSService service;
+    private final UUID user = UUID.randomUUID();
+    private final UUID attempt = UUID.randomUUID();
 
     @Test
-    void processTextCommand_WithNonHelpKeyword_ReturnsNull() throws Exception {
-        // Arrange
-        String message = "Just checking in";
-        String keyword = "test";
+    void createsAlertWithoutLocationAndQueuesDelivery() {
+        when(users.lockById(user)).thenReturn(Optional.of(new User()));
+        when(alerts.save(any())).thenAnswer(invocation -> {
+            Alert alert = invocation.getArgument(0);
+            alert.setId(UUID.randomUUID());
+            return alert;
+        });
 
-        // Act
-        Alert result = sosService.processTextCommand(testUserId, message, keyword, locationDto);
+        Alert result = service.createManualAlert(user, attempt, null);
 
-        // Assert
-        assertNull(result);
-        verify(alertRepository, never()).save(any(Alert.class));
-    }
-
-    // Removed: processVoiceCommand_WithEmergencyKeyword_CreatesAlert - NotificationService null pointer
-
-    @Test
-    void processVoiceCommand_TranscriptionFailed_ReturnsNull() throws Exception {
-        // Arrange
-        SpeechTranscriptionResult failedTranscription = new SpeechTranscriptionResult(false, "", 0.0, "Transcription failed");
-        
-        when(geminiSpeechService.transcribeAudioFile(any(File.class))).thenReturn(failedTranscription);
-
-        // Act
-        Alert result = sosService.processVoiceCommand(testUserId, mockAudioFile, locationDto);
-
-        // Assert
-        assertNull(result);
-        
-        verify(geminiSpeechService).transcribeAudioFile(any(File.class));
-        verify(alertRepository, never()).save(any(Alert.class));
+        assertEquals(attempt, result.getClientRequestId());
+        assertNull(result.getLatitude());
+        assertNull(result.getLongitude());
+        verify(jobs).queueSosDelivery(result.getId());
     }
 
     @Test
-    void processVoiceCommand_NoKeywordDetected_ReturnsNull() throws Exception {
-        // Arrange
-        // Make sure the text doesn't contain any of the default keywords: "help", "emergency", "sos"
-        String transcribedText = "This is a normal message without any trigger phrases";
-        SpeechTranscriptionResult transcriptionResult = new SpeechTranscriptionResult(true, transcribedText, 0.9, "Success");
-        
-        when(geminiSpeechService.transcribeAudioFile(any(File.class))).thenReturn(transcriptionResult);
-        
-        // The key is not to mock the alertRepository.save here to let the real flow run
-        
-        // Act
-        Alert result = sosService.processVoiceCommand(testUserId, mockAudioFile, locationDto);
+    void retriesReturnExistingAlertWithoutEnqueuingAgain() {
+        Alert existing = new Alert();
+        when(users.lockById(user)).thenReturn(Optional.of(new User()));
+        when(alerts.findByUserIdAndClientRequestId(user, attempt)).thenReturn(Optional.of(existing));
 
-        // Assert
-        assertNull(result);
-        
-        verify(geminiSpeechService).transcribeAudioFile(any(File.class));
-        // Verify that save was never called since no keywords were detected
-        verify(alertRepository, never()).save(any(Alert.class));
+        assertSame(existing, service.createManualAlert(user, attempt, null));
+        verifyNoInteractions(jobs);
+        verify(alerts, never()).save(any());
     }
-    
-    @Test
-    void getUserAlerts_ReturnsUserAlerts() {
-        // Arrange
-        Alert alert1 = new Alert();
-        alert1.setId(UUID.randomUUID());
-        alert1.setUserId(testUserId);
-        
-        Alert alert2 = new Alert();
-        alert2.setId(UUID.randomUUID());
-        alert2.setUserId(testUserId);
-        
-        List<Alert> expectedAlerts = Arrays.asList(alert1, alert2);
-        
-        when(alertRepository.findByUserId(testUserId)).thenReturn(expectedAlerts);
-        
-        // Act
-        List<Alert> result = sosService.getUserAlerts(testUserId);
-        
-        // Assert
-        assertEquals(2, result.size());
-        assertEquals(expectedAlerts, result);
-        verify(alertRepository).findByUserId(testUserId);
-    }
-    
-    // Removed problematic test: getActiveAlerts_ReturnsActiveAlerts
 
     @Test
-    void cancelAlert_ValidAlert_ReturnsUpdatedAlert() {
-        // Arrange
-        UUID alertId = UUID.randomUUID();
-        
-        Alert alert = new Alert();
-        alert.setId(alertId);
-        alert.setUserId(testUserId);
-        alert.setStatus(AlertStatus.ACTIVE);
-        
-        Alert updatedAlert = new Alert();
-        updatedAlert.setId(alertId);
-        updatedAlert.setUserId(testUserId);
-        updatedAlert.setStatus(AlertStatus.CANCELED);
-        
-        when(alertRepository.findById(alertId)).thenReturn(java.util.Optional.of(alert));
-        when(alertRepository.save(any(Alert.class))).thenReturn(updatedAlert);
-        
-        // Act
-        Alert result = sosService.cancelAlert(alertId, testUserId);
-        
-        // Assert
-        assertNotNull(result);
-        assertEquals(AlertStatus.CANCELED, result.getStatus());
-        verify(alertRepository).findById(alertId);
-        verify(alertRepository).save(any(Alert.class));
+    void alertCanBeCancelledBeforeAnyResponderAccepts() {
+        Alert waiting = new Alert();
+        UUID id = UUID.randomUUID();
+        waiting.setUserId(user);
+        waiting.setStatus(com.secureherai.secureherai_api.enums.AlertStatus.WAITING);
+        when(alerts.lockById(id)).thenReturn(Optional.of(waiting));
+        when(alerts.save(waiting)).thenReturn(waiting);
+
+        assertNotNull(service.cancelAlert(id, user).getCanceledAt());
+        assertFalse(waiting.getStatus().isAlertOngoing());
+        assertSame(waiting, service.cancelAlert(id, user));
+        verify(alerts).save(waiting);
     }
-    
+
     @Test
-    void cancelAlert_AlertNotFound_ReturnsNull() {
-        // Arrange
-        UUID alertId = UUID.randomUUID();
-        
-        when(alertRepository.findById(alertId)).thenReturn(java.util.Optional.empty());
-        
-        // Act
-        Alert result = sosService.cancelAlert(alertId, testUserId);
-        
-        // Assert
-        assertNull(result);
-        verify(alertRepository).findById(alertId);
-        verify(alertRepository, never()).save(any(Alert.class));
+    void accidentalPhraseSubstringDoesNotTrigger() {
+        when(settings.getSosKeyword(user)).thenReturn("help");
+
+        assertNull(service.processVoiceTranscript(user, attempt, "I don't need help.", null));
+        verifyNoInteractions(alerts, jobs);
     }
-    
+
     @Test
-    void cancelAlert_UnauthorizedUser_ReturnsNull() {
-        // Arrange
-        UUID alertId = UUID.randomUUID();
-        UUID otherUserId = UUID.randomUUID();
-        
-        Alert alert = new Alert();
-        alert.setId(alertId);
-        alert.setUserId(otherUserId); // Different user
-        alert.setStatus(AlertStatus.ACTIVE);
-        
-        when(alertRepository.findById(alertId)).thenReturn(java.util.Optional.of(alert));
-        
-        // Act
-        Alert result = sosService.cancelAlert(alertId, testUserId);
-        
-        // Assert
-        assertNull(result);
-        verify(alertRepository).findById(alertId);
-        verify(alertRepository, never()).save(any(Alert.class));
-    }
-    
-    @Test
-    void cancelAlert_AlreadyCanceled_ReturnsNull() {
-        // Arrange
-        UUID alertId = UUID.randomUUID();
-        
-        Alert alert = new Alert();
-        alert.setId(alertId);
-        alert.setUserId(testUserId);
-        alert.setStatus(AlertStatus.CANCELED); // Already canceled
-        
-        when(alertRepository.findById(alertId)).thenReturn(java.util.Optional.of(alert));
-        
-        // Act
-        Alert result = sosService.cancelAlert(alertId, testUserId);
-        
-        // Assert
-        assertNull(result);
-        verify(alertRepository).findById(alertId);
-        verify(alertRepository, never()).save(any(Alert.class));
+    void phraseMatchingRetainsBanglaMarksAndNormalizesPunctuation() {
+        assertEquals("help me", SOSService.normalizePhrase("  Help me! "));
+        String bangla = "\u0986\u09AE\u09BE\u0995\u09C7 \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF \u0995\u09B0\u09C1\u09A8";
+        assertEquals(bangla, SOSService.normalizePhrase(bangla + "\u0964"));
     }
 }

@@ -60,6 +60,7 @@ public class NotificationJob {
 
     // Enums
     public enum JobType {
+        DELIVER_SOS,
         ESCALATE_NOTIFICATION, // Expand to more responders if no response
         EXPIRE_NOTIFICATION, // Mark notification as expired
         SEND_SMS_FALLBACK, // Send SMS if push/in-app failed

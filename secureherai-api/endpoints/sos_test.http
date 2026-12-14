@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:8080/api
-@authToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YTU5NjE0Yi04MDY3LTQxYmMtODhjNi1kODAyNWRlNzk2OGEiLCJlbWFpbCI6InNvbmlha2hhdHVuOTQzNThAZ21haWwuY29tIiwicm9sZSI6IlJFU1BPTkRFUiIsImlhdCI6MTc1MjM1MDI5NSwiZXhwIjoxNzUzMjE0Mjk1fQ.yelJx2esOCl1kQG0uIekUyCTMrEAPJ18FmaV8gSjCeg
+@authToken = {{ $processEnv SECUREHER_TEST_TOKEN }}
 ### Health check for API
 GET {{baseUrl}}/isOk
 
@@ -396,7 +396,7 @@ Content-Type: application/json
 
 {
     "sosKeyword": "emergency",
-    "password": "user_password_here"
+    "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 }
 
 ### Get Report by Alert ID - This will retrieve the auto-generated report for an SOS alert

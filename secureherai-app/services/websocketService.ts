@@ -1,6 +1,6 @@
-import { Client, IMessage, StompSubscription } from "@stomp/stompjs";
-import SockJS from "sockjs-client";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Client, type IMessage } from "@stomp/stompjs";
+import { Platform } from "react-native";
+import { readBearer } from "./session";
 import api from "./api";
 
 // Event types for WebSocket messages
@@ -48,151 +48,61 @@ type ConnectionCallback = (connected: boolean) => void;
  */
 class WebSocketService {
   private client: Client | null = null;
-  private subscriptions: Map<string, StompSubscription> = new Map();
   private messageCallbacks: Set<MessageCallback> = new Set();
   private connectionCallbacks: Set<ConnectionCallback> = new Set();
-  private reconnectAttempts: number = 0;
-  private maxReconnectAttempts: number = 10;
-  private reconnectDelay: number = 3000;
-  private isConnecting: boolean = false;
-  private userId: string | null = null;
+  private connecting = false;
+  private generation = 0;
 
   /**
    * Initialize and connect WebSocket
    */
   async connect(): Promise<boolean> {
-    if (this.isConnecting || this.isConnected()) {
-      console.log("WebSocket: Already connected or connecting");
-      return true;
-    }
+    if (this.connecting || this.client?.active) return true;
 
-    this.isConnecting = true;
+    const generation = ++this.generation;
+    this.connecting = true;
 
     try {
-      const token = await AsyncStorage.getItem("auth_token");
-      if (!token) {
-        console.log("WebSocket: No auth token, cannot connect");
-        this.isConnecting = false;
-        return false;
-      }
+      const token = await readBearer();
+      if (this.generation !== generation || (!token && Platform.OS !== "web")) return false;
 
-      // Get user ID from stored profile
-      const profileStr = await AsyncStorage.getItem("user_profile");
-      if (profileStr) {
-        const profile = JSON.parse(profileStr);
-        this.userId = profile.id?.toString() || profile.email;
-      }
-
-      const wsUrl = api.getApiBaseUrl() + "/ws/emergency";
-      console.log("WebSocket: Connecting to", wsUrl);
-
-      this.client = new Client({
-        webSocketFactory: () => new SockJS(wsUrl),
-        connectHeaders: {
-          Authorization: `Bearer ${token}`,
+      const client = new Client({
+        brokerURL: api.getWebSocketUrl(),
+        connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+        connectionTimeout: 10000,
+        reconnectDelay: 3000,
+        heartbeatIncoming: 2000,
+        heartbeatOutgoing: 2000,
+        onConnect: () => {
+          if (this.client !== client) return;
+          client.subscribe("/user/queue/emergency-alerts", (message) => this.handleMessage(message, "EMERGENCY_ALERT"));
+          client.subscribe("/user/queue/emergency-updates", (message) => this.handleMessage(message, "ALERT_UPDATE"));
+          client.subscribe("/user/queue/notifications", (message) => this.handleMessage(message, "SYSTEM"));
+          this.connectionCallbacks.forEach((callback) => callback(true));
         },
-        debug: (str) => {
-          if (__DEV__) {
-            console.log("WebSocket Debug:", str);
-          }
+        onWebSocketClose: () => {
+          if (this.client === client) this.connectionCallbacks.forEach((callback) => callback(false));
         },
-        reconnectDelay: this.reconnectDelay,
-        heartbeatIncoming: 4000, // Reduced from 10s to 4s for faster detection
-        heartbeatOutgoing: 4000, // Reduced from 10s to 4s for faster updates
-        onConnect: () => this.onConnected(),
-        onDisconnect: () => this.onDisconnected(),
-        onStompError: (frame) => this.onError(frame),
-        onWebSocketError: (event) => this.onWebSocketError(event),
+        onStompError: () => {
+          if (this.client !== client) return;
+          this.disconnect();
+          console.warn("The realtime notification connection was rejected.");
+        },
       });
 
-      this.client.activate();
+      this.client = client;
+      client.activate();
       return true;
     } catch (error) {
-      console.error("WebSocket: Connection error:", error);
-      this.isConnecting = false;
+      if (this.generation === generation) {
+        this.disconnect();
+        console.warn("Could not start the realtime notification connection.", error);
+      }
       return false;
+    } finally {
+      if (this.generation === generation) this.connecting = false;
     }
   }
-
-  /**
-   * Called when WebSocket connects successfully
-   */
-  private onConnected(): void {
-    console.log("WebSocket: Connected successfully");
-    this.isConnecting = false;
-    this.reconnectAttempts = 0;
-
-    // Notify listeners
-    this.connectionCallbacks.forEach((cb) => cb(true));
-
-    // Subscribe to personal emergency alerts queue
-    this.subscribeToEmergencyAlerts();
-
-    // Subscribe to emergency updates (location updates, responder status)
-    this.subscribeToEmergencyUpdates();
-
-    // Subscribe to general broadcasts if needed
-    this.subscribeToBroadcasts();
-  }
-
-  /**
-   * Subscribe to personal emergency alerts
-   */
-  private subscribeToEmergencyAlerts(): void {
-    if (!this.client || !this.client.connected) return;
-
-    // User-specific emergency alerts
-    const subscription = this.client.subscribe(
-      "/user/queue/emergency-alerts",
-      (message: IMessage) => {
-        this.handleMessage(message, "EMERGENCY_ALERT");
-      },
-    );
-    this.subscriptions.set("emergency-alerts", subscription);
-    console.log("WebSocket: Subscribed to emergency alerts");
-  }
-
-  /**
-   * Subscribe to emergency updates (responder location, status updates)
-   * This is where victims receive responder location and vice versa
-   */
-  private subscribeToEmergencyUpdates(): void {
-    if (!this.client || !this.client.connected) return;
-
-    // User-specific emergency updates (location, status)
-    const subscription = this.client.subscribe(
-      "/user/queue/emergency-updates",
-      (message: IMessage) => {
-        try {
-          const body = JSON.parse(message.body);
-          // Route based on message type
-          const type = body.type || "ALERT_UPDATE";
-          this.handleMessage(message, type);
-        } catch {
-          this.handleMessage(message, "ALERT_UPDATE");
-        }
-      },
-    );
-    this.subscriptions.set("emergency-updates", subscription);
-    console.log("WebSocket: Subscribed to emergency updates (location/status)");
-  }
-
-  /**
-   * Subscribe to broadcast notifications
-   */
-  private subscribeToBroadcasts(): void {
-    if (!this.client || !this.client.connected) return;
-
-    // General broadcast channel for system-wide notifications
-    const broadcastSub = this.client.subscribe(
-      "/topic/broadcasts",
-      (message: IMessage) => {
-        this.handleMessage(message, "SYSTEM");
-      },
-    );
-    this.subscriptions.set("broadcasts", broadcastSub);
-  }
-
   /**
    * Handle incoming WebSocket message
    */
@@ -203,13 +113,6 @@ class WebSocketService {
         type: body.type || defaultType,
         payload: body.payload || body,
       };
-
-      console.log(
-        "WebSocket: ⚡ INSTANT message:",
-        notification.type,
-        "at",
-        new Date().toISOString(),
-      );
 
       // Notify all registered callbacks IMMEDIATELY
       // Use setTimeout 0 to ensure UI updates don't block processing
@@ -228,82 +131,16 @@ class WebSocketService {
   }
 
   /**
-   * Called when WebSocket disconnects
-   */
-  private onDisconnected(): void {
-    console.log("WebSocket: Disconnected");
-    this.isConnecting = false;
-    this.subscriptions.clear();
-
-    // Notify listeners
-    this.connectionCallbacks.forEach((cb) => cb(false));
-
-    // Attempt reconnection
-    this.attemptReconnect();
-  }
-
-  /**
-   * Handle STOMP protocol errors
-   */
-  private onError(frame: any): void {
-    console.error("WebSocket: STOMP error:", frame.headers?.message || frame);
-    this.isConnecting = false;
-  }
-
-  /**
-   * Handle WebSocket errors
-   */
-  private onWebSocketError(event: any): void {
-    console.error("WebSocket: Connection error:", event);
-    this.isConnecting = false;
-  }
-
-  /**
-   * Attempt to reconnect after disconnect
-   */
-  private attemptReconnect(): void {
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.log("WebSocket: Max reconnect attempts reached");
-      return;
-    }
-
-    this.reconnectAttempts++;
-    const delay = this.reconnectDelay * Math.min(this.reconnectAttempts, 5);
-
-    console.log(
-      `WebSocket: Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts})`,
-    );
-
-    setTimeout(() => {
-      if (!this.isConnected()) {
-        this.connect();
-      }
-    }, delay);
-  }
-
-  /**
    * Disconnect WebSocket
    */
   disconnect(): void {
-    if (this.client) {
-      // Unsubscribe from all
-      this.subscriptions.forEach((sub) => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // Ignore unsubscribe errors
-        }
-      });
-      this.subscriptions.clear();
-
-      // Deactivate client
-      this.client.deactivate();
-      this.client = null;
-    }
-
-    this.isConnecting = false;
-    this.reconnectAttempts = this.maxReconnectAttempts; // Prevent auto-reconnect
-    console.log("WebSocket: Disconnected by user");
+    this.generation++;
+    this.connecting = false;
+    const client = this.client;
+    this.client = null;
+    if (!client) return;
+    void client.deactivate().catch(() => {});
+    this.connectionCallbacks.forEach((callback) => callback(false));
   }
 
   /**
@@ -331,102 +168,6 @@ class WebSocketService {
     return () => this.connectionCallbacks.delete(callback);
   }
 
-  /**
-   * Send acknowledgment for received alert
-   */
-  acknowledgeAlert(alertId: number): void {
-    if (!this.client || !this.client.connected) {
-      console.warn("WebSocket: Cannot acknowledge, not connected");
-      return;
-    }
-
-    this.client.publish({
-      destination: "/app/emergency/acknowledge",
-      body: JSON.stringify({ alertId, userId: this.userId }),
-    });
-  }
-
-  /**
-   * Send response to emergency alert
-   */
-  respondToAlert(alertId: number, accepted: boolean): void {
-    if (!this.client || !this.client.connected) {
-      console.warn("WebSocket: Cannot respond, not connected");
-      return;
-    }
-
-    this.client.publish({
-      destination: "/app/emergency/respond",
-      body: JSON.stringify({
-        alertId,
-        userId: this.userId,
-        accepted,
-        timestamp: new Date().toISOString(),
-      }),
-    });
-  }
-
-  /**
-   * Send location update for responder (to victim)
-   */
-  sendLocationUpdate(
-    alertId: number,
-    latitude: number,
-    longitude: number,
-  ): void {
-    if (!this.client || !this.client.connected) {
-      return;
-    }
-
-    this.client.publish({
-      destination: "/app/emergency/location",
-      body: JSON.stringify({
-        alertId,
-        userId: this.userId,
-        latitude,
-        longitude,
-        timestamp: new Date().toISOString(),
-      }),
-    });
-  }
-
-  /**
-   * Send victim's location update (to responders)
-   * Used by victims to share their real-time location with responding helpers
-   */
-  sendVictimLocationUpdate(
-    alertId: number,
-    latitude: number,
-    longitude: number,
-  ): void {
-    if (!this.client || !this.client.connected) {
-      console.warn("WebSocket: Cannot send victim location, not connected");
-      return;
-    }
-
-    this.client.publish({
-      destination: "/app/emergency/victim-location",
-      body: JSON.stringify({
-        alertId,
-        userId: this.userId,
-        latitude,
-        longitude,
-        timestamp: new Date().toISOString(),
-      }),
-    });
-    console.log("WebSocket: Sent victim location update for alert", alertId);
-  }
-
-  /**
-   * Get connection status
-   */
-  getStatus(): { connected: boolean; reconnecting: boolean; attempts: number } {
-    return {
-      connected: this.isConnected(),
-      reconnecting: this.isConnecting,
-      attempts: this.reconnectAttempts,
-    };
-  }
 }
 
 export const websocketService = new WebSocketService();

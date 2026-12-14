@@ -31,11 +31,13 @@ public class TrustedContact {
     @Column(nullable = false)
     private String phone;
     
-    @Column(nullable = false)
     private String email;
     
     @Column(name = "share_location", nullable = false)
     private Boolean shareLocation = true;
+
+    @Column(name = "sms_enabled", nullable = false)
+    private Boolean smsEnabled = true;
     
     @CreationTimestamp
     @Column(name = "created_at", nullable = false)
@@ -77,6 +79,9 @@ public class TrustedContact {
     
     public Boolean getShareLocation() { return shareLocation; }
     public void setShareLocation(Boolean shareLocation) { this.shareLocation = shareLocation; }
+
+    public Boolean getSmsEnabled() { return smsEnabled; }
+    public void setSmsEnabled(Boolean smsEnabled) { this.smsEnabled = smsEnabled; }
     
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

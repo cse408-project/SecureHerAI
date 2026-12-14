@@ -40,6 +40,10 @@ public interface ReportEvidenceRepository extends JpaRepository<ReportEvidence, 
      */
     void deleteByReportIdAndFileUrl(UUID reportId, String fileUrl);
 
+    @Modifying
+    @Query("delete from ReportEvidence e where e.uploaderId = :userId")
+    void deleteByUploaderId(UUID userId);
+
     /**
      * Delete all evidence for a specific report (for report deletion)
      */

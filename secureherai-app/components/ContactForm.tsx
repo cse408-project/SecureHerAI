@@ -1,3 +1,4 @@
+import palette from "../constants/palette.json";
 import React from "react";
 import {
   View,
@@ -33,7 +34,7 @@ export default function ContactForm({
 
   return (
     <View className="bg-white rounded-xl p-6 shadow-lg max-w-md w-full">
-      <Text className="text-xl font-bold text-[#67082F] mb-6 text-center">
+      <Text className="text-xl font-bold text-primary mb-6 text-center">
         {isEdit ? "Edit Contact" : "Add New Contact"}
       </Text>
 
@@ -42,11 +43,11 @@ export default function ContactForm({
         <Text className="text-sm font-semibold text-gray-700 mb-2">
           Full Name <Text className="text-red-500">*</Text>
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-[#67082F] focus-within:bg-white">
+        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
           <MaterialIcons
             name="person"
             size={22}
-            color="#67082F"
+            color={palette.accent}
             style={{ marginRight: 12 }}
           />
           <TextInput
@@ -66,11 +67,11 @@ export default function ContactForm({
         <Text className="text-sm font-semibold text-gray-700 mb-2">
           Phone Number <Text className="text-red-500">*</Text>
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-[#67082F] focus-within:bg-white">
+        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
           <MaterialIcons
             name="phone"
             size={22}
-            color="#67082F"
+            color={palette.accent}
             style={{ marginRight: 12 }}
           />
           <TextInput
@@ -93,11 +94,11 @@ export default function ContactForm({
         <Text className="text-sm font-semibold text-gray-700 mb-2">
           Email Address
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-[#67082F] focus-within:bg-white">
+        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
           <MaterialIcons
             name="email"
             size={22}
-            color="#67082F"
+            color={palette.accent}
             style={{ marginRight: 12 }}
           />
           <TextInput
@@ -119,11 +120,11 @@ export default function ContactForm({
         <Text className="text-sm font-semibold text-gray-700 mb-2">
           Relationship <Text className="text-red-500">*</Text>
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-[#67082F] focus-within:bg-white">
+        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
           <MaterialIcons
             name="group"
             size={22}
-            color="#67082F"
+            color={palette.accent}
             style={{ marginRight: 12 }}
           />
           <TextInput
@@ -144,7 +145,7 @@ export default function ContactForm({
               key={rel}
               className={`px-3 py-2 rounded-lg border ${
                 contact.relationship === rel
-                  ? "bg-[#67082F] border-[#67082F]"
+                  ? "bg-primary border-primary"
                   : "bg-white border-gray-300"
               }`}
               onPress={() => updateContact("relationship", rel)}
@@ -169,7 +170,7 @@ export default function ContactForm({
               <MaterialIcons
                 name="location-on"
                 size={20}
-                color="#67082F"
+                color={palette.accent}
                 style={{ marginRight: 8 }}
               />
               <Text className="text-sm font-semibold text-gray-700">
@@ -183,7 +184,7 @@ export default function ContactForm({
           <Switch
             value={contact.shareLocation}
             onValueChange={(value) => updateContact("shareLocation", value)}
-            trackColor={{ false: "#E5E7EB", true: "#67082F" }}
+            trackColor={{ false: "#E5E7EB", true: palette.accent }}
             thumbColor="#FFFFFF"
             ios_backgroundColor="#E5E7EB"
           />
@@ -203,7 +204,7 @@ export default function ContactForm({
 
         <TouchableOpacity
           className={`flex-1 rounded-xl py-4 px-4 ${
-            isSubmitting ? "bg-[#67082F]/60" : "bg-[#67082F]"
+            isSubmitting ? "bg-primary/60" : "bg-primary"
           }`}
           onPress={onSubmit}
           disabled={isSubmitting}

@@ -161,7 +161,7 @@
 > ```json
 > {
 >   "email": "user@example.com",
->   "password": "password123"
+>   "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 > }
 > ```
 >

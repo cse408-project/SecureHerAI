@@ -1,160 +1,38 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  ScrollView,
-  Platform,
-  ActivityIndicator,
-  Image,
-} from "react-native";
-import { useAlert } from "../../context/AlertContext";
-import { SafeAreaView } from "react-native-safe-area-context";
-// @ts-ignore
-import { router } from "expo-router";
+import { useState } from "react";
+import { Text } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import AuthScreen from "../../components/AuthScreen";
+import { Action, Field, styles } from "../../components/SafetyUI";
 import { useAuth } from "../../context/AuthContext";
 
 export default function ForgotPasswordScreen() {
-  const [email, setEmail] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const { showAlert } = useAlert();
-
+  const { email: initialEmail, emailCode } = useLocalSearchParams<{ email?: string; emailCode?: string }>();
   const { forgotPassword } = useAuth();
+  const [email, setEmail] = useState(initialEmail ?? "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
-  const handleForgotPassword = async () => {
-    if (!email.trim()) {
-      showAlert("Error", "Please enter your email address", "error");
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      showAlert("Error", "Please enter a valid email address", "error");
-      return;
-    }
-
-    setIsLoading(true);
+  async function submit() {
+    if (busy || !validEmail) return;
+    setBusy(true);
+    setMessage("");
     try {
-      const response = await forgotPassword(email.trim());
-
-      if (response.success) {
-        showAlert(
-          "Success",
-          response.message || "Password reset instructions sent to your email",
-          "success"
-        );
-        // Navigate back to login after showing success
-        setTimeout(() => {
-          router.push("/(auth)");
-        }, 2000);
-      } else {
-        showAlert(
-          "Error",
-          response.error || "Failed to send reset instructions",
-          "error"
-        );
-      }
-    } catch (error) {
-      console.error("Forgot password error:", error);
-      showAlert("Error", "An unexpected error occurred", "error");
+      const response = await forgotPassword(email.trim(), emailCode === "1");
+      if (!response.success) throw new Error(response.error ?? "Could not send reset instructions.");
+      router.dismissTo({ pathname: "/(auth)/login", params: { email: email.trim(), notice: response.message ?? "Check your inbox for password reset instructions." } });
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : "Could not send reset instructions.");
     } finally {
-      setIsLoading(false);
+      setBusy(false);
     }
-  };
+  }
 
-  return (
-    <SafeAreaView className="flex-1 bg-[#FFE4D6]">
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View className="flex-1 justify-center px-6 py-8 max-w-screen-md mx-auto w-full">
-            {/* Logo and Branding */}
-            <View className="items-center mb-8">
-              <View className="w-24 h-24 rounded-full bg-white shadow-lg items-center justify-center mb-4">
-                <Image
-                  source={require("../../assets/images/secureherai_logo.png")}
-                  style={{
-                    width: 60,
-                    height: 60,
-                    resizeMode: "contain",
-                  }}
-                />
-              </View>
-              <Text className="text-3xl font-bold text-[#67082F] mb-2">
-                SecureHer AI
-              </Text>
-              <Text className="text-base text-gray-600 text-center">
-                Your safety companion
-              </Text>
-            </View>
-
-            {/* Form */}
-            <View className="bg-white rounded-xl p-6 shadow-sm mb-6">
-              <Text className="text-2xl font-bold text-[#67082F] mb-6 text-center">
-                Forgot Password
-              </Text>
-              <Text className="text-base text-gray-600 text-center mb-6">
-                Enter your email to receive a password reset link
-              </Text>
-
-              <View className="mb-6">
-                <Text className="text-sm font-medium text-gray-700 mb-2">
-                  Email Address
-                </Text>
-                <TextInput
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white text-gray-900"
-                  placeholder="Enter your email"
-                  placeholderTextColor="#9CA3AF"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoFocus
-                />
-              </View>
-
-              <TouchableOpacity
-                className={`w-full py-4 rounded-lg mb-4 ${
-                  isLoading
-                    ? "bg-[#67082F]/50"
-                    : "bg-[#67082F] active:bg-[#67082F]/90"
-                }`}
-                onPress={handleForgotPassword}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text className="text-white text-center font-semibold text-lg">
-                    Send Reset Link
-                  </Text>
-                )}
-              </TouchableOpacity>
-
-              {/* Back to Login */}
-              <View className="items-center">
-                <TouchableOpacity
-                  onPress={() => router.push("/(auth)")}
-                  className="py-3"
-                >
-                  <Text className="text-[#67082F] font-medium">
-                    ← Back to Login
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+  return <AuthScreen title="Reset your password" description="Enter your email to receive password reset instructions.">
+    <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address"
+      autoComplete="email" onSubmitEditing={submit} />
+    <Action title={busy ? "Sending link..." : "Send reset link"} primary disabled={busy || !validEmail} onPress={() => { void submit(); }} />
+    <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
+    {message ? <Text accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
+  </AuthScreen>;
 }

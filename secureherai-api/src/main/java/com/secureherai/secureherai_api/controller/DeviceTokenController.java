@@ -34,10 +34,13 @@ public class DeviceTokenController {
      */
     @PostMapping("/register")
     public ResponseEntity<?> registerToken(
-            @AuthenticationPrincipal User user,
+            java.security.Principal principal,
             @RequestBody DeviceTokenDTO request) {
 
-        log.info("Registering device token for user {}", user.getId());
+        if (request.getToken() == null || request.getToken().isBlank() || request.getToken().length() > 500) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid push token"));
+        }
+        log.info("Registering device token for user {}", java.util.UUID.fromString(principal.getName()));
 
         // Check if token already exists
         Optional<DeviceToken> existing = deviceTokenRepository.findByToken(request.getToken());
@@ -45,8 +48,8 @@ public class DeviceTokenController {
         if (existing.isPresent()) {
             DeviceToken token = existing.get();
             // If token belongs to another user, transfer ownership
-            if (!token.getUserId().equals(user.getId())) {
-                token.setUserId(user.getId());
+            if (!token.getUserId().equals(java.util.UUID.fromString(principal.getName()))) {
+                token.setUserId(java.util.UUID.fromString(principal.getName()));
             }
             token.setIsActive(true);
             token.setLastUsedAt(LocalDateTime.now());
@@ -61,7 +64,7 @@ public class DeviceTokenController {
         // Check if we already have a token for this device
         if (request.getDeviceId() != null) {
             Optional<DeviceToken> existingDevice = deviceTokenRepository.findByUserIdAndDeviceId(
-                    user.getId(), request.getDeviceId());
+                    java.util.UUID.fromString(principal.getName()), request.getDeviceId());
 
             if (existingDevice.isPresent()) {
                 DeviceToken token = existingDevice.get();
@@ -78,7 +81,7 @@ public class DeviceTokenController {
 
         // Create new token
         DeviceToken newToken = new DeviceToken();
-        newToken.setUserId(user.getId());
+        newToken.setUserId(java.util.UUID.fromString(principal.getName()));
         newToken.setToken(request.getToken());
         newToken.setTokenType(parseTokenType(request.getTokenType()));
         newToken.setPlatform(parsePlatform(request.getPlatform()));
@@ -88,7 +91,7 @@ public class DeviceTokenController {
 
         deviceTokenRepository.save(newToken);
 
-        log.info("New device token registered for user {}", user.getId());
+        log.info("New device token registered for user {}", java.util.UUID.fromString(principal.getName()));
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -100,7 +103,7 @@ public class DeviceTokenController {
      */
     @DeleteMapping("/deactivate")
     public ResponseEntity<?> deactivateToken(
-            @AuthenticationPrincipal User user,
+            java.security.Principal principal,
             @RequestBody Map<String, String> request) {
 
         String token = request.get("token");
@@ -110,7 +113,7 @@ public class DeviceTokenController {
                     "message", "Token is required"));
         }
 
-        deviceTokenRepository.deactivateToken(token);
+        deviceTokenRepository.deactivateToken(java.util.UUID.fromString(principal.getName()), token);
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -121,8 +124,8 @@ public class DeviceTokenController {
      * Deactivate all tokens for user (logout from all devices)
      */
     @DeleteMapping("/deactivate-all")
-    public ResponseEntity<?> deactivateAllTokens(@AuthenticationPrincipal User user) {
-        int count = deviceTokenRepository.deactivateAllTokensForUser(user.getId());
+    public ResponseEntity<?> deactivateAllTokens(java.security.Principal principal) {
+        int count = deviceTokenRepository.deactivateAllTokensForUser(java.util.UUID.fromString(principal.getName()));
 
         return ResponseEntity.ok(Map.of(
                 "success", true,

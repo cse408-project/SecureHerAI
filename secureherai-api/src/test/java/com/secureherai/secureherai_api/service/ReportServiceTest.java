@@ -18,9 +18,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.secureherai.secureherai_api.dto.report.ReportRequest;
 import com.secureherai.secureherai_api.dto.report.ReportResponse;
 import com.secureherai.secureherai_api.entity.IncidentReport;
+import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.entity.ReportEvidence;
 import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.repository.IncidentReportRepository;
+import com.secureherai.secureherai_api.repository.AlertRepository;
 import com.secureherai.secureherai_api.repository.ReportEvidenceRepository;
 import com.secureherai.secureherai_api.repository.UserRepository;
 
@@ -31,10 +33,19 @@ class ReportServiceTest {
     private IncidentReportRepository reportRepository;
 
     @Mock
+    private AlertRepository alertRepository;
+
+    @Mock
     private UserRepository userRepository;
 
     @Mock
     private ReportEvidenceRepository evidenceRepository;
+
+    @Mock
+    private StoredMediaService storedMedia;
+
+    @Mock
+    private ReportCollaborationService collaboration;
 
     @InjectMocks
     private ReportService reportService;
@@ -117,7 +128,8 @@ class ReportServiceTest {
     @Test
     void testSubmitReport_WithEvidenceUrls() {
         // Arrange
-        List<String> evidenceUrls = Arrays.asList("https://example.com/image.jpg", "https://example.com/video.mp4");
+        List<String> evidenceUrls = Arrays.asList("/api/media/image.jpg", "/api/media/video.mp4");
+        when(storedMedia.ownedBy(eq(testUserId), anyString())).thenReturn(true);
         submitReportRequest.setEvidence(evidenceUrls);
         
         when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
@@ -140,6 +152,9 @@ class ReportServiceTest {
         submitReportRequest.setAlertId(alertId);
         
         when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        var alert = new Alert();
+        alert.setUserId(testUserId);
+        when(alertRepository.lockById(alertId)).thenReturn(Optional.of(alert));
         when(reportRepository.findByAlertId(alertId)).thenReturn(Optional.of(testReport));
 
         // Act
@@ -148,6 +163,19 @@ class ReportServiceTest {
         // Assert
         assertFalse(response.isSuccess());
         verify(reportRepository, never()).save(any(IncidentReport.class));
+    }
+
+    @Test
+    void reportCannotBeLinkedToAnotherUsersAlert() {
+        UUID alertId = UUID.randomUUID();
+        submitReportRequest.setAlertId(alertId);
+        var alert = new Alert();
+        alert.setUserId(UUID.randomUUID());
+        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(alertRepository.lockById(alertId)).thenReturn(Optional.of(alert));
+
+        assertFalse(reportService.submitReport(testUserId, submitReportRequest).isSuccess());
+        verifyNoInteractions(reportRepository);
     }
 
     @Test
@@ -171,7 +199,8 @@ class ReportServiceTest {
         // Arrange
         List<IncidentReport> reports = Arrays.asList(testReport);
         when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
-        when(reportRepository.findByUserIdOrderByCreatedAtDesc(testUserId)).thenReturn(reports);
+        when(reportRepository.findAuthoredReports(testUserId, false,
+                com.secureherai.secureherai_api.entity.ReportClaim.Status.APPROVED)).thenReturn(reports);
 
         // Act
         ReportResponse.UserReportsResponse response = reportService.getUserReports(testUserId);
@@ -203,10 +232,12 @@ class ReportServiceTest {
         // Arrange
         ReportRequest.UploadEvidence uploadRequest = new ReportRequest.UploadEvidence();
         uploadRequest.setReportId(testReportId);
-        uploadRequest.setEvidence(Arrays.asList("https://example.com/image.jpg"));
+        uploadRequest.setEvidence(Arrays.asList("/api/media/image.jpg"));
         uploadRequest.setDescription("Test evidence");
         
-        when(reportRepository.findByIdAndUserId(testReportId, testUserId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
+
+        when(storedMedia.ownedBy(testUserId, "/api/media/image.jpg")).thenReturn(true);
 
         // Act
         ReportResponse.GenericResponse response = reportService.uploadEvidence(testUserId, uploadRequest);
@@ -222,9 +253,9 @@ class ReportServiceTest {
         // Arrange
         ReportRequest.UploadEvidence uploadRequest = new ReportRequest.UploadEvidence();
         uploadRequest.setReportId(testReportId);
-        uploadRequest.setEvidence(Arrays.asList("https://example.com/image.jpg"));
+        uploadRequest.setEvidence(Arrays.asList("/api/media/image.jpg"));
         
-        when(reportRepository.findByIdAndUserId(testReportId, testUserId)).thenReturn(Optional.empty());
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.empty());
 
         // Act
         ReportResponse.GenericResponse response = reportService.uploadEvidence(testUserId, uploadRequest);
@@ -240,7 +271,7 @@ class ReportServiceTest {
         uploadRequest.setReportId(testReportId);
         uploadRequest.setEvidence(Arrays.asList("invalid-url"));
         
-        when(reportRepository.findByIdAndUserId(testReportId, testUserId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
 
         // Act
         ReportResponse.GenericResponse response = reportService.uploadEvidence(testUserId, uploadRequest);
@@ -257,7 +288,7 @@ class ReportServiceTest {
         updateRequest.setDescription("Updated description");
         // updateRequest.setStatus("under_review");
         
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
         when(reportRepository.save(any(IncidentReport.class))).thenReturn(testReport);
 
         // Act
@@ -276,7 +307,7 @@ class ReportServiceTest {
         updateRequest.setStatus("under_review");
         
         UUID differentUserId = UUID.randomUUID();
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
         when(reportRepository.save(any(IncidentReport.class))).thenReturn(testReport);
 
         // Act
@@ -296,7 +327,7 @@ class ReportServiceTest {
         updateRequest.setDescription("Updated description");
         
         UUID differentUserId = UUID.randomUUID();
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
 
         // Act
         ReportResponse.GenericResponse response = reportService.updateReport(differentUserId, "USER", updateRequest);
@@ -304,6 +335,23 @@ class ReportServiceTest {
         // Assert
         assertFalse(response.isSuccess());
         verify(reportRepository, never()).save(any(IncidentReport.class));
+    }
+
+    @Test
+    void coauthorCanEditNarrativeButCannotChangeVisibility() {
+        UUID coauthor = UUID.randomUUID();
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
+        when(collaboration.isCoauthor(testReport, coauthor, "USER")).thenReturn(true);
+        var request = new ReportRequest.UpdateReport();
+        request.setReportId(testReportId);
+        request.setDescription("Updated by the co-author");
+        request.setVisibility("private");
+        assertFalse(reportService.updateReport(coauthor, "USER", request).isSuccess());
+        assertEquals("public", testReport.getVisibility());
+        request.setVisibility(null);
+        assertTrue(reportService.updateReport(coauthor, "USER", request).isSuccess());
+        assertEquals("Updated by the co-author", testReport.getDescription());
+        verify(collaboration).recordNarrativeEdit(testReportId, coauthor);
     }
 
     @Test
@@ -382,7 +430,7 @@ class ReportServiceTest {
     @Test
     void testDeleteReport_SuccessAsOwner() {
         // Arrange
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
 
         // Act
         ReportResponse.GenericResponse response = reportService.deleteReport(testReportId, testUserId, "USER");
@@ -397,7 +445,7 @@ class ReportServiceTest {
     void testDeleteReport_SuccessAsAdmin() {
         // Arrange
         UUID differentUserId = UUID.randomUUID();
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
 
         // Act
         ReportResponse.GenericResponse response = reportService.deleteReport(testReportId, differentUserId, "ADMIN");
@@ -412,7 +460,7 @@ class ReportServiceTest {
     void testDeleteReport_AccessDenied() {
         // Arrange
         UUID differentUserId = UUID.randomUUID();
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
 
         // Act
         ReportResponse.GenericResponse response = reportService.deleteReport(testReportId, differentUserId, "USER");
@@ -425,7 +473,7 @@ class ReportServiceTest {
     @Test
     void testDeleteReport_NotFound() {
         // Arrange
-        when(reportRepository.findById(testReportId)).thenReturn(Optional.empty());
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.empty());
 
         // Act
         ReportResponse.GenericResponse response = reportService.deleteReport(testReportId, testUserId, "USER");

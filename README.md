@@ -1,242 +1,163 @@
 # SecureHerAI
 
-A comprehensive women's safety platform with AI integration, featuring a robust Spring Boot backend and a modern Expo React Native mobile application.
+SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and maps. The repository contains an Expo client, a Spring Boot API, and an optional local speech worker.
 
-**Live Web App:** [https://secureherai.expo.app/](https://secureherai.expo.app/)
-**Production API:** [https://www.secureherai.me/api](https://www.secureherai.me/api) or [https://secureherai.me/api](https://secureherai.me/api)
+## Welcome and sign-in
 
----
+Open [the local home page](http://localhost:8081/) in a signed-out browser to see the public introduction. Sign in at [`/login`](http://localhost:8081/login) or create an account at [`/register`](http://localhost:8081/register). Select the SecureHerAI logo on an account form to return home. Signed-in users go straight to Overview.
 
-## 🚀 Features
+## Find your account tools
 
-### Mobile App (Expo React Native)
+Overview and Settings show the role assigned by the API. Desktop navigation also displays it under Settings. Everyone keeps access to their personal SOS, contacts, map and reports.
 
-- **Authentication:** Login, signup, password reset, Google OAuth, profile completion _(Implemented)_
-- **SOS & Alerts:** Emergency SOS button, incident reporting, real-time notifications _(Implemented)_
-- **Trusted Contacts:** Add, edit, delete, batch manage, emergency call integration _(Implemented)_
-- **Notification Preferences:** Email, SMS, push toggles, real-time API sync _(Implemented)_
-- **Universal Alert System:** Consistent alerts across web and native, context/provider-based _(Implemented)_
-- **Professional UI/UX:** Responsive, accessible, SecureHerAI branding, beautiful modals, error handling _(Implemented)_
-- **TypeScript & API Compliance:** Full type safety, matches backend API specs _(Implemented)_
-- **AI Chat Helper:** In-app AI-powered chat for guidance and support _(Planned)_
-- **Live Map & Route Tracking:** Real-time journey tracking and safe route suggestions _(Planned)_
-- **Heatmap & Area Safety:** Visualize area risk and safety intelligence _(Planned)_
+| Account | Where to go | Tasks |
+| --- | --- | --- |
+| Personal account | Overview or Settings | Finish safety setup, submit an identity check or apply for responder access. |
+| Responder | Responder inbox on Overview or Respond on mobile | Change duty status, handle invitations and manage active responses. My SOS history is separate. |
+| Administrator | Admin dashboard on Overview or Settings, or `/admin` on web | Review identities and applications, manage responder access, review district summaries and corrections, or check an account by exact email. |
 
-### Backend API (Spring Boot)
+After a role change, sign out and sign back in to refresh your session. The API checks permissions independently of the navigation.
 
-- **User Management:** Secure registration, login, JWT authentication, Google OAuth _(Implemented)_
-- **Trusted Contacts:** CRUD, validation, user isolation, phone/email validation _(Implemented)_
-- **Notification System:** Preferences management, alert delivery, status tracking, error handling _(Implemented)_
-- **Incident Reporting:** Full-featured reporting with location, time, evidence, privacy controls _(Implemented)_
-- **Security:** Role-based access, robust error handling, JWT validation, input validation _(Implemented)_
-- **Comprehensive API:** Well-structured REST endpoints, detailed error responses, test coverage _(Implemented)_
-- **SOS Alert System (AI-Powered):** Real-time emergency alerting, distress monitoring, auto-generated incident reports _(Partially Implemented, AI features Planned)_
-- **Fake Alert Detection (AI-Powered):** AI analyzes audio, video, image, and metadata to verify alert authenticity _(Planned)_
-- **Map & Route Tracking:** Live journey tracking, encrypted communication, ETA/status updates, offline support _(Planned)_
-- **Heat Map & Safe Routes (AI-Powered):** AI-driven safety intelligence, risk assessment, real-time danger zone alerts _(Planned)_
-- **Responder Module:** Emergency responders view/manage/respond to alerts, communicate with users _(Planned)_
-- **Admin Module:** System administration, statistics, settings management _(Planned)_
-- **AI Chat Helper:** Real-time guidance, safety tips, feature navigation, emotional support _(Planned)_
+## Run locally
 
----
+Use JDK 21 or later, Node.js 24, npm, and the Supabase project. Spring Boot runs directly on your computer and connects to Supabase for PostgreSQL. The API does not need a local database server.
 
-## 🧠 Backend Modules & AI Features
+**Upgrading an existing schema.** Spring startup applies pending Flyway migrations automatically. Back up the schema before an upgrade. V7 switches off legacy SMS preferences that were on by default. Re-enable contact SMS in Settings after pairing the Android phone. V22 cancels unsent legacy gateway jobs. V25 adds the district archive without publishing any entries. Schedule the upgrade outside active alerts.
 
-> **Note:** Some modules are fully implemented, while others are in progress or planned for future releases. See tags below.
+From the repository root in PowerShell, start the API with your existing `secureherai-api/.env`:
 
-- **SOS Alert System (AI-Powered):**
-  - Real-time emergency alerting, distress monitoring, and auto-generated incident reports _(Partially Implemented, AI features Planned)_
-  - Voice command detection for hands-free SOS triggering _(Planned)_
-  - Notifies police, responders, and trusted contacts instantly _(Implemented)_
-- **Fake Alert Detection (AI-Powered):**
-  - AI analyzes audio, video, image, and metadata to verify alert authenticity and reduce false alarms _(Planned)_
-- **Map & Route Tracking:**
-  - Live journey tracking, encrypted communication, ETA/status updates, and offline support _(Planned)_
-- **Heat Map & Safe Routes (AI-Powered):**
-  - AI-driven safety intelligence, risk assessment, and real-time danger zone alerts _(Planned)_
-  - Suggests safest routes and provides area risk levels _(Planned)_
-- **Contacts & Notification:**
-  - Trusted contacts management, flexible notification methods (email, SMS, push), and automatic emergency messaging _(Implemented)_
-- **Incident Report System:**
-  - Submit detailed reports with evidence, privacy controls, and public/private options _(Implemented)_
-- **Responder Module:**
-  - Enables emergency responders to view, manage, and respond to alerts and communicate with users _(Planned)_
-- **Admin Module:**
-  - System administration, statistics, and settings management _(Planned)_
-- **AI Chat Helper (Optional):**
-  - Real-time guidance, safety tips, feature navigation, emotional support, and resource connection via natural language chat _(Planned)_
-
-**All implemented modules are secured with JWT authentication, role-based access, and robust validation.**
-
----
-
-## 🏗️ Architecture
-
-- **Backend:** Spring Boot 3.x, PostgreSQL, Spring Security, Docker, Render.com deployment
-- **Frontend:** Expo (React Native), Expo Router, EAS (Expo Application Services), NativeWind/Tailwind, TypeScript
-- **CI/CD:** GitHub Actions (build & test), Render.com (API deployment), EAS (web & Android builds/deploys), Namecheap DNS
-- **AI Services:** Google Cloud Speech-to-Text API for voice transcription
-
----
-
-## 📂 Project Structure
-
-```
-SecureHerAI/
-├── secureherai-api/         # Spring Boot backend
-│   ├── src/                 # Java source code
-│   ├── database/            # SQL schema
-│   ├── endpoints/           # API test files
-│   └── ...                  # Docker, docs, etc.
-├── secureherai-app/         # Expo mobile app
-│   ├── app/                 # App screens (Expo Router)
-│   ├── components/          # UI components
-│   ├── services/            # API services
-│   ├── .eas/                # EAS workflows (CI/CD)
-│   └── ...                  # Config, assets, etc.
-├── .github/                 # GitHub Actions workflows
-├── README.md                # This file
-└── ...                      # Docs, design, etc.
+```powershell
+cd secureherai-api
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local'
 ```
 
----
+On macOS or Linux, use `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`. Flyway applies pending migrations to the configured Supabase schema. Verify startup at `http://localhost:8080/api/isOk`. The `local` profile loads `.env` and applies any overrides in `.env.local`. Process environment variables take precedence. Use [the backend environment example](secureherai-api/.env.example) to check the variable names.
 
-## ⚙️ Setup & Development
+In a second terminal:
 
-### Backend (API)
+```sh
+cd secureherai-app
+npm ci
+npm run web
+```
 
-1. **Prerequisites:** Java 17+, Maven 3.6+, PostgreSQL 12+
-2. **Environment:**
-   - Copy `.env.example` to `.env` and fill in secrets (see below)
-   - Never commit `.env` to version control
-3. **Run Locally:**
-   ```bash
-   docker-compose -f docker-compose-dev.yml up --build
-   ```
-   API: [http://localhost:8080](http://localhost:8080)
+Open `http://localhost:8081`. Use matching hostnames for the app and API during web development so browser session cookies work. For Android use a local Android SDK and JDK with `npm run android`. Set `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8080` for the default Android emulator. For a USB device run `adb reverse tcp:8080 tcp:8080` and set `EXPO_PUBLIC_API_BASE_URL=http://localhost:8080`. Put the frontend API URL and local emergency number in the app's ignored `.env.local`.
 
-### Mobile App
+Manual SOS, Firebase sign-in, responder coordination, reports, and the OpenFreeMap basemap work through the core app. Set `MAIL_HOST` to enable trusted-contact email.
 
-1. **Install dependencies:**
-   ```bash
-   cd secureherai-app
-   npm install
-   ```
-2. **Start development server:**
-   ```bash
-   npx expo start
-   ```
-   - Web: [http://localhost:8081](http://localhost:8081)
-   - Mobile: Scan QR with Expo Go
+### OpenStreetMap search and directions
 
----
+For local testing, set these public demo endpoints in `secureherai-api/.env.local` and restart the API in the `local` profile.
 
-## 🧪 Testing
+```dotenv
+MAP_SEARCH_PROVIDER=photon
+MAP_SEARCH_URL=https://photon.komoot.io
+MAP_ROUTE_URL=https://valhalla1.openstreetmap.de
+```
 
-- **API:** Use HTTP files in `secureherai-api/endpoints/` (e.g., `auth_test.http`, `con_not_test.http`)
-- **Mobile:** Use Expo Go, web browser, or emulators.
-- **Test Coverage:** All major modules (auth, contacts, notifications, alerts) have comprehensive tests and error handling for implemented features.
+Choose a starting point and destination, then select a travel mode to calculate or switch the route. Tap an incident or saved-place pin for a summary and a link to the full record. **Incident pins** and **Report density** use approximate locations from public reports. **My report pins** shows your own non-public reports with a location. Configure your own map provider endpoints when deploying the app. [Photon usage](https://github.com/komoot/photon#demo-server) · [Valhalla usage](https://valhalla.github.io/valhalla/#demo-server)
 
----
+### Optional speech worker
 
-## 🔒 Security
+Run this from the repository root in PowerShell with Python 3.12 installed:
 
-- JWT authentication and role-based access
-- Input validation (phone, email, required fields)
-- Proper error codes and messages
-- User isolation for sensitive data (contacts, preferences)
-- Secure environment variable management
+```powershell
+cd secureherai-api/speech
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8090
+```
 
----
+Set `SPEECH_URL=http://127.0.0.1:8090` in the backend environment and restart the API. The first startup downloads the multilingual Whisper Small weights. The CPU worker detects speech language automatically. Set `WHISPER_MODEL` in the worker environment to compare another multilingual checkpoint, including the previous `sha1779/Faster_BengaliRegionalASR` model. Emergency audio stays within your app infrastructure. [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
 
-## 📲 Deployment & CI/CD
+Use **Overview → Voice SOS → Practice phrase** to check your normal or quiet voice without creating an alert. **Start listening** arms voice SOS on the dashboard for up to 30 seconds, with short recordings separated by a check. Say the phrase when the status reads **Listening now**. Cancelling or leaving the dashboard ends the listening session. A request already accepted by the API can still create an alert. Whispered speech has yet to be validated across microphones and background noise. Manual SOS remains available while speech is disabled or the worker is starting.
 
-### GitHub Actions (Build & Test)
+### Optional Docker API check
 
-- **Workflow:** `.github/workflows/deploy.yml`
-- **Builds and tests API** on push to `main` or PRs
-- **Steps:** Maven build, run tests, package JAR, upload artifact
+The image runs the Spring Boot API using the existing Supabase database. Build the JAR first from `secureherai-api`, then run `docker build -t secureherai-api:local .`. Mount `.env`, the Firebase credential, and the Supabase CA as read-only files under `/app`. Supply the same `EMERGENCY_NID_KEY` securely or mount the private safety file at `/app/.local/safety.env` read-only. Mount `.env.local` when using local overrides, and use Linux paths for mounted files in those overrides. Run the `local` profile to load the mounted configuration. Set `SPEECH_URL=http://host.docker.internal:8090` when calling a speech worker running on Windows. Use a volume for `/app/data/media` if storing files locally across container restarts.
 
-### Render.com (API Deployment)
+### Contact SMS, nearby notices and trips
 
-- **Automatic Deployment:** Render.com deploys the API when code is pushed to `main`
-- **Build Command:** `cd secureherai-api && mvn clean package -DskipTests`
-- **Start Command:** `java -jar target/*.jar`
-- **Environment Variables:** Configure in Render.com dashboard (database, Google Cloud, JWT, mail, OAuth)
+- After signing in, choose Home in Saved places, add a trusted contact, and review your emergency profile. Enter your NID manually or review the digits after a consented Gemini scan. For optional NID storage, set a stable server-only `EMERGENCY_NID_KEY` generated with `openssl rand -base64 32`. Keep a private backup. The local Spring profile reads `secureherai-api/.local/safety.env` before `.env` and `.env.local`. Existing environment variables take precedence.
+- Enable **Text trusted contacts during SOS** and select eligible contacts. Set `ANDROID_DIRECT_SMS_ENABLED=true` before Android prebuild and `SOS_SMS_ANDROID_RELAY_ENABLED=true` on the API. On Android, choose a default SMS SIM, grant SMS and notification permissions, sync contacts and link this phone in Settings. Online SOS from either platform uses Firebase push to wake the paired phone. Offline Android uses its synced numbers. Carrier charges apply. [Android SEND_SMS](https://developer.android.com/reference/android/Manifest.permission#SEND_SMS)
+- To test nearby notices, enable `NEARBY_NOTICES_ENABLED=true` and opt in separately as a sender and recipient. The recipient enters **Going outside** to establish coarse presence. Enable the PostGIS extension before applying V11 to activate its spatial index. The service can also use the indexed coordinate grid. [Supabase PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)
+- Create a separate private Supabase bucket for `MEDIA_S3_DOCUMENT_BUCKET` when using S3. Responder applicants upload a supporting document and administrators review it in the app. Application decisions remain with administrators. [Supabase private buckets](https://supabase.com/docs/guides/storage/buckets/fundamentals)
 
-### EAS (Expo Application Services)
+## Bangladesh historical data
 
-- **Workflows:** `secureherai-app/.eas/workflows/deploy.yml`
-- **Builds:** Android APK, deploys web on push to `main`
-- **Config:** `secureherai-app/eas.json` for build profiles
-- **Web App:** [https://secureherai.expo.app/](https://secureherai.expo.app/)
+Open **Reports > District history** or **Safety map > District history**. Historical imports appear only as district totals. Personal and community reports retain their normal visibility and map behavior.
 
-### Namecheap DNS
+V27 retires the individual news queue. Spring checks ten minutes after startup and once a day for a missing monthly refresh. It reads [The Daily Star index](https://www.thedailystar.net/sitemap.xml) only when due. No AI service or additional API key is needed. See the [research notes](research/README.md) for the different sources and limitations.
 
-- **API Domain:** [https://www.secureherai.me/api](https://www.secureherai.me/api)
-- **Web Domain:** [https://secureherai.expo.app/](https://secureherai.expo.app/)
+## Windows development server
 
----
+Run one Metro server on port 8081 for both web and Android. On Windows the app limits Metro to two workers and 32 simultaneous cache operations. After changing Metro configuration, stop the old server and run `npm run web -- --clear` once in `secureherai-app`.
 
-## 📖 Documentation
+If Windows still reports `EMFILE` during Fast Refresh, use `cmd.exe /c "set CI=1&& npm run web"` in PowerShell for a session without file watching. Restart that session after source edits. The normal `npm run web` command restores Fast Refresh.
 
-- **Backend:**
-  - [Notification System](./NOTIFICATION_SYSTEM_IMPLEMENTATION.md)
-  - [Trusted Contacts](./secureherai-api/TRUSTED_CONTACTS_IMPLEMENTATION.md)
-  - [Error Response Mapping](./secureherai-api/ERROR_RESPONSE_MAPPING.md)
-  - [Token Validation](./secureherai-api/TOKEN_VALIDATION_FIX.md)
-  - [API Modules & Endpoints](./secureherai-api/endpoints/docs/README.md)
-- **Frontend:**
-  - [Contacts & Notifications](./secureherai-app/CONTACTS_NOTIFICATIONS_IMPLEMENTATION.md)
-  - [Universal Alert System](./UNIVERSAL_ALERT_IMPLEMENTATION.md)
-  - [Implementation Summary](./IMPLEMENTATION_SUMMARY.md)
-  - [Routing](./secureherai-app/ROUTING_IMPLEMENTATION.md)
-  - [OTP Implementation](./secureherai-app/OTP_IMPLEMENTATION.md)
-  - [Frontend Update Summary](./secureherai-app/FRONTEND_UPDATE_SUMMARY.md)
-- **Design:** See `/Design files/` for architecture diagrams, BPMN, and UI mockups
+## Verify
 
----
+```sh
+cd secureherai-api
+./mvnw test
+cd ../secureherai-app
+npm run typecheck
+npm test -- --runInBand --watchAll=false
+npm run build:web
+npm run build:android:bundle
+```
 
-## 🛣️ Roadmap & Future Enhancements
+On Windows use `mvnw.cmd test`. The Android bundle command verifies JS bundling. Use `npm run android` with the Android toolchain for native compilation and device testing.
 
-- Real-time notifications (WebSocket) _(Planned)_
-- Notification templates and analytics _(Planned)_
-- Contact import and verification _(Planned)_
-- Location sharing enhancements _(Planned)_
-- Emergency templates and cloud sync _(Planned)_
-- Rate limiting and advanced security _(Planned)_
+If Ninja reports a long filename or fails to create a CMake directory on Windows, use a short checkout path such as `D:\SecureHerAI` and set `GRADLE_USER_HOME` to a short path such as `D:\gradle-cache`. Install the Expo dependencies within that checkout so the native build also gets a short `node_modules` path.
 
----
+Use disposable accounts and a local mail inbox for test alerts. Register a user, add a trusted contact, send a manual SOS, retry the same request, then confirm that the alert appears once and that its delivery status reports provider acceptance independently of a human response. Test voice with English and Bangla clips, location permission denied, an unrelated phrase, and an unavailable speech worker. Check that a different account cannot open private reports or attachments.
 
-## 📝 License
+Run `node secureherai-api/smoke.mjs` against a disposable test database with `LOCAL_EMAIL_CODE_AUTH_ENABLED=true` and a standalone Mailpit instance. The smoke script creates accounts and sends test email. Override `SECUREHER_SMOKE_API` and `SECUREHER_SMOKE_MAILPIT` if the local ports differ. Set `SECUREHER_SMOKE_MAPS=available` once Bangladesh search and routing are configured. Set `SECUREHER_SMOKE_VOICE_FILE` and optionally `SECUREHER_SMOKE_NEGATIVE_VOICE_FILE` to test speech with labeled WAV clips. Use `SECUREHER_SMOKE_VOICE_LANGUAGE=bn` and `SECUREHER_SMOKE_VOICE_PHRASE` for a Bangla clip and its expected trigger phrase.
 
-MIT License. See [LICENSE](./LICENSE).
+To measure voice phrase detection without creating alerts, run `python secureherai-api/speech/benchmark.py clips.json` against the local speech worker on port 8090. The manifest is a JSON array whose entries contain `file`, `language`, `phrase`, and `positive`. Supply `duration_seconds` on every negative clip in a group to report false triggers per audio hour. The benchmark uses automatic detection by default and groups results by the labeled language and recording condition. Use model language codes such as `bn` with `--language-hints`. Keep actual whisper recordings separate from speech with reduced volume.
 
----
+For a standalone comparison on the same manifest, run the worker's Whisper model with `python secureherai-api/speech/benchmark.py clips.json --local-whisper sha1779/Faster_BengaliRegionalASR` in the speech worker environment. For Meta OmniASR CTC 300M v2, install CPU PyTorch, PyAV, and Transformers 5.24.1 in a separate Python 3.12 environment and run `python secureherai-api/speech/benchmark.py clips.json --omniasr --revision fb9c4942543c9f3dbfa09df7d448618dd47cd1b5`. Pass a downloaded checkpoint directory to `--omniasr` for offline use. Per-clip timings begin after model initialization. [OmniASR CTC](https://huggingface.co/docs/transformers/v5.24.1/en/model_doc/omniasr_ctc)
 
-## 🤝 Contributing
+For Gemini comparisons, add `GEMINI_API_KEY` to the backend environment. After packaging the API, run this from `secureherai-api`:
 
-PRs and issues welcome! Please see the documentation and follow the established code style and commit conventions.
+```powershell
+java '-Dloader.main=com.secureherai.secureherai_api.service.GeminiFixtureBenchmark' -cp target/secureherai-api-0.0.1-SNAPSHOT.jar org.springframework.boot.loader.launch.PropertiesLauncher speech clips.json
+```
 
----
+Mark generated audio entries with `"synthetic": true`. For fabricated PDFs, use `documents` and a manifest with `file`, `synthetic` and `expected` fields. The expected fields are `name`, `agency`, `badgeReference` and `expiresOn`. Use `null` for missing fields. Keep personal recordings and real credentials on the private path. [Gemini API unpaid terms](https://aistudio.google.com/docs/terms#unpaid-services)
 
-## 🌐 Links
+### Identity verification
 
-- **Web App:** [https://secureherai.expo.app/](https://secureherai.expo.app/)
-- **API:** [https://www.secureherai.me/api](https://www.secureherai.me/api)
-- **GitHub Repository:** [https://github.com/cse408-project/SecureHerAI](https://github.com/cse408-project/SecureHerAI)
-- **YouTube Feature Demonstration:** [https://youtu.be/nzQa7lJh-DY](https://youtu.be/nzQa7lJh-DY)
-- **YouTube Infrastructure Demonstration:** [https://youtu.be/8jLjqTsxLg8](https://youtu.be/8jLjqTsxLg8)
-- **Android APK Download:** [https://drive.google.com/file/d/11Xcj2ziMdfetfb8kgcxy_vzZB5QDoV43/view?usp=sharing](https://drive.google.com/file/d/11Xcj2ziMdfetfb8kgcxy_vzZB5QDoV43/view?usp=sharing)
-- **Docs:** See links above and `/Design files/`
+Ordinary **Scan NID** suggests a number and discards the image. Saving the number alone never earns a badge. Save your full name and birth date in Settings, then the NID in Emergency profile. Open **Settings > Identity verification**, consent and choose a clear JPEG or PNG. This submits a separate encrypted copy for a maximum of seven days. Withdrawal, a decision, or editing the name, birth date or NID removes the pending copy from the application. Protect the database backups and keep the server encryption key separate.
 
----
+Gemini 3.1 Flash-Lite can extract the name, date of birth and NID. Spring compares all three with the saved details. A full match earns the green **NID checked** badge and removes the review photo. Incomplete comparisons and manual requests go to **Settings > Review identities**. Reviewers compare the saved fields directly against the submitted document. There is no government lookup. Staff permissions require separate administrator approval.
 
-**Built with ❤️ by the SecureHerAI Team**
+Keep `GEMINI_API_KEY` on the backend. On an unpaid project, use manual review for personal documents. You can test Gemini with a generated sample by replacing `speech clips.json` in the benchmark command above with `probe synthetic`. This checks the cheaper 2.5 Flash-Lite model first and tries 3.1 Flash-Lite if necessary. The probe prints only model availability and match status.
 
----
+For real documents on a billing-enabled project eligible under [Gemini terms](https://aistudio.google.com/docs/terms), set `GEMINI_PAID_DOCUMENTS_ENABLED=true` on the backend and restart it. `GEMINI_DOCUMENT_MODEL` defaults to `gemini-3.1-flash-lite`. Change to `gemini-2.5-flash-lite` only if the probe confirms access. `GEMINI_DOCUMENT_DAILY_LIMIT` defaults to 50 attempts per API process per UTC day and resets on restart. It is separate from provider billing controls. Each scan or comparison can consume one request. Old submissions are excluded. New uploads require consent to send the image or PDF to Google. No document model installation is needed.
 
-**References:**
+### Responder enrollment
 
-- [SecureHerAI Web App](https://secureherai.expo.app/)
-- [API Production Endpoint](https://www.secureherai.me/api)
+Create and verify a personal account, sign in, then open **Settings → Responder access → Apply or check status**. Upload a private work document. Choose Police, Medical, Fire service, Security, or Other and enter your badge or staff ID, station, and work address. An administrator reviews the application under **Settings → Review responder applications** after comparing the current document with the application. With consent, Gemini extracts the name, staff ID, service and branch from an image or PDF. Inspect all pages before approving. A replacement requires a fresh review. After approval, sign in again and set your status to **Available** in **Settings → Edit profile**. Invitations appear in Alerts.
+
+For a new installation without an administrator, an operator can assign the first verified administrator using the Supabase SQL editor or `psql`. Confirm the exact account email before running the update, and use the configured schema if it differs from `secureher`. The administrator signs in again afterward.
+
+```sql
+update secureher.users set role = 'ADMIN'
+where lower(email) = lower('operator@example.test') and role = 'USER' and is_verified and is_enabled
+returning id, email, role;
+```
+
+## Optional service credentials
+
+- **Supabase.** Use the host, port `5432`, and username from **Connect → Session pooler**. Set `sslmode=verify-full` in the JDBC URL and point `sslrootcert` to the Supabase CA on this computer. Open the app with the configured `DB_SCHEMA`, and keep that schema outside the exposed Data API schemas. To store media in Supabase, configure a private bucket and supply the S3 endpoint, region, and server-only credentials. [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
+- **Existing attachments.** Keep the original media files when enabling S3. If they were written to a previous container volume, copy them to `MEDIA_DIRECTORY` with their original paths. Set `MEDIA_LEGACY_BACKEND=local` if attachments uploaded before V4 live there, or `s3` if they live in the configured S3 bucket. V4 records the storage backend for new uploads and queues physical deletion after the database commits. When changing S3 buckets, copy existing objects with their original keys before changing the endpoint or bucket.
+- **Firebase sign-in.** Set the Firebase client variables in `secureherai-app/.env` and the backend service-account path in `FIREBASE_SERVICE_ACCOUNT_PATH`. Run Spring from `secureherai-api` with the `local` profile to load its `.env`. Firebase handles verification emails, password resets, and Google sign-in. Keep the API's legacy email-code login off for regular use.
+- **Google OAuth callback.** Both web sign-in and **Settings → Link Google account** use the Firebase redirect handler `https://secureherai.firebaseapp.com/__/auth/handler`. Add that exact URL under **Google Auth Platform → Clients → Web application → Authorized redirect URIs**. Match the client ID to the value shown in the Google error details and the Google provider in Firebase Authentication. Add `localhost` under **Firebase Authentication → Settings → Authorized domains** for local testing. `OAUTH2_WEB_REDIRECT_URI` belonged to the previous Spring flow. [Firebase Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) · [OAuth client setup](https://firebase.google.com/docs/auth/faq-and-troubleshooting)
+- **Existing account migration.** Temporarily enable `LOCAL_EMAIL_CODE_AUTH_ENABLED=true` for the migration window. An existing user signs in with their old credentials and email code, then links a verified Google identity with the same email from Settings. A conflicting email on the Firebase sign-in screen does not link an account on its own. Disable the email-code routes again when migration is complete.
+- **Android push.** Configure the Firebase Android package `com.cse408project.secureheraiapp`. Put `google-services.json` in `secureherai-app` before prebuild, or set `ANDROID_GOOGLE_SERVICES_FILE` to override its path. Set `FIREBASE_SERVICE_ACCOUNT_PATH` to the backend's private service account JSON path. Enable background notifications in Settings and verify receipt and tap-through on a physical device.
+- **Browser push.** Set the backend's VAPID public key, private key, and contact subject. Serve web on HTTPS or localhost. In Settings, enable background notifications, grant permission, background the web app, and send a test alert from a second account. The message opens the Alerts screen.
+- **Email.** Use Mailpit for local-only delivery tests. For Gmail SMTP on port 587 use `MAIL_AUTH=true` and `MAIL_STARTTLS=true`. An email address in `MAIL_USERNAME` is used as the sender when `MAIL_FROM` is empty. Set `MAIL_SSL=true` for a provider that requires implicit TLS on port 465.
+
+Keep secrets in ignored local environment files or the backend's secret store. Test provider integration separately from local smoke tests.

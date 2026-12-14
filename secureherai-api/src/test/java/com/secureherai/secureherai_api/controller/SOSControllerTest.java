@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.secureherai.secureherai_api.config.TestSecurityConfig;
 import com.secureherai.secureherai_api.dto.sos.LocationDto;
 import com.secureherai.secureherai_api.dto.sos.SOSTextCommandRequestDto;
-import com.secureherai.secureherai_api.dto.sos.SOSVoiceUrlCommandRequestDto;
 import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.enums.AlertStatus;
 import com.secureherai.secureherai_api.service.JwtService;
@@ -12,8 +11,8 @@ import com.secureherai.secureherai_api.service.SOSService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -36,14 +35,20 @@ class SOSControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private SOSService sosService;
 
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+
+    @MockitoBean
+    private com.secureherai.secureherai_api.service.SpeechRecognitionService speech;
+    @MockitoBean
+    private com.secureherai.secureherai_api.service.AlertDeliveryService delivery;
+    @MockitoBean
+    private com.secureherai.secureherai_api.repository.AlertRepository alerts;
 
     private UUID testUserId;
     private String validToken;
@@ -150,25 +155,26 @@ class SOSControllerTest {
     }
     
     @Test
-    void processVoiceUrlCommand_ValidRequest_ReturnsCreated() throws Exception {
-        // Arrange
-        SOSVoiceUrlCommandRequestDto requestDto = new SOSVoiceUrlCommandRequestDto();
-        requestDto.setAudioUrl("https://example.com/audio.wav");
-        requestDto.setLocation(locationDto);
-        
-        when(sosService.processVoiceCommandFromUrl(eq(testUserId), anyString(), any(LocationDto.class)))
-            .thenReturn(testAlert);
+    void voiceUploadTranscribesAndCreatesAlert() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        var recording = new MockMultipartFile("audio", "recording.webm", "audio/webm", new byte[] { 1, 2 });
+        when(speech.transcribe(any(), eq("auto"))).thenReturn("help me");
+        when(sosService.processArmedVoiceTranscript(testUserId, requestId, "help me", null)).thenReturn(testAlert);
+        mockMvc.perform(multipart("/api/sos/voice-command").file(recording)
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUserId.toString()))
+                .param("requestId", requestId.toString()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.success").value(true));
+    }
 
-        // Act & Assert
-        mockMvc.perform(post("/api/sos/voice-command")
-                .header("Authorization", "Bearer " + validToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(requestDto)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.alertId").isNotEmpty());
-        
-        verify(sosService).processVoiceCommandFromUrl(eq(testUserId), anyString(), any(LocationDto.class));
+    @Test
+    void voicePracticeUsesThePhraseMatcherWithoutCreatingAnAlert() throws Exception {
+        var recording = new MockMultipartFile("audio", "recording.webm", "audio/webm", new byte[] { 1, 2 });
+        when(speech.transcribe(any(), eq("auto"))).thenReturn("help me");
+        when(sosService.matchesVoicePhrase(testUserId, "help me")).thenReturn(true);
+        mockMvc.perform(multipart("/api/sos/voice-practice").file(recording)
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUserId.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recognized").value(true));
+        verify(sosService, never()).processVoiceTranscript(any(), any(), any(), any());
     }
 
     @Test

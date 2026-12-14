@@ -5,13 +5,15 @@ import com.secureherai.secureherai_api.dto.auth.AuthResponse;
 import com.secureherai.secureherai_api.service.AuthService;
 import com.secureherai.secureherai_api.service.JwtService;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import com.secureherai.secureherai_api.security.WebSession;
+import com.secureherai.secureherai_api.security.SessionAccess;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -22,6 +24,9 @@ public class AuthController {
     
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private SessionAccess sessions;
 
     @PostMapping("/login")
     public ResponseEntity<Object> login(@Valid @RequestBody AuthRequest.Login request) {
@@ -72,8 +77,13 @@ public class AuthController {
     }
 
     @PostMapping("/verify-login-code")
-    public ResponseEntity<Object> verifyLoginCode(@Valid @RequestBody AuthRequest.VerifyLoginCode request) {
+    public ResponseEntity<Object> verifyLoginCode(@Valid @RequestBody AuthRequest.VerifyLoginCode request, HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
         Object response = authService.verifyLoginCode(request);
+        if (response instanceof AuthResponse.Success success && success.getToken() != null
+                && "web".equals(servletRequest.getHeader(WebSession.CLIENT_HEADER))) {
+            WebSession.set(servletRequest, servletResponse, success.getToken());
+            success.setToken(null);
+        }
         
         if (response instanceof AuthResponse.Error) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
@@ -82,60 +92,14 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
     
-    @GetMapping("/google")
-    public ResponseEntity<Object> googleLogin() {
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("authUrl", "/oauth2/authorize/google");
-        return ResponseEntity.ok(response);
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith("Bearer ")) sessions.revoke(header.substring(7));
+        WebSession.set(request, response, "");
+        return ResponseEntity.noContent().build();
     }
-    
-    @GetMapping("/google-signup")
-    public ResponseEntity<Object> googleSignup() {
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("authUrl", "/oauth2/authorize/google");
-        return ResponseEntity.ok(response);
-    }
-    
-    @PostMapping("/complete-oauth-registration")
-    public ResponseEntity<Object> completeOAuthRegistration(@Valid @RequestBody AuthRequest.CompleteOAuthRegistration request) {
-        Object response = authService.completeOAuthRegistration(request);
-        
-        if (response instanceof AuthResponse.Error) {
-            AuthResponse.Error error = (AuthResponse.Error) response;
-            if (error.getError().contains("already")) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
-            }
-            return ResponseEntity.badRequest().body(response);
-        }
-        
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-    
-    @PostMapping("/google/validate-token")
-    public ResponseEntity<Object> validateGoogleToken(@RequestBody Map<String, String> request) {
-        try {
-            String token = request.get("token");
-            if (token == null || token.isEmpty()) {
-                return ResponseEntity.badRequest()
-                    .body(new AuthResponse.Error("Token is required"));
-            }
-            
-            Object response = authService.validateGoogleToken(token);
-            
-            if (response instanceof AuthResponse.Error) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-            }
-            
-            return ResponseEntity.ok(response);
-            
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new AuthResponse.Error("Token validation failed"));
-        }
-    }
-    
+
     @DeleteMapping("/delete-account")
     public ResponseEntity<Object> deleteAccount(@Valid @RequestBody AuthRequest.DeleteAccount request, 
                                                @RequestHeader("Authorization") String authHeader) {

@@ -187,7 +187,6 @@ public class SettingsController {
             
             // Extract new keyword from request body
             String newKeyword = (String) requestBody.get("sosKeyword");
-            String password = (String) requestBody.get("password"); // For future password verification if needed
             
             if (newKeyword == null || newKeyword.trim().isEmpty()) {
                 return ResponseEntity.badRequest()

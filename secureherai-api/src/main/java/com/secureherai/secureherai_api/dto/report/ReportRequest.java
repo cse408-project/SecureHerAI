@@ -15,8 +15,8 @@ public class ReportRequest {
     // Submit incident report request
     public static class SubmitReport {
         @NotBlank(message = "Incident type is required")
-        @Pattern(regexp = "harassment|theft|assault|other", 
-                 message = "Incident type must be one of: harassment, theft, assault, other")
+        @Pattern(regexp = "harassment|theft|assault|emergency|other",
+                 message = "Incident type must be one of: harassment, theft, assault, emergency, other")
         private String incidentType;
         
         @NotBlank(message = "Description is required")
@@ -245,6 +245,15 @@ public class ReportRequest {
     public static class UpdateReport {
         @NotNull(message = "Report ID is required")
         private UUID reportId;
+
+        @Pattern(regexp = "^(harassment|theft|assault|emergency|other)$", message = "Invalid incident type")
+        private String incidentType;
+        private LocalDateTime expectedUpdatedAt;
+
+        public String getIncidentType() { return incidentType; }
+        public void setIncidentType(String value) { incidentType = value; }
+        public LocalDateTime getExpectedUpdatedAt() { return expectedUpdatedAt; }
+        public void setExpectedUpdatedAt(LocalDateTime value) { expectedUpdatedAt = value; }
         
         @Size(min = 10, max = 2000, message = "Description must be between 10 and 2000 characters")
         private String description;

@@ -20,6 +20,8 @@ public class UserService {
     @Autowired
     private UserRepository userRepository;
     @Autowired
+    private StoredMediaService media;
+    @Autowired
     private JwtService jwtService;
     @Autowired
     private ResponderRepository responderRepository;
@@ -60,6 +62,7 @@ public class UserService {
             userSettings.getSosKeyword()
         );
         userProfile.setSettings(settingsDto);
+        userProfile.setDeletionRequiresPassword(user.requiresPasswordForDeletion());
 
         // If user is a responder, include responder-specific information
         if (user.getRole() == User.Role.RESPONDER) {
@@ -93,26 +96,50 @@ public class UserService {
         }
         
         User user = userOpt.get();
+        Responder responder = null;
+        if (user.getRole() == User.Role.RESPONDER) {
+            responder = responderRepository.findByUserId(userId).orElse(null);
+            if (responder == null) return new AuthResponse.Error("Responder profile not found");
+            if (changed(request.getResponderType(), responder.getResponderType().name())
+                    || changed(request.getBadgeNumber(), responder.getBadgeNumber())
+                    || changed(request.getBranchName(), responder.getBranchName())
+                    || changed(request.getAddress(), responder.getAddress())) {
+                return new AuthResponse.Error("Ask an administrator to update verified responder credentials.");
+            }
+        }
         
         // Update user fields if they are provided
         if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
             user.setFullName(request.getFullName().trim());
         }
         
-        if (request.getPhoneNumber() != null && !request.getPhoneNumber().trim().isEmpty()) {
-            // Check if phone number is already taken by another user
-            Optional<User> existingUser = userRepository.findByPhone(request.getPhoneNumber().trim());
-            if (existingUser.isPresent() && !existingUser.get().getId().equals(userId)) {
-                return new AuthResponse.Error("Phone number already in use");
+        if (Boolean.TRUE.equals(request.getClearPhoneNumber())) {
+            user.setPhone(null);
+        } else if (request.getPhoneNumber() != null && !request.getPhoneNumber().isBlank()) {
+            String phone = request.getPhoneNumber().strip();
+            if (!phone.equals(user.getPhone())) {
+                String bangladeshNumber = ContactSmsService.bangladeshMobile(phone);
+                phone = bangladeshNumber == null ? phone.replaceAll("[\\s()-]", "") : bangladeshNumber;
+                if (!phone.matches("\\+[1-9]\\d{8,14}")) {
+                    return new AuthResponse.Error("Enter a Bangladeshi mobile number or a phone number with its country code.");
+                }
+                Optional<User> existingUser = userRepository.findByPhone(phone);
+                if (existingUser.isPresent() && !existingUser.get().getId().equals(userId)) {
+                    return new AuthResponse.Error("Phone number already in use");
+                }
+                user.setPhone(phone);
             }
-            user.setPhone(request.getPhoneNumber().trim());
         }
         
         if (request.getProfilePicture() != null) {
             String profilePictureUrl = request.getProfilePicture().trim();
             
-            // Basic URL validation - ensure it's a valid HTTP(S) URL
-            if (!profilePictureUrl.isEmpty()) {
+            if (profilePictureUrl.startsWith("/api/media/")) {
+                if (media.find(profilePictureUrl).filter(file -> userId.equals(file.owner())
+                        && file.type().startsWith("image/")).isEmpty()) {
+                    return new AuthResponse.Error("Choose a photo you uploaded.");
+                }
+            } else if (!profilePictureUrl.isEmpty()) {
                 if (!profilePictureUrl.startsWith("http://") && !profilePictureUrl.startsWith("https://")) {
                     return new AuthResponse.Error("Profile picture must be a valid URL starting with http:// or https://");
                 }
@@ -149,50 +176,12 @@ public class UserService {
             );
         }
         
-        // Handle responder-specific updates
-        if (user.getRole() == User.Role.RESPONDER) {
-            Optional<Responder> responderOpt = responderRepository.findByUserId(userId);
-            if (responderOpt.isEmpty()) {
-                return new AuthResponse.Error("Responder profile not found");
+        if (responder != null && request.getStatus() != null) {
+            try {
+                responder.setStatus(Responder.Status.valueOf(request.getStatus().toUpperCase(java.util.Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                return new AuthResponse.Error("Invalid status. Must be AVAILABLE, BUSY, or OFF_DUTY");
             }
-            
-            Responder responder = responderOpt.get();
-            
-            // Update status if provided
-            if (request.getStatus() != null) {
-                try {
-                    Responder.Status status = Responder.Status.valueOf(request.getStatus().toUpperCase());
-                    responder.setStatus(status);
-                } catch (IllegalArgumentException e) {
-                    return new AuthResponse.Error("Invalid status. Must be AVAILABLE, BUSY, or OFF_DUTY");
-                }
-            }
-            
-            // Update responder type if provided
-            if (request.getResponderType() != null) {
-                try {
-                    Responder.ResponderType responderType = Responder.ResponderType.valueOf(request.getResponderType().toUpperCase());
-                    responder.setResponderType(responderType);
-                } catch (IllegalArgumentException e) {
-                    return new AuthResponse.Error("Invalid responder type. Must be POLICE, MEDICAL, or FIRE");
-                }
-            }
-            
-            // Update badge number if provided
-            if (request.getBadgeNumber() != null && !request.getBadgeNumber().trim().isEmpty()) {
-                responder.setBadgeNumber(request.getBadgeNumber().trim());
-            }
-            
-            // Update branch name if provided
-            if (request.getBranchName() != null && !request.getBranchName().trim().isEmpty()) {
-                responder.setBranchName(request.getBranchName().trim());
-            }
-            
-            // Update address if provided
-            if (request.getAddress() != null && !request.getAddress().trim().isEmpty()) {
-                responder.setAddress(request.getAddress().trim());
-            }
-            
             responderRepository.save(responder);
         }
         
@@ -206,6 +195,10 @@ public class UserService {
         userRepository.save(user);
         
         return new AuthResponse.Success("Profile updated successfully");
+    }
+
+    private static boolean changed(String supplied, String current) {
+        return supplied != null && !supplied.isBlank() && !supplied.strip().equalsIgnoreCase(current);
     }
 
     public Object updateLocation(UUID userId, Double latitude, Double longitude) {

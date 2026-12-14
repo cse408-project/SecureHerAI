@@ -19,7 +19,7 @@ public interface FavoritePlaceRepository extends JpaRepository<FavoritePlace, UU
 
     Optional<FavoritePlace> findByUserIdAndId(UUID userId, UUID id);
 
-    Optional<FavoritePlace> findByUserIdAndPlaceName(UUID userId, String placeName);
+    boolean existsByUserIdAndPlaceName(UUID userId, String placeName);
 
     long countByUserId(UUID userId);
 

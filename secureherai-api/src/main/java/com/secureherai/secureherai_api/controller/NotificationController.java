@@ -240,50 +240,6 @@ public class NotificationController {
     }
     
     /**
-     * Create a notification (admin/system use)
-     * 
-     * POST /api/notifications/create
-     */
-    @PostMapping("/create")
-    public ResponseEntity<Map<String, Object>> createNotification(
-            @RequestHeader("Authorization") String authHeader,
-            @RequestBody @Valid NotificationCreateDto requestDto) {
-        
-        try {
-            // Extract token and validate
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                Map<String, Object> errorResponse = Map.of(
-                    "success", false,
-                    "message", "Authentication token is invalid or expired"
-                );
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
-            }
-            
-            // Optional: Add role-based authorization here
-            // For now, any authenticated user can create notifications
-            
-            NotificationResponseDto notification = notificationService.createNotification(requestDto);
-            
-            Map<String, Object> response = Map.of(
-                "success", true,
-                "message", "Notification created successfully",
-                "notification", notification
-            );
-            
-            return ResponseEntity.ok(response);
-                
-        } catch (Exception e) {
-            log.error("Error creating notification", e);
-            Map<String, Object> errorResponse = Map.of(
-                "success", false,
-                "message", "Failed to create notification: " + e.getMessage()
-            );
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
-        }
-    }
-    
-    /**
      * Accept emergency response (for responders)
      * 
      * POST /api/notifications/accept-emergency

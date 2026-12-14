@@ -15,6 +15,22 @@ import com.secureherai.secureherai_api.entity.IncidentReport;
 
 @Repository
 public interface IncidentReportRepository extends JpaRepository<IncidentReport, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from IncidentReport r where r.id = :id")
+    Optional<IncidentReport> lockById(@Param("id") UUID id);
+
+    boolean existsByUserIdAndIncidentTimeAndIncidentType(UUID userId, LocalDateTime incidentTime, String incidentType);
+
+    @Query("""
+            select r from IncidentReport r where r.userId = :userId or (
+                (r.visibility = 'public' or (:official = true and r.visibility = 'officials_only')) and exists (
+                    select 1 from ReportClaim c where c.reportId = r.id and c.claimantId = :userId and c.status = :approved
+                )
+            ) order by r.createdAt desc
+            """)
+    List<IncidentReport> findAuthoredReports(UUID userId, boolean official,
+            com.secureherai.secureherai_api.entity.ReportClaim.Status approved);
+
 
        // Find reports by user ID
        List<IncidentReport> findByUserId(UUID userId);

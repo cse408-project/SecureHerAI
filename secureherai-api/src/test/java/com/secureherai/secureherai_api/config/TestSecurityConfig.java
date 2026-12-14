@@ -15,6 +15,16 @@ import static org.mockito.Mockito.mock;
 public class TestSecurityConfig {
 
     @Bean
+    public com.secureherai.secureherai_api.security.SessionAccess sessionAccess() {
+        return mock(com.secureherai.secureherai_api.security.SessionAccess.class);
+    }
+
+    @Bean
+    public com.secureherai.secureherai_api.repository.UserRepository userRepository() {
+        return mock(com.secureherai.secureherai_api.repository.UserRepository.class);
+    }
+
+    @Bean
     @Primary
     public SecurityFilterChain testSecurityFilterChain(HttpSecurity http) throws Exception {
         http

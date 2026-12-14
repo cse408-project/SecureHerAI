@@ -3,15 +3,16 @@ package com.secureherai.secureherai_api.service;
 import com.secureherai.secureherai_api.dto.sos.LocationDto;
 import com.secureherai.secureherai_api.entity.Alert;
 import com.secureherai.secureherai_api.entity.AlertResponder;
-import com.secureherai.secureherai_api.entity.IncidentReport;
 import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.entity.Responder;
+import com.secureherai.secureherai_api.repository.NotificationJobRepository;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 import com.secureherai.secureherai_api.enums.AlertStatus;
 import com.secureherai.secureherai_api.repository.AlertRepository;
 import com.secureherai.secureherai_api.repository.AlertResponderRepository;
 import com.secureherai.secureherai_api.repository.UserRepository;
 import com.secureherai.secureherai_api.repository.ResponderRepository;
-import com.secureherai.secureherai_api.service.GeminiSpeechService.SpeechTranscriptionResult;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,21 +20,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
 import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Service for handling SOS alerts (voice and text-based)
@@ -47,404 +42,133 @@ public class SOSService {
     private final AlertResponderRepository alertResponderRepository;
     private final UserRepository userRepository;
     private final ResponderRepository responderRepository;
-    private final GeminiSpeechService geminiSpeechService;
     private final NotificationService notificationService;
     private final SettingsService settingsService;
-    private final ReportService reportService;
+    private final AlertLocationService locations;
+    private final NotificationJobRepository jobRepository;
+    private final ContactSmsService contactSms;
+    private final VoiceArmingService voiceArming;
 
-    // Default SOS keywords
-    private static final List<String> DEFAULT_KEYWORDS = Arrays.asList("help", "emergency", "sos");
-
-    // Directory for storing audio files
-    private static final String SOS_AUDIO_DIR = "data/sos";
-
-    /**
-     * Process voice command and create an alert if a keyword is detected
-     * Uses Gemini AI for both transcription AND severity/incident analysis
-     *
-     * @param userId    The user ID from authentication
-     * @param audioFile The audio file containing the voice command
-     * @param location  Location information
-     * @return The created alert or null if no keywords were detected
-     */
     @Transactional
-    public Alert processVoiceCommand(UUID userId, MultipartFile audioFile, LocationDto location)
-            throws IOException, InterruptedException, ExecutionException, Exception {
-
-        log.info("Processing voice command for user: {}", userId);
-
-        File tempFile = null;
-        try {
-            // Save the uploaded file temporarily
-            tempFile = saveTemporaryFile(audioFile);
-
-            // Transcribe the audio file using Gemini AI (includes severity analysis)
-            SpeechTranscriptionResult transcriptionResult = geminiSpeechService.transcribeAudioFile(tempFile);
-
-            if (!transcriptionResult.isSuccess()) {
-                log.warn("Transcription failed: {}", transcriptionResult.getMessage());
-                return null;
-            }
-
-            String transcribedText = transcriptionResult.getText();
-            log.info("Transcribed text: {} | Severity: {} | IncidentType: {} | HasEmergencyKeyword: {}",
-                    transcribedText, transcriptionResult.getSeverity(),
-                    transcriptionResult.getIncidentType(), transcriptionResult.isHasEmergencyKeyword());
-
-            // Use Gemini's AI keyword detection OR fallback to local keyword check
-            boolean hasKeyword = transcriptionResult.isHasEmergencyKeyword()
-                    || containsKeyword(transcribedText, userId);
-
-            if (hasKeyword) {
-                // Save the audio file to a persistent location
-                String audioUrl = saveAudioFile(audioFile, userId);
-
-                // Create alert with AI-analyzed severity and incident type
-                Alert alert = new Alert();
-                alert.setUserId(userId);
-                alert.setLatitude(location.getLatitude());
-                alert.setLongitude(location.getLongitude());
-                alert.setAddress(location.getAddress());
-                alert.setTriggerMethod("voice");
-                alert.setAlertMessage(transcribedText);
-                alert.setAudioRecording(audioUrl);
-
-                // Set AI-analyzed fields
-                alert.setSeverity(transcriptionResult.getSeverity());
-                alert.setIncidentType(transcriptionResult.getIncidentType());
-                alert.setEmotionDetected(transcriptionResult.getEmotion());
-                alert.setAiSummary(transcriptionResult.getSummary());
-
-                // Alert status is WAITING on creation (becomes ACTIVE when a responder accepts)
-                alert.setStatus(AlertStatus.WAITING);
-
-                // Save the alert
-                Alert savedAlert = alertRepository.save(alert);
-
-                // Auto-generate incident report for this alert
-                try {
-                    IncidentReport autoReport = reportService.autoGenerateReportFromAlert(savedAlert);
-                    if (autoReport != null) {
-                        log.info("Auto-generated incident report for alert: {}", savedAlert.getId());
-                    }
-                } catch (Exception e) {
-                    log.warn("Failed to auto-generate report for alert {}: {}", savedAlert.getId(), e.getMessage());
-                }
-
-                // Send notifications to trusted contacts and nearby responders
-                notificationService.sendSOSAlertNotifications(savedAlert);
-
-                return savedAlert;
-            } else {
-                log.info("No keywords detected in voice command");
-                return null;
-            }
-        } finally {
-            // Clean up the temporary file
-            // cleanupTemporaryFile(tempFile);
-        }
+    public Alert createManualAlert(UUID userId, UUID requestId, LocationDto location) {
+        return createAlert(userId, requestId, location, "manual", "Manual SOS");
     }
 
-    /**
-     * Process voice command from URL and create an alert if a keyword is detected
-     * Uses Gemini AI for both transcription AND severity/incident analysis
-     *
-     * @param userId   The user ID from authentication
-     * @param audioUrl The URL of the audio file
-     * @param location Location information
-     * @return The created alert or null if no keywords were detected
-     */
     @Transactional
-    public Alert processVoiceCommandFromUrl(UUID userId, String audioUrl, LocationDto location)
-            throws IOException, InterruptedException, ExecutionException, Exception {
-
-        log.info("Processing voice command from URL for user: {}", userId);
-
-        // Transcribe the audio from URL using Gemini AI (includes severity analysis)
-        SpeechTranscriptionResult transcriptionResult = geminiSpeechService.transcribeAudioFromUrl(audioUrl, null);
-
-        if (!transcriptionResult.isSuccess()) {
-            log.warn("URL transcription failed: {}", transcriptionResult.getMessage());
-            return null;
-        }
-
-        String transcribedText = transcriptionResult.getText();
-        log.info("Transcribed text from URL: {} | Severity: {} | IncidentType: {} | HasEmergencyKeyword: {}",
-                transcribedText, transcriptionResult.getSeverity(),
-                transcriptionResult.getIncidentType(), transcriptionResult.isHasEmergencyKeyword());
-
-        // Use Gemini's AI keyword detection OR fallback to local keyword check
-        boolean hasKeyword = transcriptionResult.isHasEmergencyKeyword() || containsKeyword(transcribedText, userId);
-
-        if (hasKeyword) {
-            // Create alert with AI-analyzed severity and incident type
-            Alert alert = new Alert();
-            alert.setUserId(userId);
-            alert.setLatitude(location.getLatitude());
-            alert.setLongitude(location.getLongitude());
-            alert.setAddress(location.getAddress());
-            alert.setTriggerMethod("voice");
-            alert.setAlertMessage(transcribedText);
-            alert.setAudioRecording(audioUrl); // Use the provided URL directly
-            alert.setTriggeredAt(LocalDateTime.now());
-
-            // Set AI-analyzed fields
-            alert.setSeverity(transcriptionResult.getSeverity());
-            alert.setIncidentType(transcriptionResult.getIncidentType());
-            alert.setEmotionDetected(transcriptionResult.getEmotion());
-            alert.setAiSummary(transcriptionResult.getSummary());
-
-            // Alert status is WAITING on creation (becomes ACTIVE when a responder accepts)
-            alert.setStatus(AlertStatus.WAITING);
-
-            // Save the alert
-            Alert savedAlert = alertRepository.save(alert);
-
-            // Auto-generate incident report for this alert
-            try {
-                IncidentReport autoReport = reportService.autoGenerateReportFromAlert(savedAlert);
-                if (autoReport != null) {
-                    log.info("Auto-generated incident report for alert: {}", savedAlert.getId());
-                }
-            } catch (Exception e) {
-                log.warn("Failed to auto-generate report for alert {}: {}", savedAlert.getId(), e.getMessage());
-            }
-
-            // Send notifications to trusted contacts and nearby responders
-            notificationService.sendSOSAlertNotifications(savedAlert);
-
-            return savedAlert;
-        } else {
-            log.info("No keywords detected in voice command from URL");
-            return null;
-        }
+    public Alert createManualAlert(UUID userId, UUID requestId, LocationDto location, List<String> deviceRecipients) {
+        return createAlert(userId, requestId, location, "manual", "Manual SOS", deviceRecipients);
     }
 
-    /**
-     * Process text command and create an alert if the provided keyword matches
-     * user's SOS keyword. Uses Gemini AI for severity and incident analysis.
-     *
-     * @param userId   The user ID from authentication
-     * @param message  The text message
-     * @param keyword  The keyword to check
-     * @param location Location information
-     * @return The created alert or null if the keyword doesn't match
-     */
+    @Transactional
+    public Alert processVoiceTranscript(UUID userId, UUID requestId, String transcript, LocationDto location) {
+        return matchesVoicePhrase(userId, transcript)
+                ? createAlert(userId, requestId, location, "voice", "Spoken SOS phrase recognized") : null;
+    }
+
+    public void armVoice(UUID userId, UUID requestId) { voiceArming.open(userId, requestId); }
+    public void disarmVoice(UUID userId, UUID requestId) { voiceArming.close(userId, requestId); }
+    public void requireVoiceArmed(UUID userId, UUID requestId) { voiceArming.requireOpen(userId, requestId, false); }
+
+    @Transactional
+    public Alert processArmedVoiceTranscript(UUID userId, UUID requestId, String transcript, LocationDto location) {
+        voiceArming.requireOpen(userId, requestId, true);
+        return processVoiceTranscript(userId, requestId, transcript, location);
+    }
+
+    public boolean matchesVoicePhrase(UUID userId, String transcript) {
+        String spoken = normalizePhrase(transcript);
+        if (spoken.isEmpty()) return false;
+        String configured = normalizePhrase(settingsService.getSosKeyword(userId));
+        if (configured.equals(spoken)) return true;
+        return configured.equals("help") && List.of("help me",
+                "\u0986\u09AE\u09BE\u0995\u09C7 \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF \u0995\u09B0\u09C1\u09A8").contains(spoken);
+    }
+
     @Transactional
     public Alert processTextCommand(UUID userId, String message, String keyword, LocationDto location) {
-
-        log.info("Processing text command for user: {}", userId);
-
-        try {
-            // Get user's custom SOS keyword
-            String userSosKeyword = settingsService.getSosKeyword(userId);
-
-            // Check if the provided keyword matches the user's SOS keyword
-            // (case-insensitive)
-            if (keyword != null && keyword.toLowerCase().equals(userSosKeyword.toLowerCase())) {
-
-                // Analyze the message text using Gemini AI for severity classification
-                SpeechTranscriptionResult analysisResult = geminiSpeechService.analyzeTextMessage(message);
-
-                log.info(
-                        "Text analysis complete: Severity: {} | IncidentType: {} | HasEmergencyKeyword: {} | FalseAlarm: {}",
-                        analysisResult.getSeverity(), analysisResult.getIncidentType(),
-                        analysisResult.isHasEmergencyKeyword(), analysisResult.isFalseAlarm());
-
-                // Check if this is a false alarm - don't create an alert
-                if (analysisResult.isFalseAlarm() || "FALSE_ALARM".equals(analysisResult.getSeverity())) {
-                    log.info("AI detected FALSE_ALARM - not creating alert for user: {}", userId);
-                    return null;
-                }
-
-                // Create alert with AI-analyzed severity and incident type
-                Alert alert = new Alert();
-                alert.setUserId(userId);
-                alert.setLatitude(location.getLatitude());
-                alert.setLongitude(location.getLongitude());
-                alert.setAddress(location.getAddress());
-                alert.setTriggerMethod("text");
-                alert.setAlertMessage(message);
-                alert.setTriggeredAt(LocalDateTime.now());
-
-                // Set AI-analyzed fields (truncate summary if needed)
-                alert.setSeverity(analysisResult.getSeverity());
-                alert.setIncidentType(analysisResult.getIncidentType());
-                alert.setEmotionDetected(analysisResult.getEmotion());
-
-                // Ensure summary is not too long for database
-                String summary = analysisResult.getSummary();
-                if (summary != null && summary.length() > 200) {
-                    summary = summary.substring(0, 197) + "...";
-                }
-                alert.setAiSummary(summary);
-
-                // Alert status is WAITING on creation (becomes ACTIVE when a responder accepts)
-                alert.setStatus(AlertStatus.WAITING);
-
-                // Save the alert
-                Alert savedAlert = alertRepository.save(alert);
-
-                // Auto-generate incident report for this alert
-                try {
-                    IncidentReport autoReport = reportService.autoGenerateReportFromAlert(savedAlert);
-                    if (autoReport != null) {
-                        log.info("Auto-generated incident report for alert: {}", savedAlert.getId());
-                    }
-                } catch (Exception e) {
-                    log.warn("Failed to auto-generate report for alert {}: {}", savedAlert.getId(), e.getMessage());
-                }
-
-                // Send notifications to trusted contacts and nearby responders
-                notificationService.sendSOSAlertNotifications(savedAlert);
-
-                return savedAlert;
-            } else {
-                log.info("Keyword '{}' does not match user's SOS keyword '{}' in text command", keyword,
-                        userSosKeyword);
-                return null;
-            }
-        } catch (Exception e) {
-            log.error("Error processing text command for user: {}", userId, e);
+        String configured = normalizePhrase(settingsService.getSosKeyword(userId));
+        if (configured.isEmpty() || !configured.equals(normalizePhrase(keyword))) {
             return null;
         }
+        return createAlert(userId, UUID.randomUUID(), location, "text", message);
     }
 
-    /**
-     * Check if text contains any of the default keywords or user's custom keyword
-     *
-     * @param text   The text to check
-     * @param userId The user ID to get custom keyword
-     * @return True if any keyword is found, false otherwise
-     */
-    private boolean containsKeyword(String text, UUID userId) {
-        if (text == null || text.isEmpty()) {
-            return false;
-        }
-
-        String lowercaseText = text.toLowerCase();
-
-        // Check default keywords
-        boolean hasDefaultKeyword = DEFAULT_KEYWORDS.stream().anyMatch(lowercaseText::contains);
-
-        // Check user's custom keyword
-        try {
-            String userKeyword = settingsService.getSosKeyword(userId);
-            boolean hasUserKeyword = userKeyword != null && lowercaseText.contains(userKeyword.toLowerCase());
-
-            return hasDefaultKeyword || hasUserKeyword;
-        } catch (Exception e) {
-            log.warn("Error getting user's SOS keyword for user: {}, using default keywords only", userId, e);
-            return hasDefaultKeyword;
-        }
+    public Optional<Alert> findAttempt(UUID userId, UUID requestId) {
+        return alertRepository.findByUserIdAndClientRequestId(userId, requestId);
     }
 
-    /**
-     * Saves audio file to persistent storage
-     *
-     * @param audioFile The audio file
-     * @param userId    User ID for file naming
-     * @return The relative URL to the saved file
-     */
-    private String saveAudioFile(MultipartFile audioFile, UUID userId) throws IOException {
-        // Create directory if it doesn't exist
-        Path sosDir = Paths.get(SOS_AUDIO_DIR);
-        if (!Files.exists(sosDir)) {
-            Files.createDirectories(sosDir);
-        }
-
-        // Generate filename with user ID and timestamp
-        String originalFileName = audioFile.getOriginalFilename();
-        String fileExtension = getFileExtension(originalFileName);
-        String uniqueFileName = String.format("sos_voice_%s_%d%s",
-                userId.toString(),
-                System.currentTimeMillis(),
-                fileExtension);
-
-        Path filePath = sosDir.resolve(uniqueFileName);
-
-        // Copy uploaded file to persistent storage
-        Files.copy(audioFile.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-
-        log.info("Saved SOS audio file: {}", filePath.toAbsolutePath());
-
-        // Return relative path/URL to the file
-        return SOS_AUDIO_DIR + "/" + uniqueFileName;
+    static String normalizePhrase(String value) {
+        if (value == null) return "";
+        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKC)
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").strip();
     }
 
-    /**
-     * Saves the uploaded file to a temporary location
-     *
-     * @param audioFile The uploaded file
-     * @return The temporary file
-     */
-    private File saveTemporaryFile(MultipartFile audioFile) throws IOException {
-        // Create temporary directory if it doesn't exist
-        Path tempDir = Paths.get("data/temp");
-        if (!Files.exists(tempDir)) {
-            Files.createDirectories(tempDir);
-        }
-
-        // Generate unique filename
-        String originalFileName = audioFile.getOriginalFilename();
-        String fileExtension = getFileExtension(originalFileName);
-        String uniqueFileName = String.format("temp_sos_%d_%s%s",
-                System.currentTimeMillis(),
-                Thread.currentThread().getId(),
-                fileExtension);
-
-        Path tempFilePath = tempDir.resolve(uniqueFileName);
-
-        // Copy uploaded file to temporary location
-        Files.copy(audioFile.getInputStream(), tempFilePath, StandardCopyOption.REPLACE_EXISTING);
-
-        File tempFile = tempFilePath.toFile();
-        log.debug("Saved temporary file: {}", tempFile.getAbsolutePath());
-
-        return tempFile;
+    public static boolean matchesSafeCheckIn(String transcript) {
+        return List.of("i m safe", "i am safe", "আমি নিরাপদে আছি").contains(normalizePhrase(transcript));
     }
 
-    /**
-     * Cleans up the temporary file
-     *
-     * @param tempFile The temporary file to delete
-     */
-    private void cleanupTemporaryFile(File tempFile) {
-        if (tempFile != null && tempFile.exists()) {
-            try {
-                if (tempFile.delete()) {
-                    log.debug("Deleted temporary file: {}", tempFile.getAbsolutePath());
-                } else {
-                    log.warn("Failed to delete temporary file: {}", tempFile.getAbsolutePath());
-                }
-            } catch (Exception e) {
-                log.warn("Error deleting temporary file: {}", tempFile.getAbsolutePath(), e);
-            }
-        }
+    private Alert createAlert(UUID userId, UUID requestId, LocationDto location, String trigger, String message) {
+        return createAlert(userId, requestId, location, trigger, message, List.of());
     }
 
-    /**
-     * Extract file extension from filename
-     *
-     * @param fileName The filename
-     * @return The file extension including the dot
-     */
-    private String getFileExtension(String fileName) {
-        if (fileName == null || fileName.isEmpty()) {
-            return ".wav"; // Default extension
+    private Alert createAlert(UUID userId, UUID requestId, LocationDto location, String trigger, String message,
+            List<String> deviceRecipients) {
+        userRepository.lockById(userId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var existing = findAttempt(userId, requestId);
+        if (existing.isPresent()) {
+            return existing.get();
         }
-
-        int lastDotIndex = fileName.lastIndexOf('.');
-        if (lastDotIndex > 0 && lastDotIndex < fileName.length() - 1) {
-            return fileName.substring(lastDotIndex);
+        Alert alert = new Alert();
+        alert.setUserId(userId);
+        alert.setClientRequestId(requestId);
+        alert.setTriggerMethod(trigger);
+        alert.setAlertMessage(message == null ? null : message.substring(0, Math.min(message.length(), 250)));
+        alert.setIncidentType("emergency");
+        alert.setSeverity("HIGH");
+        alert.setStatus(AlertStatus.WAITING);
+        if (location != null && ((location.getObservedAt() == null && location.getAccuracyMeters() == null)
+                || location.isRecentAndUsable(Instant.now()))) {
+            attachLocation(alert, location);
         }
+        Alert saved = alertRepository.save(alert);
+        if (!deviceRecipients.isEmpty()) {
+            alertRepository.flush();
+            contactSms.claimDevice(saved, deviceRecipients);
+        }
+        jobRepository.queueSosDelivery(saved.getId());
+        return saved;
+    }
 
-        return ".wav"; // Default extension
+    @Transactional
+    public void reportDeviceSms(UUID alertId, UUID userId, String phone, ContactSmsService.DeviceResult result) {
+        contactSms.reportDevice(alertId, userId, phone, result);
+    }
+
+    @Transactional
+    public boolean attachInitialLocation(UUID alertId, UUID userId, LocationDto location) {
+        var alert = alertRepository.lockById(alertId)
+                .filter(candidate -> candidate.getUserId().equals(userId) && candidate.getStatus().isAlertOngoing())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active alert."));
+        if (alert.getLatitude() != null && alert.getLongitude() != null) return true;
+        if (!location.isRecentAndUsable(Instant.now())) return false;
+        attachLocation(alert, location);
+        return true;
+    }
+
+    private static void attachLocation(Alert alert, LocationDto location) {
+        alert.setLatitude(location.getLatitude());
+        alert.setLongitude(location.getLongitude());
+        alert.setLocationObservedAt(location.getObservedAt());
+        if (location.getAddress() != null) {
+            alert.setAddress(location.getAddress().substring(0, Math.min(location.getAddress().length(), 250)));
+        }
     }
 
     /**
      * Get all alerts for a specific user
-     * 
+     *
      * @param userId The user ID
      * @return List of user's alerts
      */
@@ -454,55 +178,23 @@ public class SOSService {
     }
 
     /**
-     * Get all active alerts (for responders)
-     * 
-     * @return List of all active alerts
-     */
-    public List<Alert> getAllAlerts() {
-        log.info("Getting all active alerts for responders");
-        return alertRepository.findAllAlerts();
-    }
-
-    /**
      * Cancel an alert
-     * 
+     *
      * @param alertId The alert ID
      * @param userId  The user ID (for authorization)
      * @return The updated alert or null if not found or unauthorized
      */
     @Transactional
     public Alert cancelAlert(UUID alertId, UUID userId) {
-        log.info("Canceling alert with ID: {} for user: {}", alertId, userId);
-
-        // Find the alert and check if user is authorized
-        Optional<Alert> alertOpt = alertRepository.findById(alertId);
-
-        if (alertOpt.isEmpty()) {
-            log.warn("Alert with ID: {} not found", alertId);
-            return null;
-        }
-
-        Alert alert = alertOpt.get();
-
-        // Check if the user owns this alert
-        if (!alert.getUserId().equals(userId)) {
-            log.warn("User {} is not authorized to cancel alert {}", userId, alertId);
-            return null;
-        }
-
-        // Check if the alert can be canceled - only allow ACTIVE alerts
-        // (FINISHED/DELETED/EXPIRED alerts cannot be canceled)
-        AlertStatus currentStatus = alert.getStatus();
-        if (!AlertStatus.ACTIVE.equals(currentStatus)) {
-            log.warn("Alert {} is in {} state, cannot cancel", alertId, currentStatus);
-            return null;
-        }
-
-        // Update alert status to DELETED (user-initiated cancellation)
+        var result = alertRepository.lockById(alertId).filter(alert -> alert.getUserId().equals(userId));
+        if (result.isEmpty()) return null;
+        Alert alert = result.get();
+        if (alert.getCanceledAt() != null) return alert;
+        if (!alert.getStatus().isAlertOngoing()) return null;
+        var now = LocalDateTime.now();
         alert.setStatus(AlertStatus.DELETED);
-        alert.setDeletedAt(LocalDateTime.now());
-
-        // Save and return the updated alert
+        alert.setCanceledAt(now);
+        alert.setDeletedAt(now);
         return alertRepository.save(alert);
     }
 
@@ -518,10 +210,11 @@ public class SOSService {
         // Find the alert
         Optional<Alert> alertOpt = alertRepository.findById(alertId);
         if (!alertOpt.isPresent()) {
-            throw new RuntimeException("Alert not found with ID: " + alertId);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No active alert.");
         }
 
         Alert alert = alertOpt.get();
+        if (!alert.getStatus().isAlertOngoing()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No active alert.");
 
         // Get the user who created the alert
         Optional<User> userOpt = userRepository.findById(alert.getUserId());
@@ -536,10 +229,13 @@ public class SOSService {
         // Check if requester is a responder for this alert
         Optional<AlertResponder> alertResponderOpt = alertResponderRepository.findByAlertIdAndResponderId(alertId,
                 requesterId);
-        boolean isResponder = alertResponderOpt.isPresent();
+        boolean isResponder = alertResponderOpt.map(record -> switch (record.getStatus()) {
+            case ACCEPTED, EN_ROUTE, ARRIVED -> true;
+            default -> false;
+        }).orElse(false);
 
         if (!isUser && !isResponder) {
-            throw new RuntimeException("User is not authorized to access this alert's participant location");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No active alert.");
         }
 
         Map<String, Object> result = new HashMap<>();
@@ -569,9 +265,10 @@ public class SOSService {
             result.put("success", true);
 
             Map<String, Object> participantLocation = new HashMap<>();
-            participantLocation.put("latitude", responder.getUser().getCurrentLatitude());
-            participantLocation.put("longitude", responder.getUser().getCurrentLongitude());
-            participantLocation.put("lastUpdate", responder.getUser().getLastLocationUpdate());
+            var point = locations.current(alertId, responder.getUserId()).orElse(null);
+            participantLocation.put("latitude", point == null ? null : point.latitude());
+            participantLocation.put("longitude", point == null ? null : point.longitude());
+            participantLocation.put("lastUpdate", point == null ? null : point.lastUpdate());
             result.put("participantLocation", participantLocation);
 
             Map<String, Object> participantInfo = new HashMap<>();
@@ -591,9 +288,11 @@ public class SOSService {
             result.put("success", true);
 
             Map<String, Object> participantLocation = new HashMap<>();
-            participantLocation.put("latitude", alertUser.getCurrentLatitude());
-            participantLocation.put("longitude", alertUser.getCurrentLongitude());
-            participantLocation.put("lastUpdate", alertUser.getLastLocationUpdate());
+            var point = locations.current(alertId, alertUser.getId()).orElse(null);
+            participantLocation.put("latitude", point == null ? alert.getLatitude() : point.latitude());
+            participantLocation.put("longitude", point == null ? alert.getLongitude() : point.longitude());
+            participantLocation.put("lastUpdate", point != null ? point.lastUpdate()
+                    : (alert.getLocationObservedAt() != null ? alert.getLocationObservedAt() : alert.getTriggeredAt()));
             result.put("participantLocation", participantLocation);
 
             Map<String, Object> participantInfo = new HashMap<>();
@@ -617,7 +316,7 @@ public class SOSService {
      * (AlertResponder.status)
      * This method updates the Alert.status field which should only be: ACTIVE,
      * FINISHED, DELETED, EXPIRED
-     * 
+     *
      * @param alertId     The alert ID to update
      * @param responderId The responder ID making the update
      * @param newStatus   The new status for the alert (FINISHED or DELETED)
@@ -698,7 +397,7 @@ public class SOSService {
 
     /**
      * Update alert severity (victim or assigned responder can change)
-     * 
+     *
      * @param alertId     The alert ID to update
      * @param userId      The user ID making the update (must be victim or assigned
      *                    responder)
@@ -758,7 +457,7 @@ public class SOSService {
 
     /**
      * Get alert details including responder information if available
-     * 
+     *
      * @param alertId The alert ID to retrieve
      * @param userId  The user ID requesting the details (for authorization)
      * @return Map containing alert details and responder info if available
@@ -838,7 +537,7 @@ public class SOSService {
     /**
      * Poke alert - Send notification to more nearby responders
      * Limited to MAX_POKES (2) pokes per alert
-     * 
+     *
      * @param alertId The alert ID to poke
      * @param userId  The user ID making the poke (must be the victim)
      * @return Map containing result of the poke operation
@@ -850,7 +549,7 @@ public class SOSService {
         Map<String, Object> result = new HashMap<>();
 
         // Find the alert
-        Optional<Alert> alertOpt = alertRepository.findById(alertId);
+        Optional<Alert> alertOpt = alertRepository.lockById(alertId);
         if (alertOpt.isEmpty()) {
             log.warn("Alert not found: {}", alertId);
             result.put("error", "Alert not found");
@@ -888,6 +587,12 @@ public class SOSService {
             result.put("maxPokes", MAX_POKES);
             return result;
         }
+        LocalDateTime now = LocalDateTime.now();
+        if (alert.getLastPokedAt() != null && alert.getLastPokedAt().isAfter(now.minusMinutes(1))) {
+            result.put("error", "Wait one minute before requesting more responders.");
+            result.put("statusCode", 429);
+            return result;
+        }
 
         // Get victim user
         Optional<User> victimOpt = userRepository.findById(userId);
@@ -908,6 +613,7 @@ public class SOSService {
 
         // Notify new responders through the notification service
         int notifiedCount = notificationService.pokeAlertToNewResponders(alert, victim, excludeIds);
+        alert.setLastPokedAt(now);
 
         if (notifiedCount == 0) {
             log.warn("No new responders available to notify for alert {}", alertId);
@@ -918,14 +624,13 @@ public class SOSService {
 
         // Increment poke count
         alert.setPokeCount(currentPokeCount + 1);
-        alert.setLastPokedAt(LocalDateTime.now());
         alertRepository.save(alert);
 
         log.info("Successfully poked alert {} - notified {} new responders (poke {}/{})",
                 alertId, notifiedCount, currentPokeCount + 1, MAX_POKES);
 
         result.put("success", true);
-        result.put("message", "Alert poked successfully - " + notifiedCount + " new responders notified");
+        result.put("message", "Sent invitations to " + notifiedCount + " additional responders.");
         result.put("notifiedCount", notifiedCount);
         result.put("pokeCount", currentPokeCount + 1);
         result.put("maxPokes", MAX_POKES);

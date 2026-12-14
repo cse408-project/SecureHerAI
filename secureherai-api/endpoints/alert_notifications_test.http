@@ -2,7 +2,7 @@
 ### This endpoint shows ALL notifications for a specific alert (both in-app and email)
 
 @baseUrl = http://localhost:8080/api
-@authToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YTU5NjE0Yi04MDY3LTQxYmMtODhjNi1kODAyNWRlNzk2OGEiLCJlbWFpbCI6InNvbmlha2hhdHVuOTQzNThAZ21haWwuY29tIiwicm9sZSI6IlJFU1BPTkRFUiIsImlhdCI6MTc1MjM1MDI5NSwiZXhwIjoxNzUzMjE0Mjk1fQ.yelJx2esOCl1kQG0uIekUyCTMrEAPJ18FmaV8gSjCeg
+@authToken = {{ $processEnv SECUREHER_TEST_TOKEN }}
 
 ### Step 1: First, trigger an SOS alert to get an alertId
 POST {{baseUrl}}/sos/text-command

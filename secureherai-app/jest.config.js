@@ -29,8 +29,6 @@ module.exports = {
     // Root level tests (backward compatibility)
     '**/__tests__/*.test.{js,ts,tsx}',
     // Legacy test files
-    '**/__tests__/QuickActionMock.test.js',
-    '**/__tests__/QuickActionIntegration.test.js',
     '**/__tests__/contacts-logic.test.js',
     '**/__tests__/ContactForm.test.js',
     '**/__tests__/ContactFormExtended.test.js',
@@ -133,8 +131,6 @@ module.exports = {
       displayName: 'Integration',
       testMatch: [
         '**/__tests__/integration/**/*.test.{js,ts,tsx}',
-        '**/__tests__/QuickActionMock.test.js',
-        '**/__tests__/QuickActionIntegration.test.js',
         '**/__tests__/contacts.test.js'
       ],
       testEnvironment: 'node',

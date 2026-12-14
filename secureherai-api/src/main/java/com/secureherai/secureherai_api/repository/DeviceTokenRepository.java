@@ -55,8 +55,8 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
      */
     @Modifying
     @org.springframework.transaction.annotation.Transactional
-    @Query("UPDATE DeviceToken dt SET dt.isActive = false WHERE dt.token = :token")
-    int deactivateToken(@Param("token") String token);
+    @Query("UPDATE DeviceToken dt SET dt.isActive = false WHERE dt.userId = :userId AND dt.token = :token")
+    int deactivateToken(@Param("userId") UUID userId, @Param("token") String token);
 
     /**
      * Check if token exists and is active

@@ -57,6 +57,10 @@ jest.mock('react-native', () => {
       OS: 'ios',
       select: jest.fn(obj => obj.ios || obj.default)
     },
+    AppState: {
+      currentState: 'active',
+      addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    },
 
     // Mock Animated API
     Animated: {
@@ -247,14 +251,6 @@ jest.mock('react-native-screens', () => ({
   enableScreens: jest.fn(),
 }));
 
-// Mock React Native WebView
-jest.mock('react-native-webview', () => ({
-  WebView: 'WebView',
-}));
-
-// Mock the calendar picker component
-jest.mock('react-native-calendar-picker', () => 'CalendarPicker');
-
 // Mock React Native OTP Entry
 jest.mock('react-native-otp-entry', () => ({
   OtpInput: 'OtpInput',
@@ -279,20 +275,6 @@ jest.mock('@react-native-picker/picker', () => {
     }
   };
 });
-
-// Mock crypto-js
-jest.mock('crypto-js', () => ({
-  AES: {
-    encrypt: jest.fn(),
-    decrypt: jest.fn(),
-  },
-  enc: {
-    Utf8: {
-      parse: jest.fn(),
-      stringify: jest.fn(),
-    },
-  },
-}));
 
 // Mock custom DatePicker component
 jest.mock('../../components/DatePicker', () => {

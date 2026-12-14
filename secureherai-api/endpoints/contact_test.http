@@ -2,7 +2,7 @@
 
 ### Variables for testing
 @baseUrl = http://localhost:8080/api
-@authToken= eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YTU5NjE0Yi04MDY3LTQxYmMtODhjNi1kODAyNWRlNzk2OGEiLCJlbWFpbCI6InNvbmlha2hhdHVuOTQzNThAZ21haWwuY29tIiwicm9sZSI6IlJFU1BPTkRFUiIsImlhdCI6MTc1MjM1MDI5NSwiZXhwIjoxNzUzMjE0Mjk1fQ.yelJx2esOCl1kQG0uIekUyCTMrEAPJ18FmaV8gSjCeg
+@authToken= {{ $processEnv SECUREHER_TEST_TOKEN }}
 
 
 ### 1. Add Trusted Contact - Friend

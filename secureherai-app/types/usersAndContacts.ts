@@ -73,7 +73,7 @@ export interface TrustedContactData {
 }
 
 // Error response for failed API calls
-export interface UsersContactsErrorResponse extends ErrorResponse {}
+export type UsersContactsErrorResponse = ErrorResponse;
 
 // Combined response type
 export type UsersContactsApiResponse = GetAllUsersContactsResponse | UsersContactsErrorResponse;

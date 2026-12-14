@@ -37,6 +37,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
     cancelText: "Cancel",
     showCancel: false,
   });
+  const dismiss = () => setAlertConfig((previous) => ({ ...previous, visible: false }));
 
   const showAlert = (
     title: string,
@@ -44,8 +45,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
     type: "success" | "error" | "warning" | "info" = "info",
     buttons?: AlertButton[]
   ) => {
-    const primaryButton =
-      buttons?.find((btn) => btn.style !== "cancel") || buttons?.[0];
+    const primaryButton = buttons?.find((button) => button.style !== "cancel");
     const cancelButton = buttons?.find((btn) => btn.style === "cancel");
 
     setAlertConfig({
@@ -76,7 +76,6 @@ export function AlertProvider({ children }: { children: ReactNode }) {
     onCancel?: () => void,
     type: "success" | "error" | "warning" | "info" = "info"
   ) => {
-    console.log('🚨 showConfirmAlert called with:', { title, message, type });
     
     setAlertConfig({
       visible: true,
@@ -84,18 +83,15 @@ export function AlertProvider({ children }: { children: ReactNode }) {
       message,
       type,
       onConfirm: () => {
-        console.log('🚨 Confirm button pressed');
         setAlertConfig((prev) => ({ ...prev, visible: false }));
         onConfirm();
       },
       onCancel: onCancel
         ? () => {
-            console.log('🚨 Cancel button pressed');
             setAlertConfig((prev) => ({ ...prev, visible: false }));
             onCancel();
           }
         : () => {
-            console.log('🚨 Default cancel action');
             setAlertConfig((prev) => ({ ...prev, visible: false }));
           },
       confirmText: "Confirm",
@@ -103,7 +99,6 @@ export function AlertProvider({ children }: { children: ReactNode }) {
       showCancel: true,
     });
     
-    console.log('🚨 Alert config set, should show modal now');
   };
 
   return (
@@ -116,6 +111,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
         type={alertConfig.type}
         onConfirm={alertConfig.onConfirm}
         onCancel={alertConfig.onCancel}
+        onDismiss={alertConfig.onCancel ?? dismiss}
         confirmText={alertConfig.confirmText}
         cancelText={alertConfig.cancelText}
         showCancel={alertConfig.showCancel}

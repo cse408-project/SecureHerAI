@@ -15,16 +15,8 @@ public class ApiAuthenticationEntryPoint implements AuthenticationEntryPoint {
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
         
-        // Check if this is an API request
-        String requestURI = request.getRequestURI();
-        if (requestURI.startsWith("/api/")) {
-            // For API requests, return JSON error response instead of redirecting
-            response.setContentType("application/json");
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("{\"success\": false, \"error\": \"User not authenticated\"}");
-        } else {
-            // For non-API requests, redirect to OAuth2 login
-            response.sendRedirect("/oauth2/authorize/google");
-        }
+        response.setContentType("application/json");
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.getWriter().write("{\"success\": false, \"error\": \"User not authenticated\"}");
     }
 }

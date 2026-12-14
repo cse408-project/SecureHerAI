@@ -78,6 +78,7 @@ public class AuthResponse {
             private String profilePicture;
             private LocalDate dateOfBirth;
             private UserSettings settings;
+            private boolean deletionRequiresPassword = true;
             private String role;
             // Responder-specific fields (only populated if role is RESPONDER)
             private ResponderInfo responderInfo;
@@ -120,6 +121,8 @@ public class AuthResponse {
             public void setDateOfBirth(LocalDate dateOfBirth) { this.dateOfBirth = dateOfBirth; }
             public UserSettings getSettings() { return settings; }
             public void setSettings(UserSettings settings) { this.settings = settings; }
+            public boolean isDeletionRequiresPassword() { return deletionRequiresPassword; }
+            public void setDeletionRequiresPassword(boolean value) { this.deletionRequiresPassword = value; }
             public String getRole() { return role; }
             public void setRole(String role) { this.role = role; }
             public ResponderInfo getResponderInfo() { return responderInfo; }

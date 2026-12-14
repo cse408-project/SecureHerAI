@@ -3,16 +3,20 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useEffectEvent,
   useRef,
   ReactNode,
 } from "react";
 import { Platform, AppState, AppStateStatus } from "react-native";
+import { router } from "expo-router";
+import { useAuth } from "./AuthContext";
 import ApiService from "../services/api";
-import websocketService, {
+import {
+  websocketService,
   NotificationMessage,
   EmergencyAlertMessage,
 } from "../services/websocketService";
-import pushNotificationService from "../services/pushNotificationService";
+import { pushNotificationService } from "../services/pushNotificationService";
 import {
   Notification,
   AlertNotificationsResponse,
@@ -48,32 +52,7 @@ interface NotificationContextType {
   addNotification: (notification: Notification) => void;
 
   // Real-time actions
-  connectRealtime: () => Promise<void>;
-  disconnectRealtime: () => void;
-  acknowledgeEmergencyAlert: (alertId: number) => void;
-  respondToEmergencyAlert: (alertId: number, accepted: boolean) => void;
   clearEmergencyAlert: (alertId: number) => void;
-}
-
-interface NotificationContextType {
-  // State
-  notifications: Notification[];
-  unreadCount: number;
-  loading: boolean;
-  error: string | null;
-
-  // Actions
-  fetchNotifications: (page?: number, size?: number) => Promise<void>;
-  fetchUnreadNotifications: () => Promise<void>;
-  refreshNotificationCount: () => Promise<void>;
-  markAsRead: (notificationId: string) => Promise<boolean>;
-  markAllAsRead: () => Promise<boolean>;
-  acceptEmergency: (request: AcceptEmergencyRequest) => Promise<boolean>;
-  getAlertNotifications: (
-    alertId: string,
-  ) => Promise<AlertNotificationsResponse | null>;
-  clearError: () => void;
-  addNotification: (notification: Notification) => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(
@@ -85,6 +64,11 @@ interface NotificationProviderProps {
 }
 
 export function NotificationProvider({ children }: NotificationProviderProps) {
+  const { user } = useAuth();
+  return <AccountNotifications key={user?.userId ?? "signed-out"}>{children}</AccountNotifications>;
+}
+
+function AccountNotifications({ children }: NotificationProviderProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlert[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -93,7 +77,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   const [isConnected, setIsConnected] = useState(false);
 
   const appState = useRef(AppState.currentState);
-  const isInitialized = useRef(false);
+  const { user } = useAuth();
 
   // Fetch all notifications
   const fetchNotifications = async (page?: number, size?: number) => {
@@ -255,37 +239,19 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
   // =====================
 
   // Initialize push notifications
-  const initializePushNotifications = async () => {
+  const initializePushNotifications = useEffectEvent(async (isActive: () => boolean) => {
     try {
       const token = await pushNotificationService.initialize();
-      if (token) {
-        await pushNotificationService.registerWithBackend();
-
-        // Listen for incoming notifications
-        pushNotificationService.addNotificationListener((notification) => {
-          console.log("Push notification received:", notification);
-          const data = notification.request.content.data;
-
-          if (data?.type === "EMERGENCY_ALERT") {
-            handleEmergencyAlert(data as unknown as EmergencyAlertMessage);
-          }
-        });
-
-        // Listen for notification taps
-        pushNotificationService.addResponseListener((response) => {
-          console.log("Notification tapped:", response);
-          const data = response.notification.request.content.data;
-
-          if (data?.alertId) {
-            // Navigate to alert details - this will be handled by the navigation context
-            console.log("User tapped emergency alert:", data.alertId);
-          }
-        });
-      }
+      if (!isActive() || Platform.OS === "web") return;
+      if (token) await pushNotificationService.registerWithBackend();
+      if (!isActive()) return;
+      pushNotificationService.removeListeners();
+      pushNotificationService.addNotificationListener(() => { void refreshNotificationCount(); });
+      pushNotificationService.addResponseListener(() => router.push("/(tabs)/sos"));
     } catch (err) {
       console.error("Failed to initialize push notifications:", err);
     }
-  };
+  });
 
   // Handle incoming emergency alert
   const handleEmergencyAlert = (alert: EmergencyAlertMessage) => {
@@ -305,19 +271,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
     setUnreadCount((prev) => prev + 1);
 
-    // Show local notification if app is in background
-    if (appState.current !== "active" && Platform.OS !== "web") {
-      pushNotificationService.showEmergencyNotification(
-        "🚨 Emergency Alert!",
-        `${alert.victimName} needs help! ${alert.distanceKm.toFixed(1)}km away`,
-        { alertId: alert.alertId, type: "EMERGENCY_ALERT" },
-      );
-    }
+
   };
 
-  // Handle WebSocket messages - OPTIMIZED FOR SPEED
-  const handleWebSocketMessage = (message: NotificationMessage) => {
-    console.log("🚀 Processing WebSocket message type:", message.type);
+  const handleWebSocketMessage = useEffectEvent((message: NotificationMessage) => {
 
     switch (message.type) {
       case "EMERGENCY_ALERT":
@@ -336,7 +293,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
               ? { ...alert, ...update, receivedAt: new Date() }
               : alert,
           );
-          console.log("⚡ Alert updated instantly:", update.alertId);
           return updated;
         });
         break;
@@ -346,57 +302,15 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         setEmergencyAlerts((prev) =>
           prev.filter((alert) => alert.alertId !== message.payload.alertId),
         );
-        console.log("⚡ Alert cancelled:", message.payload.alertId);
         break;
 
       case "SYSTEM":
         // Handle system notifications
-        console.log("System notification:", message.payload);
+        void fetchNotifications();
+        void refreshNotificationCount();
         break;
     }
-  };
-
-  // Connect to real-time services
-  const connectRealtime = async () => {
-    try {
-      // Connect WebSocket
-      const connected = await websocketService.connect();
-      if (connected) {
-        // Add message listener
-        websocketService.addMessageListener(handleWebSocketMessage);
-        websocketService.addConnectionListener(setIsConnected);
-      }
-
-      // Initialize push notifications (non-blocking)
-      if (Platform.OS !== "web") {
-        initializePushNotifications();
-      }
-    } catch (err) {
-      console.error("Failed to connect real-time services:", err);
-    }
-  };
-
-  // Disconnect from real-time services
-  const disconnectRealtime = () => {
-    websocketService.disconnect();
-    pushNotificationService.removeListeners();
-    setIsConnected(false);
-  };
-
-  // Acknowledge emergency alert
-  const acknowledgeEmergencyAlert = (alertId: number) => {
-    websocketService.acknowledgeAlert(alertId);
-    setEmergencyAlerts((prev) =>
-      prev.map((alert) =>
-        alert.alertId === alertId ? { ...alert, acknowledged: true } : alert,
-      ),
-    );
-  };
-
-  // Respond to emergency alert
-  const respondToEmergencyAlert = (alertId: number, accepted: boolean) => {
-    websocketService.respondToAlert(alertId, accepted);
-  };
+  });
 
   // Clear a specific emergency alert
   const clearEmergencyAlert = (alertId: number) => {
@@ -405,43 +319,44 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     );
   };
 
-  // Handle app state changes (background/foreground)
   useEffect(() => {
+    if (!user?.userId) return;
+
+    let active = true;
+    const removeMessageListener = websocketService.addMessageListener(message => handleWebSocketMessage(message));
+    const removeConnectionListener = websocketService.addConnectionListener(setIsConnected);
+    void websocketService.connect();
+    void initializePushNotifications(() => active);
+    const refreshOnStart = setTimeout(() => { void refreshNotificationCount(); }, 0);
+    const timer = setInterval(() => { void refreshNotificationCount(); }, 20000);
+    appState.current = AppState.currentState;
+
     const subscription = AppState.addEventListener(
       "change",
       (nextAppState: AppStateStatus) => {
         if (
-          appState.current.match(/inactive|background/) &&
+          appState.current?.match(/inactive|background/) &&
           nextAppState === "active"
         ) {
-          // App came to foreground - reconnect WebSocket if needed
-          if (!websocketService.isConnected()) {
-            websocketService.connect();
-          }
-          // Refresh notifications
-          refreshNotificationCount();
+          void websocketService.connect();
+          void refreshNotificationCount();
         }
         appState.current = nextAppState;
       },
     );
 
     return () => {
+      active = false;
+      clearTimeout(refreshOnStart);
+      clearInterval(timer);
       subscription.remove();
+      removeMessageListener();
+      removeConnectionListener();
+      websocketService.disconnect();
+      pushNotificationService.removeListeners();
+      setIsConnected(false);
     };
-  }, []);
-
-  // Initialize on mount - only fetch count, real-time connection happens on login
-  useEffect(() => {
-    if (!isInitialized.current) {
-      isInitialized.current = true;
-      refreshNotificationCount();
-    }
-
-    // Cleanup on unmount
-    return () => {
-      disconnectRealtime();
-    };
-  }, []);
+  }, [user?.userId]);
 
   const value: NotificationContextType = {
     notifications,
@@ -459,10 +374,6 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     getAlertNotifications,
     clearError,
     addNotification,
-    connectRealtime,
-    disconnectRealtime,
-    acknowledgeEmergencyAlert,
-    respondToEmergencyAlert,
     clearEmergencyAlert,
   };
 

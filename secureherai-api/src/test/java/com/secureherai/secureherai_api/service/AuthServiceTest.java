@@ -307,46 +307,10 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_WithResponderRole_CreatesUserAndResponder() {
-        // Arrange
+    void publicRegistrationCannotGrantResponderRole() {
         registerRequest.setRole("RESPONDER");
-        registerRequest.setResponderType("POLICE");
-        registerRequest.setBadgeNumber("BADGE123");
-        
-        when(userRepository.findByEmail(registerRequest.getEmail())).thenReturn(Optional.empty());
-        when(userRepository.existsByPhone(registerRequest.getPhoneNumber())).thenReturn(false);
-        when(responderRepository.existsByBadgeNumber(registerRequest.getBadgeNumber())).thenReturn(false);
-        when(passwordEncoder.encode(registerRequest.getPassword())).thenReturn("hashedPassword");
-        
-        // Create a responder user that will be returned from userRepository.save
-        User responderUser = new User();
-        responderUser.setId(UUID.randomUUID());
-        responderUser.setFullName(registerRequest.getFullName());
-        responderUser.setEmail(registerRequest.getEmail());
-        responderUser.setPhone(registerRequest.getPhoneNumber());
-        responderUser.setPasswordHash("hashedPassword");
-        responderUser.setRole(User.Role.RESPONDER);
-        responderUser.setIsVerified(false);
-        responderUser.setEmailAlerts(true);
-        responderUser.setSmsAlerts(true);
-        responderUser.setPushNotifications(true);
-        responderUser.setIsAccountNonExpired(true);
-        responderUser.setIsAccountNonLocked(true);
-        responderUser.setIsCredentialsNonExpired(true);
-        responderUser.setIsEnabled(true);
-        
-        when(userRepository.save(any(User.class))).thenReturn(responderUser);
-        when(responderRepository.save(any(Responder.class))).thenReturn(new Responder());
-        doNothing().when(emailService).sendWelcomeEmail(eq(registerRequest.getEmail()), eq(registerRequest.getFullName()));
-
-        // Act
-        Object result = authService.register(registerRequest);
-
-        // Assert
-        assertInstanceOf(AuthResponse.Success.class, result);
-        
-        verify(userRepository).save(any(User.class));
-        verify(responderRepository).save(any(Responder.class));
-        verify(emailService).sendWelcomeEmail(eq(registerRequest.getEmail()), eq(registerRequest.getFullName()));
+        assertInstanceOf(AuthResponse.Error.class, authService.register(registerRequest));
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(responderRepository);
     }
 }

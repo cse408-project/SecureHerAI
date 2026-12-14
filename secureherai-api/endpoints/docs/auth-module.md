@@ -39,7 +39,7 @@ This module handles user authentication, registration, profile management, and O
 > {
 >   "fullName": "Jane Doe",
 >   "email": "user@example.com",
->   "password": "password123",
+>   "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
 >   "phoneNumber": "+8801712345678",
 >   "dateOfBirth": "1990-01-01",
 >   "role": "USER"
@@ -54,7 +54,7 @@ This module handles user authentication, registration, profile management, and O
 > {
 >   "fullName": "Officer John Smith",
 >   "email": "officer@example.com",
->   "password": "password123",
+>   "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}",
 >   "phoneNumber": "+8801712345678",
 >   "dateOfBirth": "1990-01-01",
 >   "role": "RESPONDER",
@@ -130,7 +130,7 @@ This module handles user authentication, registration, profile management, and O
 > ```json
 > {
 >   "email": "user@example.com",
->   "password": "password123"
+>   "password": "{{ $processEnv SECUREHER_TEST_PASSWORD }}"
 > }
 > ```
 

@@ -24,10 +24,10 @@ public class FavoritePlace {
     @Column(nullable = false)
     private String placeName;
 
-    @Column(nullable = false)
+    @Column(nullable = false, precision = 9, scale = 6)
     private BigDecimal longitude;
     
-    @Column(nullable = false)
+    @Column(nullable = false, precision = 9, scale = 6)
     private BigDecimal latitude;
 
     @Column(nullable = false)

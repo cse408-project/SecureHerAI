@@ -19,6 +19,9 @@ public interface ResponderRepository extends JpaRepository<Responder, UUID> {
 
     boolean existsByBadgeNumber(String badgeNumber);
 
+    boolean existsByBadgeNumberIgnoreCase(String badgeNumber);
+    boolean existsByBadgeNumberIgnoreCaseAndUserIdNot(String badgeNumber, UUID userId);
+
     @Query("SELECT r FROM Responder r WHERE r.status = :status AND r.isActive = true")
     List<Responder> findByStatusAndIsActiveTrue(@Param("status") Responder.Status status);
 

@@ -5,7 +5,7 @@ export interface User {
   phoneNumber?: string;
   profilePicture?: string;
   dateOfBirth?: string;
-  role: "USER" | "RESPONDER";
+  role: "USER" | "RESPONDER" | "ADMIN";
   // Current location fields (now directly on User entity)
   currentLatitude?: number;
   currentLongitude?: number;
@@ -16,7 +16,7 @@ export interface User {
     pushNotifications: boolean;
   };
   responderInfo?: {
-    responderType: "POLICE" | "MEDICAL" | "FIRE";
+    responderType: "POLICE" | "MEDICAL" | "FIRE" | "SECURITY" | "OTHER";
     badgeNumber: string;
     branchName?: string;
     address?: string;
@@ -36,6 +36,7 @@ export interface AuthResponse {
   message?: string;
   error?: string;
   needsProfileCompletion?: boolean;
+  signedIn?: boolean;
 }
 
 export interface LoginRequest {
@@ -66,16 +67,17 @@ export interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<AuthResponse>;
+  firebaseEnabled: boolean;
+  emailCodeEnabled: boolean;
+  login: (email: string, password: string, useEmailCode?: boolean) => Promise<AuthResponse>;
   verifyLoginCode: (email: string, code: string) => Promise<AuthResponse>;
   register: (data: RegisterRequest) => Promise<AuthResponse>;
-  handleGoogleLogin: (token: string) => Promise<AuthResponse>;
-  initiateGoogleLogin: () => Promise<void>; // Added method to initiate Google authentication flow
-  forgotPassword: (email: string) => Promise<AuthResponse>;
+  initiateGoogleLogin: (link?: boolean) => Promise<void>; // Added method to initiate Google authentication flow
+  forgotPassword: (email: string, useEmailCode?: boolean) => Promise<AuthResponse>;
   resetPassword: (token: string, newPassword: string) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   setToken: (token: string) => Promise<void>;
-  checkAuthState?: () => Promise<void>; // Optional method to check auth state
+  checkAuthState: () => Promise<void>;
 }
 
 export interface UpdateProfileRequest {

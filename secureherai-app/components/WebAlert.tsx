@@ -48,7 +48,7 @@ export function WebAlert({
                     ? "bg-red-500"
                     : button.style === "cancel"
                     ? "bg-gray-200"
-                    : "bg-[#67082F]"
+                    : "bg-primary"
                 }`}
                 onPress={() => {
                   if (button.onPress) {

@@ -53,6 +53,7 @@ public class ContactResponse {
         private String relationship;
         private String email;
         private Boolean shareLocation;
+        private Boolean smsEnabled;
         private LocalDateTime createdAt;
         
         public ContactInfo() {}
@@ -68,13 +69,14 @@ public class ContactResponse {
         }
         
         public ContactInfo(UUID contactId, String name, String phone, String relationship, 
-                          String email, Boolean shareLocation, LocalDateTime createdAt) {
+                          String email, Boolean shareLocation, Boolean smsEnabled, LocalDateTime createdAt) {
             this.contactId = contactId != null ? contactId.toString() : null;
             this.name = name;
             this.phone = phone;
             this.relationship = relationship;
             this.email = email;
             this.shareLocation = shareLocation;
+            this.smsEnabled = smsEnabled;
             this.createdAt = createdAt;
         }
         
@@ -96,6 +98,8 @@ public class ContactResponse {
         
         public Boolean getShareLocation() { return shareLocation; }
         public void setShareLocation(Boolean shareLocation) { this.shareLocation = shareLocation; }
+        public Boolean getSmsEnabled() { return smsEnabled; }
+        public void setSmsEnabled(Boolean smsEnabled) { this.smsEnabled = smsEnabled; }
         
         public LocalDateTime getCreatedAt() { return createdAt; }
         public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

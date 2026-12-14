@@ -36,7 +36,8 @@ public class ContactService {
             }
 
             // Check if contact with same phone already exists for this user
-            Optional<TrustedContact> existingContact = trustedContactRepository.findByUserIdAndPhone(userId, request.getContact().getPhone());
+            String phone = normalizePhone(request.getContact().getPhone());
+            Optional<TrustedContact> existingContact = trustedContactRepository.findByUserIdAndPhone(userId, phone);
             if (existingContact.isPresent()) {
                 return new ContactResponse.GenericResponse(false, null, "A contact with this phone number already exists");
             }
@@ -46,10 +47,13 @@ public class ContactService {
                 userId,
                 request.getContact().getName(),
                 request.getContact().getRelationship(),
-                request.getContact().getPhone(),
+                phone,
                 request.getContact().getEmail(),
                 request.getContact().getShareLocation()
             );
+            if (request.getContact().getSmsEnabled() != null) {
+                contact.setSmsEnabled(request.getContact().getSmsEnabled());
+            }
 
             trustedContactRepository.save(contact);
               return new ContactResponse.GenericResponse(true, "Trusted contact added successfully.", null);
@@ -79,6 +83,7 @@ public class ContactService {
                     contact.getRelationship(),
                     contact.getEmail(),
                     contact.getShareLocation(),
+                    contact.getSmsEnabled(),
                     contact.getCreatedAt()
                 ))
                 .collect(Collectors.toList());            
@@ -140,8 +145,9 @@ public class ContactService {
             }
 
             // Check if the new phone number conflicts with another contact
-            if (!contactOpt.get().getPhone().equals(request.getContact().getPhone())) {
-                Optional<TrustedContact> existingContact = trustedContactRepository.findByUserIdAndPhone(userId, request.getContact().getPhone());
+            String phone = normalizePhone(request.getContact().getPhone());
+            if (!contactOpt.get().getPhone().equals(phone)) {
+                Optional<TrustedContact> existingContact = trustedContactRepository.findByUserIdAndPhone(userId, phone);
                 if (existingContact.isPresent() && !existingContact.get().getId().equals(contactId)) {
                     return new ContactResponse.GenericResponse(false, null, "Another contact with this phone number already exists");
                 }
@@ -151,8 +157,11 @@ public class ContactService {
             TrustedContact contact = contactOpt.get();
             contact.setName(request.getContact().getName());
             contact.setRelationship(request.getContact().getRelationship());
-            contact.setPhone(request.getContact().getPhone());
+            contact.setPhone(phone);
             contact.setEmail(request.getContact().getEmail());
+            if (request.getContact().getSmsEnabled() != null) {
+                contact.setSmsEnabled(request.getContact().getSmsEnabled());
+            }
             contact.setShareLocation(request.getContact().getShareLocation() != null ? 
                                      request.getContact().getShareLocation() : true);
 
@@ -165,5 +174,10 @@ public class ContactService {
         } catch (Exception e) {
             return new ContactResponse.GenericResponse(false, null, "An error occurred while updating the contact: " + e.getMessage());
         }
+    }
+
+    private static String normalizePhone(String phone) {
+        String bangladesh = ContactSmsService.bangladeshMobile(phone);
+        return bangladesh == null ? phone : bangladesh;
     }
 }

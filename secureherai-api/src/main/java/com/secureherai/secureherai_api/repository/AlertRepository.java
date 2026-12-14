@@ -18,6 +18,10 @@ public interface AlertRepository extends JpaRepository<Alert, UUID> {
 
     // Find alerts by user ID
     List<Alert> findByUserId(UUID userId);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select a from Alert a where a.id = :id")
+    Optional<Alert> lockById(@org.springframework.data.repository.query.Param("id") UUID id);
+    Optional<Alert> findByUserIdAndClientRequestId(UUID userId, UUID clientRequestId);
 
     // Find active alerts by user ID
     List<Alert> findByUserIdAndStatus(UUID userId, AlertStatus status);
@@ -45,10 +49,6 @@ public interface AlertRepository extends JpaRepository<Alert, UUID> {
     // Find only alerts with high severity (for priority)
     @Query(value = "SELECT * FROM alerts WHERE status = 'ACTIVE' AND severity = 'CRITICAL' ORDER BY triggered_at DESC", nativeQuery = true)
     List<Alert> findCriticalAlerts();
-
-    // Find all alerts for all users (for responders)
-    @Query("SELECT a FROM Alert a ORDER BY a.triggeredAt DESC")
-    List<Alert> findAllAlerts();
 
     // Count alerts by user and status
     @Query("SELECT COUNT(a) FROM Alert a WHERE a.userId = :userId AND a.status = :status")
