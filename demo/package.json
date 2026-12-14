@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "name": "secureherai-demo",
+  "type": "module",
+  "scripts": {
+    "start": "node run.mjs",
+    "test": "node run.mjs --test",
+    "stop": "node -e \"require('node:fs').writeFileSync('.runtime/stop','')\"",
+    "build": "node run.mjs --build"
+  },
+  "dependencies": {
+    "embedded-postgres": "^17.12.0-beta.19"
+  }
+}

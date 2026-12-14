@@ -1,4 +1,6 @@
 import "react-native-get-random-values";
+import { demo } from "../services/demo";
+import DemoPanel from "../components/DemoPanel";
 import { Stack } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
@@ -41,6 +43,6 @@ function Routes() {
 
 export default function RootLayout() {
   return <AuthProvider><AlertProvider><NotificationProvider><TripProvider>
-    <Routes />
+    {demo ? <DemoPanel><Routes /></DemoPanel> : <Routes />}
   </TripProvider></NotificationProvider></AlertProvider></AuthProvider>;
 }

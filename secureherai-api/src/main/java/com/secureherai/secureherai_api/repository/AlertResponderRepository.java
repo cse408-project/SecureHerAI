@@ -125,7 +125,9 @@ public interface AlertResponderRepository extends JpaRepository<AlertResponder, 
         @Query(value = "SELECT ar.* FROM alert_responders ar WHERE ar.alert_id = :alertId AND ar.status NOT IN ('PENDING', 'FORWARDED', 'REJECTED', 'CANCELED')", nativeQuery = true)
         List<AlertResponder> findAssignedByAlertId(@Param("alertId") UUID alertId);
 
-        // Count responders assigned to alert (excluding pending/forwarded)
-        @Query(value = "SELECT COUNT(*) FROM alert_responders WHERE alert_id = :alertId AND status NOT IN ('PENDING', 'FORWARDED', 'REJECTED', 'CANCELED')", nativeQuery = true)
-        long countAssignedByAlertId(@Param("alertId") UUID alertId);
+        @Query(value = """
+                select count(*) from alert_responders where alert_id = :alertId
+                and status in ('ACCEPTED', 'EN_ROUTE', 'ARRIVED')
+                """, nativeQuery = true)
+        long countActiveByAlertId(@Param("alertId") UUID alertId);
 }

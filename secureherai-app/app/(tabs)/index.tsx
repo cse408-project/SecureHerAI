@@ -1,3 +1,4 @@
+import { demo } from "../../services/demo";
 import CancelSos from "../../components/CancelSos";
 import { AccountRole } from "../../components/AccountRole";
 import { AssignedTeam } from "../../components/Verification";
@@ -482,7 +483,7 @@ export default function Home() {
               .finally(() => setBusy(false));
           }} />
           <Action title="View alert history" icon="history" onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "alerts" } })} primary />
-          <Action title={`Call ${emergencyNumber}`} icon="call" onPress={() => { void callEmergency(); }} />
+          <Action disabled={demo} title={`Call ${emergencyNumber}`} icon="call" onPress={() => { void callEmergency(); }} />
           <CancelSos key={"cancel-" + active.id} disabled={busy} onConfirm={() => {
             setBusy(true);
             void api.cancelAlert(active.id).then((result) => {
@@ -510,7 +511,7 @@ export default function Home() {
               confirm(true);
               setVoice(false);
             }} variant="danger" icon="emergency" />}
-            <Action title={`Call ${emergencyNumber}`} icon="call" onPress={() => { void callEmergency(); }} />
+            <Action disabled={demo} title={`Call ${emergencyNumber}`} icon="call" onPress={() => { void callEmergency(); }} />
             {!!(confirming && error) && <Action title="Copy SOS message" icon="content-copy" onPress={() => {
               void Clipboard.setStringAsync(sosTextFromPhone).then(() => setStatus("SOS message copied."))
                 .catch(() => setError("Could not copy the SOS message."));

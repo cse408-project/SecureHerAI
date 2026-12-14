@@ -1,3 +1,4 @@
+import { demo } from "../services/demo";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
@@ -31,7 +32,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     let bearer: string | null = null;
     let next: User | null = null;
     try {
-      bearer = Platform.OS === "web" ? WEB_SESSION : await readBearer();
+      bearer = Platform.OS === "web" && !demo ? WEB_SESSION : await readBearer();
       if (bearer && request === revision.current) {
         const profile = await api.getUserProfile();
         if (request !== revision.current) return;

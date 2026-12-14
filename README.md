@@ -1,5 +1,7 @@
 # SecureHerAI
 
+[Run the isolated Dhaka simulation](demo/README.md) to practice SOS, report, responder and administrator workflows with fictional data.
+
 **Start here for testing** · [Test guide for web and Android on Windows](TEST_GUIDE.md)
 
 SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and maps. The repository contains an Expo client, a Spring Boot API, and an optional local speech worker.

@@ -1,3 +1,4 @@
+import { demo } from "./demo";
 import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
@@ -26,6 +27,7 @@ class PushNotificationService {
   private responseListener: Notifications.Subscription | null = null;
 
   async initialize(prompt = false): Promise<string | null> {
+    if (demo) return null;
     const cfg = await api.request<{ android: boolean; vapidPublicKey: string }>("/push/config");
     if (Platform.OS === "web") return enableBrowserPush(cfg.vapidPublicKey, prompt);
     if (Platform.OS !== "android" || !cfg.android) return null;
@@ -226,6 +228,7 @@ class PushNotificationService {
    * Deactivate token on logout
    */
   async deactivateToken(): Promise<void> {
+    if (demo) return;
     if (Platform.OS === "web") { await disableBrowserPush(); return; }
     if (this.deviceToken) {
       try {

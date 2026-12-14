@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { AppState, Platform } from "react-native";
 import * as Crypto from "expo-crypto";
 import * as Location from "expo-location";
+import { demo } from "../services/demo";
 import * as Notifications from "expo-notifications";
 import api from "../services/api";
 import { useAuth } from "./AuthContext";
@@ -215,7 +216,7 @@ export function TripProvider({ children }: PropsWithChildren) {
           if (saved.level !== session.level || !session.lastUpdate && saved.lastUpdate) {
             await showAndroidTrip(id, alert && saved.level === next.level).catch(() => {});
           }
-        } else if (alert && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        } else if (!demo && alert && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const options = { body: "Based on public reports from the past 90 days.", tag: "secureher-trip-status", data: { tripId: id } };
           if (navigator.serviceWorker?.controller) {
             const worker = await navigator.serviceWorker.getRegistration();

@@ -1,3 +1,4 @@
+import { demo, demoOrigin } from "./demo";
 import type { NotificationListResponse } from "../types/notification";
 import type { NearbyNotice } from "./nearby";
 import { Platform } from "react-native";
@@ -11,14 +12,14 @@ import {
   UpdateReportRequest,
 } from "../types/report";
 
-const serviceUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ||
+const serviceUrl = demo ? demoOrigin : (process.env.EXPO_PUBLIC_API_BASE_URL ||
   (Platform.OS === "android" ? "http://10.0.2.2:8080" : "http://localhost:8080")).replace(/\/+$/, "");
 export const API_BASE_URL = serviceUrl.endsWith("/api") ? serviceUrl : serviceUrl + "/api";
 
 const fetch = (url: string, options: RequestInit = {}) => {
   const headers = new Headers(options.headers);
   if (Platform.OS === "web") headers.set("X-SecureHer-Client", "web");
-  return globalThis.fetch(url, { credentials: "include", ...options, headers });
+  return globalThis.fetch(url, { credentials: demo ? "omit" : "include", ...options, headers });
 };
 
 type AuthListener = (event: { endpoint: string }) => void;

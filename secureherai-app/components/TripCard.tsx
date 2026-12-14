@@ -1,3 +1,4 @@
+import { demo } from "../services/demo";
 import { useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -71,7 +72,7 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
         }} />
         {!compact && <Action title={voice ? "Close voice check-in" : "Voice check-in"} icon="mic-none"
           onPress={() => { setVoice(!voice); setHeard(""); }} />}
-        {Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission !== "granted" &&
+        {!demo && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission !== "granted" &&
           <Action title="Enable desktop alerts" icon="notifications-none" onPress={() => {
             void Notification.requestPermission().then(permission => setDesktopNotice(permission === "granted"
               ? "Desktop alerts enabled while this page is visible." : "Desktop alert permission was declined."));

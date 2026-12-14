@@ -1,3 +1,4 @@
+import { demo } from "../services/demo";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -197,7 +198,7 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
       <Text style={styles.body}>Approximate area only. Expires at {new Date(n.expiresAt).toLocaleTimeString()}.</Text>
       <View style={styles.row}>
         <Action title="View area" onPress={() => void showArea(n.id)} />
-        <Action title={"Call " + emergencyNumber} icon="call" onPress={() => void Linking.openURL("tel:" + emergencyNumber).catch(() => setError("Open your phone to call " + emergencyNumber + "."))} />
+        <Action disabled={demo} title={"Call " + emergencyNumber} icon="call" onPress={() => void Linking.openURL("tel:" + emergencyNumber).catch(() => setError("Open your phone to call " + emergencyNumber + "."))} />
         {!inbox.seen.includes(n.id) && <Action title="Mark as read" variant="quiet" onPress={() => inbox.acknowledge([n.id])} />}
       </View>
     </View>)}

@@ -1,3 +1,4 @@
+import { demo } from "../../services/demo";
 import { useCallback, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
@@ -113,8 +114,8 @@ export default function Contacts() {
         {contact.email ? <Text style={styles.body}>{contact.email}</Text> : null}
       </View></View>
       <View style={styles.row}>
-        <Action title="Call" icon="call" onPress={() => { void Linking.openURL(`tel:${contact.phone}`).catch(() => setError("Calling is unavailable on this device.")); }} />
-        <Action title="Text" icon="sms" onPress={() => { void Linking.openURL(`sms:${contact.phone}`).catch(() => setError("Texting is unavailable on this device.")); }} />
+        <Action disabled={demo} title="Call" icon="call" onPress={() => { void Linking.openURL(`tel:${contact.phone}`).catch(() => setError("Calling is unavailable on this device.")); }} />
+        <Action disabled={demo} title="Text" icon="sms" onPress={() => { void Linking.openURL(`sms:${contact.phone}`).catch(() => setError("Texting is unavailable on this device.")); }} />
         <Action title="Edit" onPress={() => setDraft(contact)} />
         <Action title="Remove" onPress={() => showConfirmAlert("Remove contact", `Remove ${contact.name} from trusted contacts?`,
           () => {

@@ -941,6 +941,11 @@ public class ResponderController {
                         .body(createErrorResponse("Alert not found"));
             }
 
+            if (alertOpt.get().getStatus() != AlertStatus.ACTIVE) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(createErrorResponse("This SOS is no longer active."));
+            }
+
             // Find the AlertResponder record
             Optional<AlertResponder> alertResponderOpt = alertResponderRepository.findByAlertIdAndResponderId(alertId,
                     responderId);
@@ -974,22 +979,12 @@ public class ResponderController {
                 alertResponder.setEta(etaStr.trim());
             }
 
-            alertResponderRepository.save(alertResponder);
-
-            // If status is RESOLVED, check if all responders are done and update alert
-            if (AlertStatus.RESOLVED.equals(newStatus)) {
+            alertResponderRepository.saveAndFlush(alertResponder);
+            if (newStatus == AlertStatus.RESOLVED && alertResponderRepository.countActiveByAlertId(alertId) == 0) {
                 Alert alert = alertOpt.get();
-                // Count if any active responders remain
-                long activeCount = alertResponderRepository.countAssignedByAlertId(alertId);
-                // Active count after this resolved = current active - 1 (the one just resolved)
-                // But we already saved with RESOLVED status, so countAssigned won't include
-                // this
-                // So if activeCount == 0, all responders have finished
-                if (activeCount == 0) {
-                    alert.setStatus(AlertStatus.FINISHED);
-                    alert.setResolvedAt(java.time.LocalDateTime.now());
-                    alertRepository.save(alert);
-                }
+                alert.setStatus(AlertStatus.FINISHED);
+                alert.setResolvedAt(java.time.LocalDateTime.now());
+                alertRepository.save(alert);
             }
 
             return ResponseEntity.ok(Map.of(
@@ -1001,61 +996,6 @@ public class ResponderController {
                     .body(createErrorResponse("Unexpected error occurred"));
         }
     }
-
-    // UUID responderId = jwtService.extractUserId(token);
-    // UUID alertId = UUID.fromString(request.get("alertId"));
-    // String newStatus = request.get("status");
-
-    // if (newStatus == null || newStatus.trim().isEmpty()) {
-    // return
-    // ResponseEntity.status(HttpStatus.BAD_REQUEST).body(createErrorResponse("Status
-    // is required"));
-    // }
-
-    // // Validate status values
-    // // if (!isValidAlertStatus(newStatus)) {
-    // // return
-    // ResponseEntity.status(HttpStatus.BAD_REQUEST).body(createErrorResponse("Invalid
-    // status. Must be one of: ACCEPTED, EN_ROUTE, ARRIVED, RESOLVED"));
-    // // }
-
-    // // Find the AlertResponder record
-    // Optional<AlertResponder> alertResponderOpt =
-    // alertResponderRepository.findByAlertIdAndResponderId(alertId, responderId);
-
-    // if (alertResponderOpt.isEmpty()) {
-    // return
-    // ResponseEntity.status(HttpStatus.NOT_FOUND).body(createErrorResponse("Alert
-    // not found or not assigned to you"));
-    // }
-
-    // AlertResponder alertResponder = alertResponderOpt.get();
-    // AlertStatus statusEnum = AlertStatus.fromString(newStatus);
-    // alertResponder.setStatus(statusEnum);
-
-    // // Set arrival time if status is "arrived"
-    // if (AlertStatus.RESOLVED.equals(statusEnum)) {
-    // alertResponder.setArrivalTime(java.time.LocalDateTime.now());
-    // }
-
-    // alertResponderRepository.save(alertResponder);
-
-    // return ResponseEntity.ok(Map.of("success", true, "message", "Alert status
-    // updated successfully"));
-    // } catch (Exception e) {
-    // return
-    // ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(createErrorResponse("Unexpected
-    // error occurred"));
-    // }
-    // }
-
-    // private boolean isValidAlertStatus(String status) {
-    // return AlertStatus.isValid(status) &&
-    // (AlertStatus.ACCEPTED.getValue().equals(status) ||
-    // AlertStatus.EN_ROUTE.getValue().equals(status) ||
-    // AlertStatus.ARRIVED.getValue().equals(status) ||
-    // AlertStatus.RESOLVED.getValue().equals(status));
-    // }
 
     private Map<String, Object> createAlertResponderSummary(AlertResponder alertResponder) {
         Map<String, Object> data = new HashMap<>();

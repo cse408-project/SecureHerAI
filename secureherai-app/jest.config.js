@@ -123,7 +123,7 @@ module.exports = {
         '^expo-notifications$': '<rootDir>/__tests__/__mocks__/expo-notifications.js'
       },
       transformIgnorePatterns: [
-        '/node_modules/',
+        '/node_modules/(?!expo/virtual/)',
         '\\.pnp\\.[^\\/]+$'
       ]
     },

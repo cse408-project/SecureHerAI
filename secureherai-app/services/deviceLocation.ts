@@ -1,3 +1,4 @@
+import { demo } from "./demo";
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 
@@ -40,7 +41,7 @@ export function getDevicePosition(accuracy = Location.Accuracy.Balanced) {
 }
 
 function startWatch(point: Listener["point"], error: NonNullable<Listener["error"]>) {
-  if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.geolocation) {
+  if (!demo && Platform.OS === "web" && typeof navigator !== "undefined" && navigator.geolocation) {
     const watcher = navigator.geolocation.watchPosition(({ coords, timestamp }) => {
       point({ coords: { latitude: coords.latitude, longitude: coords.longitude, altitude: coords.altitude,
         accuracy: coords.accuracy, altitudeAccuracy: coords.altitudeAccuracy, heading: coords.heading, speed: coords.speed }, timestamp });

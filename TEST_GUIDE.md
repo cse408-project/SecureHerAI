@@ -1,5 +1,7 @@
 # Test guide
 
+[Run the isolated Dhaka simulation](demo/README.md) to practice SOS, report, responder and administrator workflows with fictional data.
+
 SecureHerAI on Windows · [Web](#2-test-the-website) · [Android phone](#3-test-on-an-android-phone) · [Feature checks](#4-test-the-main-features) · [Troubleshooting](#5-troubleshooting)
 
 Start with the website. Once it works, keep those servers running and connect your phone. Both clients use the same Spring API and database. You do not need Docker, a public deployment, or a second database server.

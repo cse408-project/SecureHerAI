@@ -18,4 +18,13 @@ config.resolver.blockList.push(
   /^(?:dist(?:-[\w-]+)?|web-build|(?:modules[\\/][^\\/]+[\\/])?android[\\/](?:app[\\/])?(?:build|\.gradle|\.kotlin|\.cxx))(?:[\\/]|$)/,
 );
 
+if (process.env.EXPO_PUBLIC_DHAKA_DEMO === "1") {
+  config.resolver.resolveRequest = (context, name, platform) => {
+    if (name === "expo-location" && platform === "web") {
+      return { type: "sourceFile", filePath: require.resolve("./services/demoLocation.ts") };
+    }
+    return context.resolveRequest(context, name, platform);
+  };
+}
+
 module.exports = withNativeWind(config, { input: "./app/global.css" });

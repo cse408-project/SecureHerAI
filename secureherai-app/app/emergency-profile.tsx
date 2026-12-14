@@ -1,3 +1,4 @@
+import { demo } from "../services/demo";
 import { VerificationBadges, type Badges } from "../components/Verification";
 import { useCallback, useRef, useState } from "react";
 import { AppState, Linking, Text, View } from "react-native";
@@ -82,7 +83,7 @@ function AssignedProfile({ alertId }: { alertId: string }) {
           <Text style={styles.heading}>{profile.fullName}</Text>
           <VerificationBadges {...profile} />
           <Text selectable style={styles.body}>{[profile.phone, profile.email, profile.dateOfBirth].filter(Boolean).join(" · ")}</Text>
-          {!!(profile.phone) && <Action title="Call person" icon="phone" onPress={() => { void Linking.openURL("tel:" + profile.phone); }} />}
+          {!!(profile.phone) && <Action disabled={demo} title="Call person" icon="phone" onPress={() => { void Linking.openURL("tel:" + profile.phone); }} />}
         </Panel>
         <Panel>
           <Text style={styles.heading}>SOS locations</Text>
@@ -111,7 +112,7 @@ function AssignedProfile({ alertId }: { alertId: string }) {
           {profile.contacts?.map(contact => <View key={contact.phone} style={{ gap: 5 }}>
             <Text style={styles.label}>{contact.name} · {contact.relationship}</Text>
             {!!(contact.email) && <Text selectable style={styles.body}>{contact.email}</Text>}
-            <Action title={"Call " + contact.phone} icon="phone" onPress={() => { void Linking.openURL("tel:" + contact.phone); }} />
+            <Action disabled={demo} title={"Call " + contact.phone} icon="phone" onPress={() => { void Linking.openURL("tel:" + contact.phone); }} />
           </View>)}
         </Panel>
         <Panel>
