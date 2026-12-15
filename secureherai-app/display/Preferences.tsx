@@ -59,7 +59,7 @@ export function DisplayControls() {
   return <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.pale, borderRadius: 14 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={bn ? "Switch to English" : "বাংলায় দেখুন"}
       onPress={() => toggle("bn")} style={button}>
-      <Text style={{ color: colors.accent, fontSize: 15, fontWeight: "700" }}>{bn ? "EN" : "বাংলা"}</Text>
+      <Text style={{ color: colors.accent, fontSize: 15, fontWeight: "700" }}>{bn ? "EN" : "বাং"}</Text>
     </Pressable>
     <View style={{ width: 1, height: 19, backgroundColor: colors.controlTrack }} />
     <Pressable accessibilityRole="button" accessibilityLabel={night ? (bn ? "দিনের থিম" : "Light mode") : (bn ? "রাতের থিম" : "Night mode")}
