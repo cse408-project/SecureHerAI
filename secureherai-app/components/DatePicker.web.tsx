@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "../display/Primitives";
 import { localDate, type DatePickerProps } from "./dateFields";
 import { palette } from "./SafetyUI";
 

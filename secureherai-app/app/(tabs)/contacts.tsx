@@ -1,6 +1,7 @@
+import { Text, View } from "../../display/Primitives";
 import { demo } from "../../services/demo";
 import { useCallback, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import { Action, EmptyState, Field, IconTile, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../../components/SafetyUI";
@@ -84,11 +85,11 @@ export default function Contacts() {
         router.navigate("/(tabs)");
       }} />
     </View>}
-    {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
-    {notice ? <Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text> : null}
+    {error ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+    {notice ? <Text copy accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text> : null}
     <View style={{ flexDirection: desktop ? "row-reverse" : "column", alignItems: desktop ? "flex-start" : "stretch", gap: 16 }}>
     {draft ? <Panel style={desktop ? { width: 360 } : undefined}>
-      <Text style={styles.heading}>{draft.contactId ? "Edit contact" : "Add contact"}</Text>
+      <Text copy style={styles.heading}>{draft.contactId ? "Edit contact" : "Add contact"}</Text>
       {([["name", "Name"], ["relationship", "Relationship"], ["phone", "Phone number"], ["email", "Email (optional)"]] as const)
         .map(([key, label]) => <Field key={key} label={label} value={draft[key] ?? ""}
             keyboardType={key === "phone" ? "phone-pad" : key === "email" ? "email-address" : "default"}
@@ -97,12 +98,12 @@ export default function Contacts() {
         <SafetySwitch accessibilityLabel="Allow verified SOS location access" value={Boolean(draft.shareLocation && draft.email?.trim())}
           disabled={busy || !draft.email?.trim()}
           onValueChange={(shareLocation) => setDraft({ ...draft, shareLocation })} />
-        <Text style={[styles.body, { flex: 1 }]}>Allow this contact to see SOS location after verification</Text>
+        <Text copy style={[styles.body, { flex: 1 }]}>Allow this contact to see SOS location after verification</Text>
       </View>
       <View style={styles.row}>
         <SafetySwitch accessibilityLabel="Send automatic SOS texts" value={draft.smsEnabled !== false}
           disabled={busy} onValueChange={(smsEnabled) => setDraft({ ...draft, smsEnabled })} />
-        <Text style={[styles.body, { flex: 1 }]}>Text this contact when automatic SOS texts are enabled</Text>
+        <Text copy style={[styles.body, { flex: 1 }]}>Text this contact when automatic SOS texts are enabled</Text>
       </View>
       <View style={styles.row}>
         <Action title="Cancel" disabled={busy} onPress={() => setDraft(null)} />
@@ -111,7 +112,7 @@ export default function Contacts() {
       </View>
     </Panel> : null}
     <View style={{ flex: desktop ? 1 : undefined, gap: 12, minWidth: 0 }}>
-    {loading ? <Text style={styles.body}>Loading contacts...</Text> : !contacts.length && !error && !draft ?
+    {loading ? <Text copy style={styles.body}>Loading contacts...</Text> : !contacts.length && !error && !draft ?
       <EmptyState icon="people-outline" title="No trusted contacts yet"
         message="Add someone you trust to receive SOS updates. You can choose how to contact each person." /> : null}
     {contacts.map((contact) => <Panel key={contact.contactId}>

@@ -1,5 +1,5 @@
+import { Text, View } from "../../display/Primitives";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Action, Dialog, EmptyState, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import GeneratedFlag from "../../components/GeneratedFlag";
@@ -61,33 +61,33 @@ export default function IncidentReports() {
       onFilterPress={() => setDraft(filters)} hasActiveFilter={active}
       onAddPress={() => router.push("/reports/submit")} />
     {scope === "my" && <ReportClaimsInbox />}
-    {error ? <Text style={styles.error} accessibilityLiveRegion="assertive">{error}</Text> : null}
-    {loading ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading reports...</Text>
+    {error ? <Text copy style={styles.error} accessibilityLiveRegion="assertive">{error}</Text> : null}
+    {loading ? <Text copy style={styles.body} accessibilityLiveRegion="polite">Loading reports...</Text>
       : !error && !visible.length ? <EmptyState icon={active || query ? "search-off" : "assignment"}
           title={active || query ? "No matching reports" : "No reports yet"}
           message={active || query ? "Try another search or clear your filters." : scope === "my"
             ? "Reports you file or co-author will appear here." : "Reports shared with you will appear here."}>
         {active || query ? <View style={styles.row}><Action title="Clear filters and search" onPress={() => { setFilters(blank); setSearch(""); }} /></View> : null}
       </EmptyState> : !error ? <>
-        <Text accessibilityLiveRegion="polite" style={styles.label}>{visible.length} {visible.length === 1 ? "report" : "reports"}</Text>
+        <Text copy accessibilityLiveRegion="polite" style={styles.label}>{visible.length} {visible.length === 1 ? "report" : "reports"}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
           {visible.slice(0,limit).map((report) => <Panel key={report.reportId} style={{ flexBasis: desktop ? "47%" : "100%", flexGrow: 1 }}>
             <View style={styles.pageTitle}>
               <View style={[styles.row, { flexShrink: 1 }]}>
                 <IconTile icon="description" />
                 <View style={{ flexShrink: 1 }}>
-                  <Text style={styles.heading}>{titleFor(reportTypes, report.incidentType)}</Text>
+                  <Text copy style={styles.heading}>{titleFor(reportTypes, report.incidentType)}</Text>
                   <Text style={styles.body}>{new Date(report.incidentTime).toLocaleString()}</Text>
                 </View>
               </View>
               <View style={styles.row}>
                 {report.generated && <GeneratedFlag />}
-                <Text style={styles.label}>{titleFor(statuses, report.status)}</Text>
+                <Text copy style={styles.label}>{titleFor(statuses, report.status)}</Text>
               </View>
             </View>
             {report.location?.address ? <Text style={styles.label}>{report.location.address}</Text> : null}
             <Text style={styles.body} numberOfLines={2}>{report.description}</Text>
-            <Text style={styles.body}>{titleFor(reportVisibilities, report.visibility)}{report.anonymous ? " · Anonymous" : ""}</Text>
+            <Text copy style={styles.body}>{titleFor(reportVisibilities, report.visibility)}{report.anonymous ? " · Anonymous" : ""}</Text>
             <View style={styles.row}>
               <Action title="View report" icon="arrow-forward" onPress={() => router.push({ pathname: "/reports/details", params: { id: report.reportId } })} />
               {scope === "my" ? <Action title="Add evidence" icon="attach-file"
@@ -99,18 +99,18 @@ export default function IncidentReports() {
       </> : null}
 
     {draft ? <Dialog visible title="Filter reports" onClose={() => setDraft(undefined)}>
-      <Text style={styles.label}>Incident type</Text>
+      <Text copy style={styles.label}>Incident type</Text>
       <View style={styles.row}>{reportTypes.map(([value, label]) => <Action key={value} title={label}
         selected={draft.incidentType === value} onPress={() => setDraft({ ...draft, incidentType: draft.incidentType === value ? "" : value })} />)}</View>
-      <Text style={styles.label}>Visibility</Text>
+      <Text copy style={styles.label}>Visibility</Text>
       <View style={styles.row}>{reportVisibilities.map(([value, label]) => <Action key={value} title={label}
         selected={draft.visibility === value} onPress={() => setDraft({ ...draft, visibility: draft.visibility === value ? "" : value })} />)}</View>
-      <Text style={styles.label}>Status</Text>
+      <Text copy style={styles.label}>Status</Text>
       <View style={styles.row}>{statuses.map(([value, label]) => <Action key={value} title={label}
         selected={draft.status === value} onPress={() => setDraft({ ...draft, status: draft.status === value ? "" : value })} />)}</View>
       <DatePicker label="From date" value={draft.start} onDateChange={(start) => setDraft({ ...draft, start })} />
       <DatePicker label="Through date" value={draft.end} onDateChange={(end) => setDraft({ ...draft, end })} />
-      {draft.start && draft.end && draft.start > draft.end ? <Text style={styles.error}>The end date must follow the start date.</Text> : null}
+      {draft.start && draft.end && draft.start > draft.end ? <Text copy style={styles.error}>The end date must follow the start date.</Text> : null}
       <View style={styles.row}>
         <Action title="Apply filters" primary disabled={Boolean(draft.start && draft.end && draft.start > draft.end)}
           onPress={() => { setFilters(draft); setDraft(undefined); }} />

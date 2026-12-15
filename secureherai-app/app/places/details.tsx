@@ -1,5 +1,6 @@
+import { Text, View } from "../../display/Primitives";
 import { useCallback, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Action, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import SafetyMap from "../../components/SafetyMap";
@@ -42,8 +43,8 @@ export default function SavedPlaceDetails() {
   return <SafetyScreen>
     <PageTitle title={place?.placeName ?? "Saved place"} description={place?.address}
       action={<Action title="Saved places" icon="arrow-back" onPress={() => router.dismissTo("/places/manage")} />} />
-    {!id || error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error || "Choose a saved place to view."}</Text> : null}
-    {id && !place && !error ? <Text style={styles.body}>Loading saved place...</Text> : null}
+    {!id || error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error || "Choose a saved place to view."}</Text> : null}
+    {id && !place && !error ? <Text copy style={styles.body}>Loading saved place...</Text> : null}
     {place && point ? <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
       <Panel style={desktop ? { flex: 2 } : undefined}>
         <View style={{ height: desktop ? 420 : 310, borderRadius: 9, overflow: "hidden" }}>
@@ -51,7 +52,7 @@ export default function SavedPlaceDetails() {
         </View>
       </Panel>
       <Panel style={desktop ? { flex: 1 } : undefined}>
-        <Text style={styles.heading}>Location</Text>
+        <Text copy style={styles.heading}>Location</Text>
         {place.img_url ? <MediaImage source={{ uri: place.img_url }} style={{ width: "100%", height: 160, borderRadius: 8 }} resizeMode="cover" /> : null}
         <Text selectable style={styles.body}>{Number(place.latitude).toFixed(5)}, {Number(place.longitude).toFixed(5)}</Text>
         <Action title="Open in OpenStreetMap" icon="open-in-new" onPress={() => {

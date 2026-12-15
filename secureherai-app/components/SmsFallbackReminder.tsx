@@ -1,5 +1,6 @@
+import { Text, View } from "../display/Primitives";
 import { useCallback, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { directSmsSetup } from "../services/deviceSos";
@@ -25,8 +26,8 @@ export default function SmsFallbackReminder({ owner }: { owner?: string }) {
 
   if (!show || !key) return null;
   return <Panel>
-    <Text style={styles.heading}>Set up automatic SOS texts</Text>
-    <Text style={styles.body}>Let this phone text trusted contacts automatically from your default SIM. Carrier charges may apply.</Text>
+    <Text copy style={styles.heading}>Set up automatic SOS texts</Text>
+    <Text copy style={styles.body}>Let this phone text trusted contacts automatically from your default SIM. Carrier charges may apply.</Text>
     <View style={styles.row}>
       <Action title="Set up SMS" icon="sms" onPress={() => router.push({ pathname: "/(tabs)/settings", params: { edit: "delivery" } })} />
       <Action title="Later" onPress={() => {

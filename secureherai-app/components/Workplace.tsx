@@ -1,5 +1,5 @@
+import { Text, View } from "../display/Primitives";
 import { useState } from "react";
-import { Text, View } from "react-native";
 import LocationSelectionModal from "./LocationSelectionModal";
 import SafetyMap from "./SafetyMap";
 import { pin } from "./SafetyMap.types";
@@ -45,7 +45,7 @@ export function WorkPin({ latitude, longitude, address }: { latitude?: number; l
   if (latitude == null || longitude == null) return null;
   return <>
     <View style={styles.row}>
-      <Text selectable style={styles.body}>Work pin · {latitude.toFixed(5)}, {longitude.toFixed(5)}</Text>
+      <Text copy selectable style={styles.body}>Work pin · {latitude.toFixed(5)}, {longitude.toFixed(5)}</Text>
       <Action title="View on map" icon="place" onPress={() => setOpen(true)} />
     </View>
     <Dialog title="Workplace" visible={open} onClose={() => setOpen(false)}>

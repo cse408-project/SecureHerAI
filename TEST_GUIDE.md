@@ -112,6 +112,10 @@ Choose your physical phone when prompted. The first Gradle build downloads depen
 
 **Next time**, start the API and Metro if needed, reconnect USB, repeat the two forwarding rules, then open the installed app. Rebuild after native code or permission changes. Restart Metro after frontend environment changes. An emulator uses `http://10.0.2.2:8080` instead of the USB setup and cannot prove physical SIM delivery.
 
+### Display preferences
+
+Use **বাংলা** or **EN** in the header to switch language and the moon or sun to change the theme. Check that both choices persist after reloading or reopening the app on the same device. Repeat on a narrow screen with large text. Verify that names, saved addresses, SOS phrases and user-written reports retain their original spelling. Use **Practice phrase** to check the original voice phrase. Changing the display language does not change speech recognition.
+
 ## 4. Test the main features
 
 | Test | Expected result |

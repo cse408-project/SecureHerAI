@@ -1,14 +1,7 @@
+import { View, Text, TextInput, MaterialIcons } from "../display/Primitives";
 import palette from "../constants/palette.json";
 import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Switch,
-} from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
+import { TouchableOpacity, ActivityIndicator, Switch } from "react-native";
 import type { CreateContactRequest } from "../types/contacts";
 
 interface ContactFormProps {
@@ -34,7 +27,7 @@ export default function ContactForm({
 
   return (
     <View className="bg-white rounded-xl p-6 shadow-lg max-w-md w-full">
-      <Text className="text-xl font-bold text-primary mb-6 text-center">
+      <Text copy className="text-xl font-bold text-primary mb-6 text-center">
         {isEdit ? "Edit Contact" : "Add New Contact"}
       </Text>
 
@@ -84,14 +77,14 @@ export default function ContactForm({
             blurOnSubmit={false}
           />
         </View>
-        <Text className="text-xs text-gray-500 mt-1">
+        <Text copy className="text-xs text-gray-500 mt-1">
           Include country code (e.g., +880 for Bangladesh)
         </Text>
       </View>
 
       {/* Email Field */}
       <View className="mb-5">
-        <Text className="text-sm font-semibold text-gray-700 mb-2">
+        <Text copy className="text-sm font-semibold text-gray-700 mb-2">
           Email Address
         </Text>
         <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
@@ -173,11 +166,11 @@ export default function ContactForm({
                 color={palette.accent}
                 style={{ marginRight: 8 }}
               />
-              <Text className="text-sm font-semibold text-gray-700">
+              <Text copy className="text-sm font-semibold text-gray-700">
                 Share Location
               </Text>
             </View>
-            <Text className="text-xs text-gray-600 leading-4">
+            <Text copy className="text-xs text-gray-600 leading-4">
               Allow this contact to see your location during emergencies
             </Text>
           </View>
@@ -197,7 +190,7 @@ export default function ContactForm({
           className="flex-1 bg-gray-100 rounded-xl py-4 px-4 border border-gray-200"
           onPress={onCancel}
         >
-          <Text className="text-center text-gray-700 font-semibold text-base">
+          <Text copy className="text-center text-gray-700 font-semibold text-base">
             Cancel
           </Text>
         </TouchableOpacity>
@@ -212,12 +205,12 @@ export default function ContactForm({
           {isSubmitting ? (
             <View className="flex-row items-center justify-center">
               <ActivityIndicator color="white" size="small" />
-              <Text className="text-white font-semibold ml-2 text-base">
+              <Text copy className="text-white font-semibold ml-2 text-base">
                 {isEdit ? "Updating..." : "Adding..."}
               </Text>
             </View>
           ) : (
-            <Text className="text-center text-white font-semibold text-base">
+            <Text copy className="text-center text-white font-semibold text-base">
               {isEdit ? "Update Contact" : "Add Contact"}
             </Text>
           )}

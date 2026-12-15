@@ -2,10 +2,12 @@ import { useAuth } from "../../context/AuthContext";
 import { Tabs } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Platform, useWindowDimensions, type ColorValue } from "react-native";
-import { palette, useDesktopWeb } from "../../components/SafetyUI";
+import { useDisplay } from "../../display/Preferences";
+import { useDesktopWeb } from "../../components/SafetyUI";
 
 export default function TabsLayout() {
   const { user } = useAuth();
+  const { t, colors: palette } = useDisplay();
   const desktop = useDesktopWeb();
   const compact = useWindowDimensions().width < 360;
   const icon = (name: React.ComponentProps<typeof MaterialIcons>["name"]) =>
@@ -20,11 +22,11 @@ export default function TabsLayout() {
     tabBarInactiveTintColor: palette.muted,
     tabBarActiveBackgroundColor: palette.pale,
   }}>
-    <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: icon("home") }} />
-    <Tabs.Screen name="sos" options={{ title: user?.role === "RESPONDER" ? "Respond" : "Alerts", tabBarIcon: icon(user?.role === "RESPONDER" ? "badge" : "emergency") }} />
-    <Tabs.Screen name="contacts" options={{ title: "Contacts", tabBarIcon: icon("contacts") }} />
-    <Tabs.Screen name="map" options={{ title: "Map", tabBarIcon: icon("map") }} />
-    <Tabs.Screen name="reports" options={{ title: "Reports", tabBarIcon: icon("assignment") }} />
-    <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: icon("settings") }} />
+    <Tabs.Screen name="index" options={{ title: t("Home"), tabBarIcon: icon("home") }} />
+    <Tabs.Screen name="sos" options={{ title: t(user?.role === "RESPONDER" ? "Respond" : "Alerts"), tabBarIcon: icon(user?.role === "RESPONDER" ? "badge" : "emergency") }} />
+    <Tabs.Screen name="contacts" options={{ title: t("Contacts"), tabBarIcon: icon("contacts") }} />
+    <Tabs.Screen name="map" options={{ title: t("Map"), tabBarIcon: icon("map") }} />
+    <Tabs.Screen name="reports" options={{ title: t("Reports"), tabBarIcon: icon("assignment") }} />
+    <Tabs.Screen name="settings" options={{ title: t("Settings"), tabBarIcon: icon("settings") }} />
   </Tabs>;
 }

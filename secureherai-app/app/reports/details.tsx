@@ -1,6 +1,6 @@
+import { Text, View } from "../../display/Primitives";
 import GeneratedFlag from "../../components/GeneratedFlag";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import media from "../../services/media";
@@ -76,21 +76,21 @@ export default function ReportDetailsScreen() {
   return <SafetyScreen>
     <PageTitle title="Incident report"
       action={<Action title="Back" icon="arrow-back" onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/reports")} />} />
-    {message ? <Text style={styles.error} accessibilityLiveRegion="polite">{message}</Text> : null}
-    {!report && !message ? <Text style={styles.body}>Loading report...</Text> : null}
+    {message ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{message}</Text> : null}
+    {!report && !message ? <Text copy style={styles.body}>Loading report...</Text> : null}
     {report && <Panel>
       {draft ? <>
-        <Text style={styles.heading}>Edit report</Text>
+        <Text copy style={styles.heading}>Edit report</Text>
         <Field label="Incident description" value={draft.description} multiline
           style={{ minHeight: 100, textAlignVertical: "top" }} maxLength={2000}
           onChangeText={(description) => setDraft({ ...draft, description })} />
         {!report.narrativeOnly && report.canManageReport && <>
-        <Text style={styles.label}>Incident type</Text>
+        <Text copy style={styles.label}>Incident type</Text>
         <View style={styles.row}>
           {reportTypes.map(([type, label]) => <Action key={type} title={label} selected={draft.incidentType === type}
             onPress={() => setDraft({ ...draft, incidentType: type })} />)}
         </View>
-        <Text style={styles.label}>Visibility</Text>
+        <Text copy style={styles.label}>Visibility</Text>
         <View style={styles.row}>
           {reportVisibilities.map(([value, label]) => <Action key={value} title={label} selected={draft.visibility === value}
             onPress={() => setDraft({ ...draft, visibility: value })} />)}
@@ -138,7 +138,7 @@ export default function ReportDetailsScreen() {
     {report && !draft && <ReportCollaboration key={JSON.stringify([report.reportId, report.visibility, report.anonymous])} reportId={report.reportId} visibility={report.visibility}
       anonymous={report.anonymous} refreshReport={load} />}
     {report?.evidence?.length ? <Panel>
-      <Text style={styles.heading}>Attachments</Text>
+      <Text copy style={styles.heading}>Attachments</Text>
       {report.evidence.map((reference, index) => <View key={reference} style={{ gap: 6 }}>
         {/\.(jpg|jpeg|png|webp|gif)$/i.test(reference) ? <MediaImage source={{ uri: reference }}
           style={{ height: 180, width: "100%", borderRadius: 10 }} resizeMode="contain" /> : null}

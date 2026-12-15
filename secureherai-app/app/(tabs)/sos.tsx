@@ -1,8 +1,8 @@
+import { Text, TextInput, View } from "../../display/Primitives";
 import CancelSos from "../../components/CancelSos";
 import { NotificationFeed } from "../../components/NotificationCenter";
 import { AssignedTeam } from "../../components/Verification";
 import { useCallback, useState } from "react";
-import { Text, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -116,32 +116,32 @@ export default function Alerts() {
       <Action title="Notifications" icon="notifications-none" selected={view === "inbox" || view === "nearby"}
         onPress={() => router.setParams({ view: "inbox" })} />
     </View>
-    {notice && !showingInbox ? <Text style={styles.error} accessibilityLiveRegion="polite">{notice}</Text> : null}
+    {notice && !showingInbox ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{notice}</Text> : null}
     {view === "nearby" || view === "inbox" ? focused && <NotificationFeed key={view} nearbyOnly={view === "nearby"} /> : <>
       {responding ? <Panel>
-        <Text style={styles.heading}>{[user.responderInfo?.responderType, user.responderInfo?.branchName].filter(Boolean).join(" / ") || "Responder"}</Text>
-        <Text style={styles.label}>Duty status</Text>
+        <Text copy style={styles.heading}>{[user.responderInfo?.responderType, user.responderInfo?.branchName].filter(Boolean).join(" / ") || "Responder"}</Text>
+        <Text copy style={styles.label}>Duty status</Text>
         <View style={styles.row}>
           {(["AVAILABLE","BUSY","OFF_DUTY"] as const).map(status =>
             <Action key={status} title={{AVAILABLE:"Available",BUSY:"Busy",OFF_DUTY:"Off duty"}[status]}
               disabled={changingDuty || user.responderInfo?.status===status} selected={user.responderInfo?.status===status}
               onPress={() => { void changeDuty(status); }} />)}
         </View>
-        <Text style={styles.body}>Choose Available to receive new SOS invitations.</Text>
+        <Text copy style={styles.body}>Choose Available to receive new SOS invitations.</Text>
         {!!(dutyError) && <Text style={styles.error}>{dutyError}</Text>}
-        <Text style={styles.label}>{pending.length} {pending.length === 1 ? "invitation" : "invitations"} · {accepted.length} {accepted.length === 1 ? "assignment" : "assignments"}</Text>
-        {!pending.length && !accepted.length ? <Text style={styles.body}>No pending or accepted alerts.</Text> : null}
+        <Text copy style={styles.label}>{pending.length} {pending.length === 1 ? "invitation" : "invitations"} · {accepted.length} {accepted.length === 1 ? "assignment" : "assignments"}</Text>
+        {!pending.length && !accepted.length ? <Text copy style={styles.body}>No pending or accepted alerts.</Text> : null}
         {pending.map((alert) => <Panel key={alert.id}>
-          <Text style={styles.body}>SOS invitation · {alert.severity ? readable(alert.severity) : "priority unknown"}</Text>
-          {alert.forwardedFrom ? <Text style={styles.body}>Forwarded by {alert.forwardedFrom}</Text> : null}
-          {alert.responderStatus === "FORWARDED" ? <Text style={styles.body}>Forwarded</Text> : <View style={styles.row}>
+          <Text copy style={styles.body}>SOS invitation · {alert.severity ? readable(alert.severity) : "priority unknown"}</Text>
+          {alert.forwardedFrom ? <Text copy style={styles.body}>Forwarded by {alert.forwardedFrom}</Text> : null}
+          {alert.responderStatus === "FORWARDED" ? <Text copy style={styles.body}>Forwarded</Text> : <View style={styles.row}>
             <Action title="Accept" primary onPress={() => { void change("/responder/accept-alert", { alertId: alert.id }); }} />
             <Action title="Decline" onPress={() => { void change("/responder/reject-alert", { alertId: alert.id }); }} />
           </View>}
           <ForwardInvitation alertId={alert.id} onForwarded={load} />
         </Panel>)}
         {accepted.map((alert) => <Panel key={alert.id}>
-          <Text style={styles.heading}>{alert.victimName || "Accepted SOS"}</Text>
+          <Text copy style={styles.heading}>{alert.victimName || "Accepted SOS"}</Text>
           <Text style={styles.body}>{readable(alert.responderStatus ?? alert.status)}</Text>
           <View style={styles.row}>
             {(alert.responderStatus === "ACCEPTED" || !alert.responderStatus) && <Action title="En route"
@@ -157,29 +157,29 @@ export default function Alerts() {
           <LiveLocation alertId={alert.id} />
         </Panel>)}
       </Panel> : <>
-      {loading && !own.length ? <Text style={styles.body}>Loading SOS history...</Text> :
+      {loading && !own.length ? <Text copy style={styles.body}>Loading SOS history...</Text> :
         !own.length && !notice ? <EmptyState icon="history" title="No SOS alerts yet" message="After you send an SOS, you can check delivery and responder updates here." /> : null}
       {own.map((alert) => <Panel key={alert.id}>
-        <Text style={styles.heading}>{alert.status === "WAITING" ? "Waiting for a responder" : alert.status === "ACTIVE" ? "Responder accepted" : alert.canceledAt ? "Cancelled" : readable(alert.status)}</Text>
+        <Text copy style={styles.heading}>{alert.status === "WAITING" ? "Waiting for a responder" : alert.status === "ACTIVE" ? "Responder accepted" : alert.canceledAt ? "Cancelled" : readable(alert.status)}</Text>
         {alert.status === "ACTIVE" && <AssignedTeam alertId={alert.id} />}
-        <Text style={styles.body}>Recorded {new Date(alert.timeline?.recordedAt ?? alert.triggeredAt).toLocaleString()}</Text>
-        {!!(alert.timeline?.firstProviderAcceptedAt) && <Text style={styles.body}>
+        <Text copy style={styles.body}>Recorded {new Date(alert.timeline?.recordedAt ?? alert.triggeredAt).toLocaleString()}</Text>
+        {!!(alert.timeline?.firstProviderAcceptedAt) && <Text copy style={styles.body}>
           First notification accepted by a provider {new Date(alert.timeline.firstProviderAcceptedAt).toLocaleString()}
         </Text>}
-        {!!(alert.timeline?.firstResponderAcceptedAt) && <Text style={styles.body}>
+        {!!(alert.timeline?.firstResponderAcceptedAt) && <Text copy style={styles.body}>
           First responder acknowledged {new Date(alert.timeline.firstResponderAcceptedAt).toLocaleString()}
         </Text>}
         {alert.alertMessage ? <Text style={styles.body}>{alert.alertMessage}</Text> : null}
         <View style={styles.row}><Action title="SOS evidence" icon="attach-file"
           onPress={() => router.push({ pathname: "/sos-evidence", params: { id: alert.id } })} /></View>
         {ongoing(alert.status) && <View style={{ gap: 8 }}>
-          {deliveries?.alertId === alert.id && (deliveries.counts.length ? deliveries.counts.map((item) => <Text key={`${item.channel}${item.state}`} style={styles.body}>
+          {deliveries?.alertId === alert.id && (deliveries.counts.length ? deliveries.counts.map((item) => <Text copy key={`${item.channel}${item.state}`} style={styles.body}>
             {item.count} {item.channel === "SMS_DEVICE" ? "phone SMS" : readable(item.channel)}, {
               item.state === "UNCONFIRMED" ? "delivery unconfirmed" :
                 item.state === "SIMULATED" ? "simulated in test mode" :
                   item.state === "DEVICE_SENT" ? "submitted from phone" :
                     item.state === "RELAY_QUEUED" ? "waiting for linked Android phone" : readable(item.state)}
-          </Text>) : <Text style={styles.body}>No notification delivery has been confirmed yet.</Text>)}
+          </Text>) : <Text copy style={styles.body}>No notification delivery has been confirmed yet.</Text>)}
           <View style={styles.row}>
             <CancelSos key={alert.id} onConfirm={() => { void change("/sos/cancel", { alertId: alert.id }, "POST"); }} />
             {alert.status === "ACTIVE" && <Action title="Directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />}
@@ -237,7 +237,7 @@ function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwar
   if (!open) return <Action title="Forward invitation" icon="forward" onPress={() => setOpen(true)} />;
 
   return <View style={{ gap: 8 }}>
-    <Text style={styles.label}>Forward to another responder</Text>
+    <Text copy style={styles.label}>Forward to another responder</Text>
     <TextInput accessibilityLabel="Find a responder" placeholder="Name, badge, or branch" value={query}
       onChangeText={setQuery} maxLength={100} style={styles.field} onSubmitEditing={() => { void search(); }} />
     <View style={styles.row}>
@@ -249,6 +249,6 @@ function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwar
       onPress={() => setSelected((current) => current.includes(responder.id) ? current.filter((id) => id !== responder.id) : [...current, responder.id])} />)}
     {selected.length ? <Action title={`Forward to ${selected.length} responder${selected.length === 1 ? "" : "s"}`}
       primary disabled={busy} onPress={() => { void forward(); }} /> : null}
-    {message ? <Text style={styles.body} accessibilityLiveRegion="polite">{message}</Text> : null}
+    {message ? <Text copy style={styles.body} accessibilityLiveRegion="polite">{message}</Text> : null}
   </View>;
 }

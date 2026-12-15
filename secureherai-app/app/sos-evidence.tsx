@@ -1,5 +1,5 @@
+import { Text, View } from "../display/Primitives";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import ReportAttachments, { useReportAttachments } from "../components/ReportAttachments";
 import AttachmentViewer from "../components/AttachmentViewer";
@@ -71,9 +71,9 @@ export default function SosEvidence() {
         void attachments.discard();
         back();
       }} />} />
-    {!!(error) && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
+    {!!(error) && <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
     {files.length ? <Panel>
-      <Text style={styles.heading}>Saved attachments</Text>
+      <Text copy style={styles.heading}>Saved attachments</Text>
       {files.map((item, index) => <View key={item.id} style={styles.row}>
         <Action title={`View attachment ${index + 1}`} icon="visibility" onPress={() => setView(item.reference)} />
         {canEdit && <>
@@ -82,13 +82,13 @@ export default function SosEvidence() {
           <Action title="Remove" disabled={busy} onPress={() => { void update(item, true); }} />
         </>}
       </View>)}
-    </Panel> : !canEdit ? <Panel><Text style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
+    </Panel> : !canEdit ? <Panel><Text copy style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
     {!!(id && canEdit) && <>
       <ReportAttachments attachments={attachments} disabled={busy} startAudio={record === "1"} />
       <Panel>
         <View style={styles.row}>
           <SafetySwitch accessibilityLabel="Share with assigned responders" value={share} onValueChange={setShare} disabled={busy} />
-          <Text style={[styles.body, { flex: 1 }]}>Share new evidence with assigned responders while this SOS is active</Text>
+          <Text copy style={[styles.body, { flex: 1 }]}>Share new evidence with assigned responders while this SOS is active</Text>
         </View>
         <Action title={busy ? "Saving..." : "Save evidence"} primary disabled={busy || !attachments.files.length}
           onPress={() => { void save(); }} />

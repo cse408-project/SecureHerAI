@@ -1,8 +1,8 @@
+import { Text, View } from "../display/Primitives";
 import WorkplaceFields, { WorkPin, hasWorkPoint, serviceFor, services as categories, type Workplace } from "../components/Workplace";
 import GeneratedFlag from "../components/GeneratedFlag";
 import { FieldResults, type Fields } from "../components/Verification";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { Action, Dialog, Field, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../components/SafetyUI";
@@ -223,17 +223,17 @@ export default function ResponderAccess() {
     <PageTitle title={admin ? staffOnly ? "Manage responders" : "Responder applications" : responder ? "Responder details" : "Responder access"}
       description={admin ? "Review staff credentials from email-confirmed accounts." : responder ? "Update your workplace and credentials. Approved details stay in use during review." : "Apply to receive and respond to SOS invitations."}
       action={<Action title={admin ? "Admin dashboard" : "Back to settings"} icon="arrow-back" onPress={() => router.dismissTo(admin ? "/admin" : "/(tabs)/settings")} />} />
-    {error && !review ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
-    {loading ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading responder access...</Text> : null}
+    {error && !review ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {loading ? <Text copy style={styles.body} accessibilityLiveRegion="polite">Loading responder access...</Text> : null}
     {admin && !loading ? <>
       <View style={styles.row}>
         <Action title={applicant ? "All applications" : "Applications"} selected={!staffOnly && !applicant} onPress={() => { if (applicant) router.setParams({applicant: undefined}); setStaffOnly(false); }} />
         <Action title="Approved responders" selected={staffOnly} onPress={() => setStaffOnly(true)} />
       </View>
       {!staffOnly && <>
-      <Text style={styles.body}>Compare each credential with the application before granting access to SOS requests.</Text>
+      <Text copy style={styles.body}>Compare each credential with the application before granting access to SOS requests.</Text>
       <View style={styles.row}><Action title="Refresh applications" icon="refresh" onPress={() => { void load(); }} /></View>
-      {!items.length && !error ? <Panel><Text style={styles.body}>No pending applications.</Text></Panel> : null}
+      {!items.length && !error ? <Panel><Text copy style={styles.body}>No pending applications.</Text></Panel> : null}
       {items.map((item) => <Panel key={item.application.userId}>
         <Text accessibilityRole="header" style={styles.heading}>{item.fullName}</Text>
         {item.generated && <GeneratedFlag />}
@@ -254,8 +254,8 @@ export default function ResponderAccess() {
       {nextPage !== undefined && <Action title="Load more applications" disabled={busy || loading} onPress={() => void loadMore()} />}
       </>}
       {staffOnly && <>
-      <Text accessibilityRole="header" style={styles.heading}>Approved responders</Text>
-      {!active.length && !error ? <Panel><Text style={styles.body}>No approved responders.</Text></Panel> : null}
+      <Text copy accessibilityRole="header" style={styles.heading}>Approved responders</Text>
+      {!active.length && !error ? <Panel><Text copy style={styles.body}>No approved responders.</Text></Panel> : null}
       {active.slice(0, staffLimit).map(item => <Panel key={item.userId}>
         {item.generated && <GeneratedFlag />}
         <Text style={styles.heading}>{item.fullName}</Text>
@@ -270,20 +270,20 @@ export default function ResponderAccess() {
       </>}
     </> : null}
     {responder ? <Panel>
-      <Text style={styles.heading}>Your responder access is active</Text>
+      <Text copy style={styles.heading}>Your responder access is active</Text>
       {user?.responderInfo && <Text style={styles.body}>{categories[user.responderInfo.responderType]} · {user.responderInfo.badgeNumber} · {user.responderInfo.branchName} · {user.responderInfo.address}</Text>}
       <View style={styles.row}><Action title="Open responder inbox" primary onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "response" } })} /></View>
     </Panel> : null}
     {!admin && !loading && <View style={{ gap: 16, flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch" }}>
     <Panel style={desktop && { flex: 1 }}>
-      <Text style={styles.heading}>Supporting document</Text>
-      <Text style={styles.body}>Upload a work badge or a letter from your organization showing your name, service, staff ID and branch.</Text>
-      <Text style={styles.body}>Cover unrelated personal details. Your document stays private and expires after 30 days.</Text>
+      <Text copy style={styles.heading}>Supporting document</Text>
+      <Text copy style={styles.body}>Upload a work badge or a letter from your organization showing your name, service, staff ID and branch.</Text>
+      <Text copy style={styles.body}>Cover unrelated personal details. Your document stays private and expires after 30 days.</Text>
       {cloudScan && <View style={styles.row}>
         <SafetySwitch accessibilityLabel="Allow automatic document comparison" value={cloud} disabled={busy} onValueChange={setCloud} />
-        <Text style={[styles.body, { flex: 1 }]}>Share this document with Google for automatic comparison during review (optional).</Text>
+        <Text copy style={[styles.body, { flex: 1 }]}>Share this document with Google for automatic comparison during review (optional).</Text>
       </View>}
-      {document && <Text style={styles.body}>Uploaded {new Date(document.uploadedAt).toLocaleDateString()}</Text>}
+      {document && <Text copy style={styles.body}>Uploaded {new Date(document.uploadedAt).toLocaleDateString()}</Text>}
       <View style={styles.row}>
         <Action title={document ? "Replace document" : "Upload supporting document"} icon="upload-file"
           disabled={busy} onPress={() => { void uploadDocument(); }} />
@@ -294,10 +294,10 @@ export default function ResponderAccess() {
       </View>
     </Panel>
     {application?.status === "PENDING" && !editing ? <Panel style={desktop && { flex: 1.3 }}>
-      <Text accessibilityRole="header" style={styles.heading}>Application pending</Text>
+      <Text copy accessibilityRole="header" style={styles.heading}>Application pending</Text>
       <Text style={styles.body}>{categories[application.responderType]} · {application.branchName}</Text>
       <Text style={styles.body}>{application.address}</Text>
-      <Text style={styles.body}>{responder ? "Your existing credentials stay active during review." : "Sign in again after approval, then set your availability in the responder inbox."}</Text>
+      <Text copy style={styles.body}>{responder ? "Your existing credentials stay active during review." : "Sign in again after approval, then set your availability in the responder inbox."}</Text>
       <WorkPin latitude={application.workLatitude} longitude={application.workLongitude} address={application.address} />
       <View style={styles.row}>
         <Action title="Edit application" icon="edit" disabled={busy} onPress={() => setEditing(true)} />
@@ -305,18 +305,18 @@ export default function ResponderAccess() {
       </View>
     </Panel> : null}
     {editing || (application?.status !== "PENDING" && (responder || application?.status !== "APPROVED")) ? <Panel style={desktop && { flex: 1.3 }}>
-      <Text accessibilityRole="header" style={styles.heading}>{application?.status === "CHANGES_NEEDED" ? "Replace your supporting document" :
+      <Text copy accessibilityRole="header" style={styles.heading}>{application?.status === "CHANGES_NEEDED" ? "Replace your supporting document" :
         editing ? "Edit application" : responder ? "Update responder details" : application ? "Apply again" : "Apply as a responder"}</Text>
-      {application?.status === "DECLINED" ? <Text style={styles.body}>{application.reviewNote || "Your last application was declined."}</Text> : null}
+      {application?.status === "DECLINED" ? <Text copy style={styles.body}>{application.reviewNote || "Your last application was declined."}</Text> : null}
       {application?.status === "CHANGES_NEEDED" ? <Text style={styles.body}>{application.reviewNote} Upload a new copy before resubmitting.</Text> : null}
-      {application?.status === "REVOKED" ? <Text style={styles.body}>{application.reviewNote || "Your responder access was revoked."}</Text> : null}
-      <Text style={styles.label}>Service</Text>
+      {application?.status === "REVOKED" ? <Text copy style={styles.body}>{application.reviewNote || "Your responder access was revoked."}</Text> : null}
+      <Text copy style={styles.label}>Service</Text>
       <View style={styles.row}>{(Object.keys(categories) as Category[]).map((key) => <Action key={key} title={categories[key]}
         selected={category === key} disabled={busy} onPress={() => setCategory(key)} />)}</View>
       <Field label="Badge or staff ID" value={badgeNumber} onChangeText={setBadgeNumber} autoCapitalize="characters" maxLength={80} editable={!busy} />
       <Field label="Station or branch" value={branchName} onChangeText={setBranchName} maxLength={120} editable={!busy} />
       <WorkplaceFields value={workplace} onChange={setWorkplace} busy={busy} />
-      <Text style={styles.body}>Choose the station or branch where you work. This pin stays separate from your live location.</Text>
+      <Text copy style={styles.body}>Choose the station or branch where you work. This pin stays separate from your live location.</Text>
       <View style={styles.row}><Action title={editing ? "Save application changes" : application?.status === "CHANGES_NEEDED" ? "Resubmit application" : responder ? "Submit changes for review" : "Submit application"} primary
         disabled={busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim() || !hasWorkPoint(workplace)} onPress={() => { void submit(); }} />
         {editing && <Action title="Cancel" disabled={busy} onPress={() => void load()} />}
@@ -326,21 +326,21 @@ export default function ResponderAccess() {
     <Dialog visible={Boolean(review)} onClose={() => { if (!busy) setReview(undefined); }}
       title={review ? reviewTitle[review.decision] : "Review"}>
       <Text style={styles.body}>{review?.item.fullName}</Text>
-      {review?.decision === "REVOKED" ? <Text style={styles.body}>This ends their assignments and responder access immediately.</Text> : null}
+      {review?.decision === "REVOKED" ? <Text copy style={styles.body}>This ends their assignments and responder access immediately.</Text> : null}
       <Field label={review?.decision === "REVOKED" ? "Reason for revocation" : review?.decision === "CHANGES_NEEDED"
         ? "What should the applicant replace?" : "Note to applicant (optional)"}
         value={note} onChangeText={setNote} maxLength={300} editable={!busy} />
       {review?.decision === "APPROVED" && <>
         <Text style={styles.label}>{review.item.fullName} · {review.item.application.badgeNumber}</Text>
-        {checking && <Text style={styles.body}>Comparing credential fields...</Text>}
+        {checking && <Text copy style={styles.body}>Comparing credential fields...</Text>}
         {fields && <FieldResults fields={fields} />}
       </>}
       {review?.decision === "APPROVED" && <View style={styles.row}>
         <SafetySwitch accessibilityLabel="Staff details match" value={detailsConfirmed}
           disabled={busy} onValueChange={setDetailsConfirmed} />
-        <Text style={[styles.body, { flex: 1 }]}>I checked the name, staff ID, service and branch against the submitted credential.</Text>
+        <Text copy style={[styles.body, { flex: 1 }]}>I checked the name, staff ID, service and branch against the submitted credential.</Text>
       </View>}
-      {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+      {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
       <View style={styles.row}>
         <Action title={review ? reviewAction[review.decision] : "Confirm"} primary
           disabled={busy || (review?.decision === "APPROVED" && (!detailsConfirmed || !fields || checking)) ||

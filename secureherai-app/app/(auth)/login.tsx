@@ -1,5 +1,5 @@
+import { Text, View } from "../../display/Primitives";
 import { useState } from "react";
-import { Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../../context/AuthContext";
 import { firebaseAuthMessage, resendEmailVerification } from "../../services/firebaseClient";
@@ -78,8 +78,8 @@ export default function LoginScreen() {
           {firebaseEnabled && emailCodeEnabled ? <Action title={useEmailCode ? "Sign in with password" : "Use email-code sign-in"}
             disabled={busy} onPress={() => setUseEmailCode(!useEmailCode)} /> : null}
         </>}
-        {!firebaseEnabled && !emailCodeEnabled && !message ? <Text style={styles.error}>Sign-in is unavailable.</Text> : null}
-        {notice && !message ? <Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text> : null}
-        {message ? <Text accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
+        {!firebaseEnabled && !emailCodeEnabled && !message ? <Text copy style={styles.error}>Sign-in is unavailable.</Text> : null}
+        {notice && !message ? <Text copy accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text> : null}
+        {message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
   </AuthScreen>;
 }

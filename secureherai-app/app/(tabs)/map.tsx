@@ -1,5 +1,6 @@
+import { Pressable, ScrollView, Text, View } from "../../display/Primitives";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useMapLocation } from "../../components/useMapLocation";
 import SafetyMap from "../../components/SafetyMap";
@@ -223,16 +224,16 @@ export default function MapScreen() {
       return <Pressable key={String(start)} accessibilityRole="button" accessibilityState={{ selected: active }}
         onPress={() => { setPickOrigin(start); setSelectedReports([]); }}
         style={[layout.endpoint, active && styles.selected]}>
-        <Text style={[layout.letter, { backgroundColor: start ? markerColors.origin : markerColors.destination }]}>{start ? "A" : "B"}</Text>
+        <Text copy style={[layout.letter, { backgroundColor: start ? markerColors.origin : markerColors.destination }]}>{start ? "A" : "B"}</Text>
         <View style={{ flex: 1 }}>
-          <Text style={styles.label}>{start ? "From" : "To"}</Text>
-          <Text numberOfLines={1} style={styles.body}>{place?.label ?? (start ? "Choose a start" : "Choose a destination")}</Text>
+          <Text copy style={styles.label}>{start ? "From" : "To"}</Text>
+          <Text copy numberOfLines={1} style={styles.body}>{place?.label ?? (start ? "Choose a start" : "Choose a destination")}</Text>
         </View>
       </Pressable>;
     })}
     <PlaceSearch key={pickOrigin ? "start" : "end"} placeholder={pickOrigin ? "Search starting point" : "Search destination"}
       onSelect={pickOrigin ? startAt : select} />
-    <Text accessibilityLiveRegion="polite" style={styles.body}>{pickOrigin ? "Tap the map to set A, your start." : "Tap the map to set B, your destination."}</Text>
+    <Text copy accessibilityLiveRegion="polite" style={styles.body}>{pickOrigin ? "Tap the map to set A, your start." : "Tap the map to set B, your destination."}</Text>
     {pickOrigin && location.point ? <Action title="Start at my location" icon="my-location" onPress={() => {
       clearRoute(); setOrigin(null); locate(); setPickOrigin(false);
     }} /> : null}
@@ -314,8 +315,8 @@ export default function MapScreen() {
         <View style={styles.row}>{periods.map(value => <Action key={value} title={value} selected={value===period}
           onPress={() => setSelectedPeriod(value)} />)}</View>
         <Text style={styles.label}>{areas?.features.length} districts with published history {period}</Text>
-        <Text style={styles.body}>{period?.length===4 ? "The Daily Star crime articles naming each district. Counts reflect news coverage." : "Historical news reports of sexual violence from Mendeley Data."}</Text>
-        <Text style={styles.body}>Select a shaded district to see its history. Purple shows historical record counts, from light to dark (1-9, 10-24, 25+). These totals do not trigger trip alerts.</Text>
+        <Text copy style={styles.body}>{period?.length===4 ? "The Daily Star crime articles naming each district. Counts reflect news coverage." : "Historical news reports of sexual violence from Mendeley Data."}</Text>
+        <Text copy style={styles.body}>Select a shaded district to see its history. Purple shows historical record counts, from light to dark (1-9, 10-24, 25+). These totals do not trigger trip alerts.</Text>
         <Text style={styles.body} accessibilityRole="link" onPress={() => void Linking.openURL("https://www.geoboundaries.org/api/current/gbOpen/BGD/ADM2/")}>Boundaries adapted from BBS and OCHA ROAP via geoBoundaries (CC BY 3.0 IGO)</Text>
       </> : null}
       <Dialog title="Map layers" visible={layers && !history} onClose={() => setLayers(false)}>
@@ -323,7 +324,7 @@ export default function MapScreen() {
         <Action title="Done" primary icon="done" onPress={() => setLayers(false)} />
         {!desktop && districtButton}
       </View>
-      <Text style={styles.body}>Blue dot: your location. Pink ring: saved place. Pins: reports.</Text>
+      <Text copy style={styles.body}>Blue dot: your location. Pink ring: saved place. Pins: reports.</Text>
       <View style={styles.row}>
         <Action title="Activity zones" icon="grid-on" selected={showZones} onPress={() => {
           setShowZones(!showZones);
@@ -345,16 +346,16 @@ export default function MapScreen() {
         }} />
         {saved.length ? <Action title="Saved place pins" icon="bookmark-outline" selected={showSaved} onPress={() => setShowSaved(!showSaved)} /> : null}
       </View>
-      {generatedIds.size > 0 && <Text style={styles.body}>Purple pins are generated reports. They count toward density, activity zones and trip alerts.</Text>}
-      {showZones && <Text style={styles.body}>Green means lower, yellow elevated and red high reported activity. Zones use 90 days of public reports from at least three contributors. Unshaded areas are unknown. Start Going outside for trip alerts.</Text>}
-      {density && <Text style={styles.body}>Density shows overlapping public reports of the selected types across all dates. Trip alerts use recent activity zones.</Text>}
+      {generatedIds.size > 0 && <Text copy style={styles.body}>Purple pins are generated reports. They count toward density, activity zones and trip alerts.</Text>}
+      {showZones && <Text copy style={styles.body}>Green means lower, yellow elevated and red high reported activity. Zones use 90 days of public reports from at least three contributors. Unshaded areas are unknown. Start Going outside for trip alerts.</Text>}
+      {density && <Text copy style={styles.body}>Density shows overlapping public reports of the selected types across all dates. Trip alerts use recent activity zones.</Text>}
       {showMyReports && myReportsStatus ? <Text accessibilityLiveRegion="polite" style={styles.body}>{myReportsStatus}</Text> : null}
       {showMyReports && myReports[0] ? <Action title="Zoom to my latest report" onPress={() => {
         setLayers(false); setCountry(false); setRecenter(n => n + 1); setCenter([myReports[0].longitude, myReports[0].latitude]);
       }} /> : null}
-      {incidents ? <Text accessibilityLiveRegion="polite" style={styles.body}>{incidents.length
+      {incidents ? <Text copy accessibilityLiveRegion="polite" style={styles.body}>{incidents.length
         ? `${visibleIncidents.length} public report${visibleIncidents.length === 1 ? "" : "s"} with approximate locations.`
-        : "No public reports with a location yet."}</Text> : !layersError ? <Text style={styles.body}>Loading public reports...</Text> : null}
+        : "No public reports with a location yet."}</Text> : !layersError ? <Text copy style={styles.body}>Loading public reports...</Text> : null}
       {types.length ? <View style={styles.row}>
         {["", ...types].map((type) =>
           <Action key={type} title={type ? incidentLabel(type) : "All incident types"} selected={incidentType === type} onPress={() => {
@@ -366,7 +367,7 @@ export default function MapScreen() {
         }} /> : null}
       </View> : null}
       <Action title="Manage saved places" icon="bookmark-outline" onPress={() => { setLayers(false); router.push("/places/manage"); }} />
-      {saved.length ? <View style={styles.row}>{saved.map((place) => <Action key={place.id} title={place.placeName} onPress={() => {
+      {saved.length ? <View style={styles.row}>{saved.map((place) => <Action literal key={place.id} title={place.placeName} onPress={() => {
         setLayers(false);
         (pickOrigin ? startAt : select)({ label: place.placeName, latitude: Number(place.latitude), longitude: Number(place.longitude) });
       }} />)}</View> : null}
@@ -378,7 +379,7 @@ export default function MapScreen() {
     </Panel>
     <View style={[layout.columns, desktop && layout.directions]}>
     {!history && (desktop || destination) ? <Panel>
-      <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Directions</Text>
+      <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Directions</Text>
       {desktop && endpoints}
       {destination && <>
       <View style={styles.row}>
@@ -406,10 +407,10 @@ export default function MapScreen() {
         <Action title={busy ? "Finding directions..." : "Show directions"} primary disabled={!origin || !destination || busy} onPress={() => { void directions(); }} />
         <Action title="Transit" icon="open-in-new" variant="quiet" disabled={!destination} onPress={externalDirections} />
       </View>
-      <Text accessibilityLiveRegion="polite" style={styles.body}>{route
+      <Text copy accessibilityLiveRegion="polite" style={styles.body}>{route
         ? `${modeLabel} · ${route.kilometers.toFixed(1)} km · about ${Math.ceil(route.seconds / 60)} min`
         : busy ? `Finding a ${mode} route...` : !origin || !destination ? "Choose both endpoints to get a route." : ""}</Text>
-      {message ? <Text accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
+      {message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
       </>}
     </Panel> : null}
     {desktop && <TripCard compact />}

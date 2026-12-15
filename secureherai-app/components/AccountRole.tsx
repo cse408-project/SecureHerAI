@@ -1,5 +1,4 @@
-import { MaterialIcons } from "@expo/vector-icons";
-import { Text, View } from "react-native";
+import { MaterialIcons, Text, View } from "../display/Primitives";
 import type { User } from "../types/auth";
 import { palette, styles } from "./SafetyUI";
 
@@ -11,6 +10,6 @@ export function AccountRole({ role }: { role: User["role"] }) {
     paddingVertical: 5, paddingHorizontal: 10, backgroundColor: palette.pale, borderRadius: 8 }}>
     <MaterialIcons name={role === "ADMIN" ? "admin-panel-settings" : role === "RESPONDER" ? "badge" : "person"}
       size={17} color={palette.accent} />
-    <Text style={[styles.label, { color: palette.accent }]}>{roleName(role)}</Text>
+    <Text copy style={[styles.label, { color: palette.accent }]}>{roleName(role)}</Text>
   </View>;
 }

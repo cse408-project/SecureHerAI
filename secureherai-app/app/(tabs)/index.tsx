@@ -1,3 +1,4 @@
+import { Pressable, Text, View, MaterialIcons } from "../../display/Primitives";
 import { demo } from "../../services/demo";
 import CancelSos from "../../components/CancelSos";
 import { AccountRole } from "../../components/AccountRole";
@@ -7,9 +8,8 @@ import { emergencyNumber } from "../../constants/emergency";
 import LiveLocation from "../../components/LiveLocation";
 import TripCard from "../../components/TripCard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { AppState, Linking, Platform, Share, StyleSheet } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { MaterialIcons } from "@expo/vector-icons";
 import * as Crypto from "expo-crypto";
 import * as Clipboard from "expo-clipboard";
 import { File } from "expo-file-system";
@@ -459,14 +459,14 @@ export default function Home() {
       <Panel style={[home.emergency, desktop && home.main]}>
         <View style={home.cardTop}>
           <IconTile icon="emergency" danger />
-          <Text style={[home.alertState, !active && { color: palette.muted }]}>
+          <Text copy style={[home.alertState, !active && { color: palette.muted }]}>
             {active ? (active.status === "ACTIVE" ? "Responder assigned" : "Waiting for response") : alertStatusKnown ? "No active SOS" : "Alert status unconfirmed"}
           </Text>
         </View>
-        <Text accessibilityRole="header" aria-level={2} style={home.emergencyTitle}>{active ? "Your SOS alert" : confirming ? "Confirm your SOS" : "Emergency SOS"}</Text>
+        <Text copy accessibilityRole="header" aria-level={2} style={home.emergencyTitle}>{active ? "Your SOS alert" : confirming ? "Confirm your SOS" : "Emergency SOS"}</Text>
         {active ? <>
-          <Text style={styles.body}>{active.status === "ACTIVE" ? "A responder accepted your alert." : "Alert recorded. Waiting for a responder."}</Text>
-          <Text accessibilityLiveRegion="polite" style={styles.body}>
+          <Text copy style={styles.body}>{active.status === "ACTIVE" ? "A responder accepted your alert." : "Alert recorded. Waiting for a responder."}</Text>
+          <Text copy accessibilityLiveRegion="polite" style={styles.body}>
             {active.latitude != null && active.longitude != null ? "Location attached" :
               locationStatus?.alertId === active.id ? locationStatus.text : "Location unavailable"}
           </Text>
@@ -494,7 +494,7 @@ export default function Home() {
             }).catch((cause) => setError(messageFrom(cause, "Cancellation failed."))).finally(() => setBusy(false));
           }} />
         </> : <>
-          <Text style={styles.body}>{confirming
+          <Text copy style={styles.body}>{confirming
             ? "Send now to alert your trusted contacts and available responders. Recording is optional."
             : "Alert your trusted contacts and available responders. You’ll confirm before sending."}</Text>
           <View style={[styles.row, home.cardActions]}>
@@ -519,11 +519,11 @@ export default function Home() {
           </View>
           <View style={home.location}>
             <MaterialIcons name={locationAllowed ? "location-on" : "location-off"} size={19} color={palette.muted} />
-            <Text style={[home.detail, { flexGrow: 1, flexBasis: 146 }]}>{locationAllowed ? "SOS includes your location when available." : "You can send an SOS without location."}</Text>
+            <Text copy style={[home.detail, { flexGrow: 1, flexBasis: 146 }]}>{locationAllowed ? "SOS includes your location when available." : "You can send an SOS without location."}</Text>
             {!locationAllowed && <Action title="Enable SOS location" variant="quiet" disabled={locationLoading} onPress={() => { void enableSosLocation(); }} />}
           </View>
         </>}
-        {status ? <Text accessibilityLiveRegion="polite" selectable style={styles.body}>{status}</Text> : null}
+        {status ? <Text copy accessibilityLiveRegion="polite" selectable style={styles.body}>{status}</Text> : null}
         {localSos && <>
           <Text accessibilityLiveRegion="polite" style={styles.body}>
             {localSos.expired ? "The saved SOS has expired." : Platform.OS === "web"
@@ -542,18 +542,18 @@ export default function Home() {
             setStatus("Automatic retry stopped. Check Alerts for any request that already reached SecureHerAI.");
           }} />}
         </>}
-        {error && !voice ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
+        {error && !voice ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       </Panel>
       {!desktop && guide}
       <Panel style={[desktop && home.side, desktop && !!active && { alignSelf: "flex-start" }]}>
         <View style={styles.row}>
           <IconTile icon="mic-none" />
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
         </View>
-        <Text style={styles.body}>{phrase ? `Say your phrase “${phrase}” after you start listening.` :
+        <Text copy style={styles.body}>{phrase ? `Say your phrase “${phrase}” after you start listening.` :
           "Say your saved SOS phrase after you start listening. You can edit it in Settings."}</Text>
-        <Text style={styles.body}>Listening lasts up to 30 seconds on this screen. Practice checks your phrase without sending an alert.</Text>
-        {listening ? <Text style={styles.label} accessibilityLiveRegion="polite">{recording ? "Listening now" : "Checking the last clip"}</Text> : null}
+        <Text copy style={styles.body}>Listening lasts up to 30 seconds on this screen. Practice checks your phrase without sending an alert.</Text>
+        {listening ? <Text copy style={styles.label} accessibilityLiveRegion="polite">{recording ? "Listening now" : "Checking the last clip"}</Text> : null}
         <View style={[styles.row, desktop && { marginTop: "auto" }]}>
         <Action title={listening ? "Cancel listening" : "Start listening"}
           icon={listening ? "stop" : "mic"} primary style={home.listen}
@@ -567,14 +567,14 @@ export default function Home() {
           }} />
         <Action title="Practice phrase" style={home.listen} disabled={busy || listening} onPress={() => { void listen(true); }} />
         </View>
-        {practiceResult && voice ? <Text accessibilityLiveRegion="polite" style={styles.body}>{practiceResult}</Text> : null}
-        {error && voice ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
+        {practiceResult && voice ? <Text copy accessibilityLiveRegion="polite" style={styles.body}>{practiceResult}</Text> : null}
+        {error && voice ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       </Panel>
     </View>
     {desktop && guide}
     <TripCard />
     <View style={home.shortcuts}>
-      <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Quick actions</Text>
+      <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Quick actions</Text>
       <View style={home.shortcutGrid}>
         <Shortcut title="Share location" detail="Send a location link" icon="share" disabled={locationLoading} onPress={() => { void shareLocation(); }} />
         <Shortcut title="Trusted contacts" detail="Manage your safety contacts" icon="people-outline" onPress={() => router.push("/(tabs)/contacts")} />
@@ -593,8 +593,8 @@ function Shortcut({ title, detail, icon, onPress, disabled }: {
     onPress={onPress} disabled={disabled} style={({ pressed }) => [home.shortcut, pressed && styles.pressed, disabled && styles.disabled]}>
     <IconTile icon={icon} />
     <View style={home.shortcutText}>
-      <Text style={styles.label}>{title}</Text>
-      <Text style={home.detail}>{detail}</Text>
+      <Text copy style={styles.label}>{title}</Text>
+      <Text copy style={home.detail}>{detail}</Text>
     </View>
     <MaterialIcons name="chevron-right" color={palette.muted} size={18} />
   </Pressable>;

@@ -1,4 +1,4 @@
-import { TextInput, View } from "react-native";
+import { TextInput, View } from "../display/Primitives";
 import { Action, Panel, palette, styles, useDesktopWeb } from "./SafetyUI";
 
 interface PageControlBarProps {

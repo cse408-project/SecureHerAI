@@ -1,10 +1,6 @@
+import { View, Text, TextInput } from "../display/Primitives";
 import React from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-} from "react-native";
+import { TouchableOpacity } from "react-native";
 
 interface ResponderFieldsProps {
   formData: {

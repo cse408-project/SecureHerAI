@@ -1,7 +1,8 @@
+import { Pressable, ScrollView, Text, View, MaterialIcons, SafeAreaView } from "../../display/Primitives";
+import { DisplayControls } from "../../display/Preferences";
 import { useRef, useState, type ComponentRef } from "react";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Linking, StyleSheet, useWindowDimensions } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Action, palette, useDesktopWeb } from "../../components/SafetyUI";
@@ -33,7 +34,7 @@ function ExternalLink({ label, url, person }: { label: string; url: string; pers
   return <Pressable accessibilityRole="link" accessibilityLabel={person ? person + " on " + label : label}
     onPress={() => void Linking.openURL(url)} style={s.external}>
     <Ionicons aria-hidden name={label === "LinkedIn" ? "logo-linkedin" : "logo-github"} size={18} color={palette.accent} />
-    <Text style={s.link}>{label}</Text>
+    <Text copy style={s.link}>{label}</Text>
   </Pressable>;
 }
 
@@ -53,14 +54,15 @@ export default function Welcome() {
       <View style={[s.wrap, s.header]}>
         <View style={s.brand}>
           <Image source={require("../../assets/images/secureherai_logo.png")} resizeMode="contain" style={s.logo} />
-          <Text style={s.wordmark}>SecureHerAI</Text>
+          <Text copy style={s.wordmark}>SecureHerAI</Text>
         </View>
-        <View style={s.nav}>
+        <View style={[s.nav, width < 425 && { flexGrow: 1, justifyContent: "space-between" }]}>
           {desktop && <>
             <Action title="How it works" variant="quiet" onPress={() => go("steps")} />
             <Action title="Quick guide" variant="quiet" onPress={() => go("guide")} />
             <Action title="For responders" variant="quiet" onPress={() => go("responders")} />
           </>}
+          <DisplayControls />
           <Action title="Sign in" primary onPress={signIn} />
         </View>
       </View>
@@ -77,22 +79,22 @@ export default function Welcome() {
           <View style={[s.copy, desktop && { width: "60%" }]}>
             <View style={s.kicker}>
               <MaterialIcons name="location-on" color="#ff94b2" size={18} />
-              <Text style={s.eyebrow}>PERSONAL SAFETY IN BANGLADESH</Text>
+              <Text copy style={s.eyebrow}>PERSONAL SAFETY IN BANGLADESH</Text>
             </View>
-            <Text accessibilityRole="header" aria-level={1} style={[s.title, { fontSize: size, lineHeight: Math.round(size * 1.1) }]}>
-              Your safety circle,{"\n"}<Text style={s.highlight}>wherever you go.</Text>
+            <Text copy accessibilityRole="header" aria-level={1} style={[s.title, { fontSize: size, lineHeight: Math.round(size * 1.1) }]}>
+              Your safety circle,{"\n"}<Text copy style={s.highlight}>wherever you go.</Text>
             </Text>
-            <Text style={[s.intro, desktop && { fontSize: 20, lineHeight: 30 }]}>
+            <Text copy style={[s.intro, desktop && { fontSize: 20, lineHeight: 30 }]}>
               Keep trusted people close, check your route and reach out for help with a single SOS.
             </Text>
             <View style={[s.actions, desktop && { flexDirection: "row" }]}>
               <Pressable accessibilityRole="button" accessibilityLabel="Create an account" onPress={register}
                 style={({ pressed }) => [s.cta, pressed && { opacity: 0.85 }]}>
-                <Text style={s.ctaText}>Create an account</Text>
+                <Text copy style={s.ctaText}>Create an account</Text>
                 <MaterialIcons name="arrow-forward" size={21} color={palette.dark} />
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="How it works" onPress={() => go("steps")} style={s.explore}>
-                <Text style={s.exploreText}>How it works</Text>
+                <Text copy style={s.exploreText}>How it works</Text>
                 <MaterialIcons aria-hidden name="arrow-downward" size={18} color={palette.paper} />
               </Pressable>
             </View>
@@ -100,13 +102,13 @@ export default function Welcome() {
         </View>
       </View>
       <View onLayout={e => { sections.current.steps = e.nativeEvent.layout.y; }} style={[s.wrap, s.details]}>
-        <Text accessibilityRole="header" aria-level={2} style={s.heading}>How it works</Text>
+        <Text copy accessibilityRole="header" aria-level={2} style={s.heading}>How it works</Text>
         <View style={[s.steps, desktop && { flexDirection: "row" }]}>
           {steps.map(step => <View key={step.title} style={[s.step, desktop && { flex: 1 }]}>
             <View style={s.tile}><MaterialIcons name={step.icon} color={palette.accent} size={24} /></View>
             <View style={s.stepCopy}>
-              <Text style={s.stepTitle}>{step.title}</Text>
-              <Text style={s.body}>{step.body}</Text>
+              <Text copy style={s.stepTitle}>{step.title}</Text>
+              <Text copy style={s.body}>{step.body}</Text>
             </View>
           </View>)}
         </View>
@@ -114,34 +116,34 @@ export default function Welcome() {
       <View onLayout={e => { sections.current.responders = e.nativeEvent.layout.y; }} style={s.band}>
         <View style={[s.wrap, s.responders, desktop && { flexDirection: "row", alignItems: "center" }]}>
           <View style={[s.stepCopy, desktop && { flex: 1 }]}>
-            <Text accessibilityRole="header" aria-level={2} style={s.heading}>For responders</Text>
-            <Text style={s.body}>Work in emergency services? Create an account, then apply for responder access in Settings. Once approved, you can set your duty status and respond to nearby requests.</Text>
+            <Text copy accessibilityRole="header" aria-level={2} style={s.heading}>For responders</Text>
+            <Text copy style={s.body}>Work in emergency services? Create an account, then apply for responder access in Settings. Once approved, you can set your duty status and respond to nearby requests.</Text>
           </View>
           <Action title="Sign in to your account" icon="arrow-forward" primary onPress={signIn} />
         </View>
       </View>
       <View onLayout={e => { sections.current.guide = e.nativeEvent.layout.y; }} style={[s.wrap, s.details]}>
-        <Text accessibilityRole="header" aria-level={2} style={s.heading}>Quick guide</Text>
+        <Text copy accessibilityRole="header" aria-level={2} style={s.heading}>Quick guide</Text>
         <View>{guide.map(([question, answer], index) => <View key={question} style={s.question}>
           <Pressable accessibilityRole="button" accessibilityLabel={question} accessibilityState={{ expanded: open===index }}
             style={s.toggle} onPress={() => setOpen(open===index ? undefined : index)}>
-            <Text style={[s.stepTitle,{flex:1}]}>{question}</Text>
+            <Text copy style={[s.stepTitle,{flex:1}]}>{question}</Text>
             <MaterialIcons aria-hidden name={open===index ? "remove" : "add"} size={22} color={palette.accent} />
           </Pressable>
-          {open===index && <Text style={[s.body,{maxWidth:780,paddingBottom:18}]}>{answer}</Text>}
+          {open===index && <Text copy style={[s.body,{maxWidth:780,paddingBottom:18}]}>{answer}</Text>}
         </View>)}</View>
       </View>
       <View style={s.band}>
         <View style={[s.wrap,s.details]}>
           <View style={s.teamHeader}>
-            <Text accessibilityRole="header" aria-level={2} style={s.heading}>Contributors</Text>
+            <Text copy accessibilityRole="header" aria-level={2} style={s.heading}>Contributors</Text>
             <ExternalLink label="Project on GitHub" url="https://github.com/Arimotokika/SecureHerAI" />
           </View>
           <View style={[s.steps,desktop && {flexDirection:"row"}]}>{team.map(([name,github,linkedin],i) =>
             <View key={github} style={desktop && {flex:1}}>
               <View style={s.nameRow}>
                 <Text style={s.stepTitle}>{name}</Text>
-                {i===0 && <Text style={s.lead}>Lead</Text>}
+                {i===0 && <Text copy style={s.lead}>Lead</Text>}
               </View>
               <View style={s.nav}>
                 <ExternalLink label="GitHub" person={name} url={"https://github.com/"+github} />
@@ -168,7 +170,7 @@ const s = StyleSheet.create({
   brand: { flexDirection: "row", gap: 7, alignItems: "center" },
   logo: { width: 36, height: 36 },
   wordmark: { fontSize: 20, fontWeight: "900", letterSpacing: -0.7, color: palette.ink },
-  nav: { flexDirection: "row", gap: 18, alignItems: "center" },
+  nav: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
   hero: { backgroundColor: palette.dark, overflow: "hidden" },
   city: { position: "absolute", right: 0, top: 0, bottom: 0, width: "64%" },
   image: { width: "100%", height: "100%" },
@@ -181,7 +183,7 @@ const s = StyleSheet.create({
   highlight: { color: "#ff9cba" },
   intro: { maxWidth: 480, fontSize: 17, lineHeight: 25, color: "#eee7fa" },
   actions: { marginTop: 8, gap: 10 },
-  cta: { backgroundColor: palette.paper, paddingHorizontal: 22, minHeight: 54, borderRadius: 12, flexDirection: "row", gap: 14, justifyContent: "center", alignItems: "center" },
+  cta: { backgroundColor: "#faf8ff", paddingHorizontal: 22, minHeight: 54, borderRadius: 12, flexDirection: "row", gap: 14, justifyContent: "center", alignItems: "center" },
   ctaText: { color: palette.dark, fontWeight: "800", fontSize: 16, flexShrink: 1 },
   explore: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16, minHeight: 44 },
   exploreText: { color: palette.paper, fontWeight: "600", fontSize: 16 },

@@ -1,6 +1,7 @@
+import { Text, View } from "../display/Primitives";
 import { useRefreshOnFocus } from "../components/useRefreshOnFocus";
 import { useCallback, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Action, Dialog, Field, PageTitle, Panel, palette, SafetyScreen, styles, useDesktopWeb } from "../components/SafetyUI";
 import { useAuth } from "../context/AuthContext";
@@ -96,7 +97,7 @@ export default function Archive() {
     <PageTitle title="District history" description="Explore news coverage by district and year."
       action={<Action title="Back" icon="arrow-back" onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/reports")} />} />
     <Panel>
-      <Text style={styles.body}>These summaries reflect news coverage. They do not affect trip alerts. A missing district can mean too little data.</Text>
+      <Text copy style={styles.body}>These summaries reflect news coverage. They do not affect trip alerts. A missing district can mean too little data.</Text>
       <View style={styles.row}>
         <Action title={sources ? "Hide sources" : "About the counts"} icon={sources ? "expand-less" : "expand-more"}
           selected={sources} onPress={() => setSources(value => !value)} />
@@ -105,9 +106,9 @@ export default function Archive() {
           onPress={() => { setPage(0); setNotice(""); setReview(!review); }} />}
       </View>
       {sources && <>
-      <Text style={styles.body}>From 2025, annual totals count distinct crime articles naming a district in The Daily Star index. Updated monthly. Several articles may cover the same incident.</Text>
-      <Text style={styles.body}>The 2020-2024 summaries cover news reports of sexual violence from Mendeley Data, adapted from 883 records by MD Selim Reza, Rakib Mia, Abid Khan and Tapon Paul.</Text>
-      <Text style={styles.body}>The sources measure different things. Counts below five are hidden.</Text>
+      <Text copy style={styles.body}>From 2025, annual totals count distinct crime articles naming a district in The Daily Star index. Updated monthly. Several articles may cover the same incident.</Text>
+      <Text copy style={styles.body}>The 2020-2024 summaries cover news reports of sexual violence from Mendeley Data, adapted from 883 records by MD Selim Reza, Rakib Mia, Abid Khan and Tapon Paul.</Text>
+      <Text copy style={styles.body}>The sources measure different things. Counts below five are hidden.</Text>
       <View style={styles.row}>
         <Action title="The Daily Star index" icon="open-in-new" onPress={() => void Linking.openURL("https://www.thedailystar.net/sitemap.xml")} />
         <Action title="Mendeley Data" icon="open-in-new" onPress={() => { void Linking.openURL("https://doi.org/10.17632/7pmk97ffcs.1"); }} />
@@ -116,8 +117,8 @@ export default function Archive() {
       </>}
     </Panel>
     {admin && <Panel>
-      <Text style={styles.heading}>Editorial review</Text>
-      <Text style={styles.body}>Stage the packaged dataset, then check the district, time period and count before publishing each summary. Importing unchanged records preserves existing decisions.</Text>
+      <Text copy style={styles.heading}>Editorial review</Text>
+      <Text copy style={styles.body}>Stage the packaged dataset, then check the district, time period and count before publishing each summary. Importing unchanged records preserves existing decisions.</Text>
       <View style={styles.row}>
         <Action title="Stage dataset" icon="inventory-2" primary disabled={busy || pending}
           onPress={() => { void change("/admin/archive/import","POST","Dataset staged."); }} />
@@ -125,29 +126,29 @@ export default function Archive() {
       </View>
     </Panel>}
     {!!(report) && <Panel>
-      <Text style={styles.heading}>{linked ? "Linked to " + title(linked) : "Choose a district summary"}</Text>
-      <Text style={styles.body}>This reference is private to your report. Linking it does not share the report or add to the historical count.</Text>
+      <Text copy style={styles.heading}>{linked ? "Linked to " + title(linked) : "Choose a district summary"}</Text>
+      <Text copy style={styles.body}>This reference is private to your report. Linking it does not share the report or add to the historical count.</Text>
       {linked && <Action title="Unlink summary" disabled={busy} onPress={() => { void change(reportPath,"DELETE","Reference removed."); }} />}
     </Panel>}
     <View style={{ gap: 12 }}>
       <Field label="Search districts" value={search} onChangeText={text => { setSearch(text); setPage(0); }} />
       <View style={styles.row}>{periods.map(p => <Action key={p} title={p} selected={period===p}
         onPress={() => { setPeriod(p); setPage(0); }} />)}</View>
-      {pending ? <Text style={styles.body}>Loading summaries...</Text> :
-        <Text style={styles.label}>{filtered.length ? (first+1)+" to "+Math.min(first+limit,filtered.length)+" of "+filtered.length+" summaries" :
+      {pending ? <Text copy style={styles.body}>Loading summaries...</Text> :
+        <Text copy style={styles.label}>{filtered.length ? (first+1)+" to "+Math.min(first+limit,filtered.length)+" of "+filtered.length+" summaries" :
           entries.length ? "No matching summaries." : admin ? "Stage the dataset to start review." : "No district summaries have been published yet."}</Text>}
-      {!!(notice) && <Text accessibilityLiveRegion="polite" style={styles.label}>{notice}</Text>}
-      {!!(error && !current) && <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
+      {!!(notice) && <Text copy accessibilityLiveRegion="polite" style={styles.label}>{notice}</Text>}
+      {!!(error && !current) && <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
     </View>
     <View style={{ flexDirection:"row",flexWrap:"wrap",gap:16 }}>
       {filtered.slice(first,first+limit).map(item => <Panel key={item.id} style={{ flexBasis: desktop ? "31%" : "100%", flexGrow:1 }}>
         <Text style={styles.heading}>{item.district}</Text>
-        <Text style={styles.label}>{item.period} / {item.records} {item.period.length===4 ? "crime articles" : "historical records"}</Text>
+        <Text copy style={styles.label}>{item.period} / {item.records} {item.period.length===4 ? "crime articles" : "historical records"}</Text>
         <View style={{ backgroundColor:palette.pale,height:8,borderRadius:4 }}>
           <View style={{ backgroundColor:palette.accent,height:8,borderRadius:4,width:(100*item.records/max+"%") as `${number}%` }} />
         </View>
         {admin && <Text style={styles.body}>{item.state} / {item.feedback?.length ?? 0} corrections</Text>}
-        {!!(item.reviewedAt) && <Text style={styles.body}>Updated {new Date(item.reviewedAt).toLocaleDateString()}</Text>}
+        {!!(item.reviewedAt) && <Text copy style={styles.body}>Updated {new Date(item.reviewedAt).toLocaleDateString()}</Text>}
         <View style={styles.row}>
           {!!(report) && <Action title={linked?.id===item.id ? "Linked" : "Link summary"} primary disabled={busy || linked?.id===item.id}
             onPress={() => { void change(reportPath+"/"+item.id,"PUT","Reference saved."); }} />}
@@ -164,16 +165,16 @@ export default function Archive() {
       {current && <>
         <Text style={styles.heading}>{title(current)}</Text>
         {mode === "Suggest a correction" ? <>
-          <Text style={styles.body}>Only administrators can read your note. Leave out names, addresses and other personal details.</Text>
+          <Text copy style={styles.body}>Only administrators can read your note. Leave out names, addresses and other personal details.</Text>
           <Field label="Correction" multiline maxLength={500} value={input} onChangeText={setInput} />
           <Action title="Send correction" primary disabled={busy || !input.trim()} onPress={() => {
             void change("/archive/"+current.id+"/feedback","POST","Correction sent privately.",{ note:input.trim() });
           }} />
         </> : mode === "Remove summary" ? <>
-          <Text style={styles.body}>This permanently hides the summary, clears feedback and unlinks reports. Reimporting will keep it hidden.</Text>
+          <Text copy style={styles.body}>This permanently hides the summary, clears feedback and unlinks reports. Reimporting will keep it hidden.</Text>
           <Action title="Confirm removal" variant="danger" disabled={busy} onPress={() => decision("REMOVED")} />
         </> : <>
-          <Text style={styles.body}>Original aggregate: {current.sourceCount} records. Check the source and privacy threshold before publication.</Text>
+          <Text copy style={styles.body}>Original aggregate: {current.sourceCount} records. Check the source and privacy threshold before publication.</Text>
           {current.feedback?.map((note,i) => <Text key={i} style={styles.body}>{note}</Text>)}
           {!!current.feedback?.length && <Action title="Resolve corrections" disabled={busy}
             onPress={() => { void change("/admin/archive/"+current.id+"/feedback","DELETE","Corrections resolved."); }} />}
@@ -185,7 +186,7 @@ export default function Archive() {
             <Action title="Remove" disabled={busy} onPress={() => setMode("Remove summary")} />
           </View>
         </>}
-        {!!(error) && <Text style={styles.error}>{error}</Text>}
+        {!!(error) && <Text copy style={styles.error}>{error}</Text>}
         <Action title="Cancel" disabled={busy} onPress={() => setCurrent(undefined)} />
       </>}
     </Dialog>

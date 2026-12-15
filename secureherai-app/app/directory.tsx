@@ -1,6 +1,6 @@
+import { Text, View } from "../display/Primitives";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { AccountRole, roleName } from "../components/AccountRole";
 import { WorkPin } from "../components/Workplace";
 import MediaImage from "../components/MediaImage";
@@ -32,7 +32,7 @@ const readable = (value?: string) => value?.toLowerCase().replaceAll("_", " ");
 
 function Info({ label, value }: { label: string; value?: string | number }) {
   if (value == null || value === "") return null;
-  return <View style={{ gap: 2 }}><Text style={styles.label}>{label}</Text><Text selectable style={styles.body}>{value}</Text></View>;
+  return <View style={{ gap: 2 }}><Text copy style={styles.label}>{label}</Text><Text selectable style={styles.body}>{value}</Text></View>;
 }
 
 function AccountDetails({ data }: { data: Details }) {
@@ -42,11 +42,11 @@ function AccountDetails({ data }: { data: Details }) {
       <View style={styles.row}>
         <AccountRole role={data.role} />
         {data.generated && <GeneratedFlag />}
-        <Text style={styles.label}>{!data.enabled ? "Disabled" : !data.unlocked ? "Locked" : "Enabled"}</Text>
+        <Text copy style={styles.label}>{!data.enabled ? "Disabled" : !data.unlocked ? "Locked" : "Enabled"}</Text>
       </View>
       {!!data.profilePicture && <MediaImage source={{ uri: data.profilePicture }} style={{ width: 84, height: 84, borderRadius: 12 }} />}
       <Text selectable style={styles.body}>{data.email}</Text>
-      {data.verified ? <ConfirmedStatus label="Email verified" /> : <Text style={styles.body}>Email unverified</Text>}
+      {data.verified ? <ConfirmedStatus label="Email verified" /> : <Text copy style={styles.body}>Email unverified</Text>}
       <VerificationBadges {...data} />
       <Info label="Phone" value={data.phone} />
       <Info label="Date of birth" value={data.dob} />
@@ -56,14 +56,14 @@ function AccountDetails({ data }: { data: Details }) {
         <Info label="Workplace" value={data.workplace} />
         <WorkPin latitude={data.workLatitude} longitude={data.workLongitude} address={data.workplace} />
       </>}
-      <Text style={styles.heading}>Activity</Text>
+      <Text copy style={styles.heading}>Activity</Text>
       <Text style={styles.body}>{data.alerts} SOS alerts · {data.reports} named reports · {data.contacts} trusted contacts</Text>
       {!!data.service && <Text style={styles.body}>{data.responses} accepted requests</Text>}
     </Panel>
     {!!(data.service || data.application) && <Panel style={desktop ? { flex: 1 } : { width: "100%" }}>
-      <Text style={styles.heading}>{data.service ? "Responder details" : "Responder application"}</Text>
+      <Text copy style={styles.heading}>{data.service ? "Responder details" : "Responder application"}</Text>
       {!!data.service && <>
-        <Text style={styles.label}>{data.service} · {data.active ? readable(data.status) : "Inactive"}</Text>
+        <Text copy style={styles.label}>{data.service} · {data.active ? readable(data.status) : "Inactive"}</Text>
         <Info label="Duty updated" value={day(data.statusUpdated)} />
         <Info label="Badge or staff ID" value={data.badge} />
         <Info label="Station or branch" value={data.branch} />
@@ -129,11 +129,11 @@ export default function Directory() {
             onPress={() => { setPage(0); setRole(filter); }} />)}
       </View>
     </Panel>}
-    {error ? <View style={styles.row}><Text style={styles.error}>Couldn’t load account information.</Text>
-      <Action title="Retry" onPress={refresh} /></View> : !details && !results ? <Text style={styles.body}>Loading…</Text> : null}
+    {error ? <View style={styles.row}><Text copy style={styles.error}>Couldn’t load account information.</Text>
+      <Action title="Retry" onPress={refresh} /></View> : !details && !results ? <Text copy style={styles.body}>Loading…</Text> : null}
     {!!id && details && <AccountDetails data={details} />}
     {!id && results && <Panel>
-      {results.accounts.length === 0 && <Text style={styles.body}>No matching accounts.</Text>}
+      {results.accounts.length === 0 && <Text copy style={styles.body}>No matching accounts.</Text>}
       {results.accounts.map(member => <View key={member.id} style={styles.row}>
         <View style={{ flex: 1, minWidth: 150, gap: 4 }}>
           <View style={styles.row}><Text style={styles.label}>{member.fullName}</Text>{member.generated && <GeneratedFlag />}</View>
@@ -145,7 +145,7 @@ export default function Directory() {
       </View>)}
       {(page > 0 || results.hasMore) && <View style={styles.row}>
         <Action title="Previous" disabled={page === 0} onPress={() => setPage(page - 1)} />
-        <Text style={styles.body}>Page {page + 1}</Text>
+        <Text copy style={styles.body}>Page {page + 1}</Text>
         <Action title="Next" disabled={!results.hasMore} onPress={() => setPage(page + 1)} />
       </View>}
     </Panel>}

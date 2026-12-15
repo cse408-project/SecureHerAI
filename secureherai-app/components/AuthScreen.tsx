@@ -1,8 +1,9 @@
+import { Pressable, ScrollView, Text, View, SafeAreaView } from "../display/Primitives";
+import { DisplayControls } from "../display/Preferences";
 import { router } from "expo-router";
 import type { PropsWithChildren } from "react";
 import { LinearGradient } from "expo-linear-gradient";
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, ImageBackground, StyleSheet } from "react-native";
 import { palette, styles, useDesktopWeb } from "./SafetyUI";
 
 export default function AuthScreen({ title, description, children }: PropsWithChildren<{ title: string; description?: string }>) {
@@ -11,22 +12,25 @@ export default function AuthScreen({ title, description, children }: PropsWithCh
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[auth.scroll, desktop && auth.desktopScroll]}>
       <View style={auth.frame}>
         <View style={auth.column}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
           <Pressable accessibilityRole="link" accessibilityLabel="SecureHerAI home" onPress={() => router.dismissTo("/(auth)")} style={auth.brand}>
             <Image source={require("../assets/images/secureherai_logo.png")} style={auth.mark} resizeMode="contain" />
-            <Text style={auth.wordmark}>SecureHerAI</Text>
+            <Text copy style={auth.wordmark}>SecureHerAI</Text>
           </Pressable>
+          <DisplayControls />
+          </View>
           <View style={auth.form}>
             <View style={auth.intro}>
-              <Text accessibilityRole="header" aria-level={1} style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
-              {description ? <Text style={styles.body}>{description}</Text> : null}
+              <Text copy accessibilityRole="header" aria-level={1} style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
+              {description ? <Text copy style={styles.body}>{description}</Text> : null}
             </View>
             {children}
           </View>
         </View>
         {desktop ? <ImageBackground source={require("../assets/images/dhaka-illustration.jpg")} style={auth.art}>
           <LinearGradient colors={["transparent", "#160b29ef"]} locations={[0.35, 1]} style={auth.artCaption}>
-            <Text style={auth.artTitle}>Safety tools for Bangladesh</Text>
-            <Text style={auth.artBody}>Send SOS alerts, reach trusted contacts, and manage incident reports.</Text>
+            <Text copy style={auth.artTitle}>Safety tools for Bangladesh</Text>
+            <Text copy style={auth.artBody}>Send SOS alerts, reach trusted contacts, and manage incident reports.</Text>
           </LinearGradient>
         </ImageBackground> : null}
       </View>

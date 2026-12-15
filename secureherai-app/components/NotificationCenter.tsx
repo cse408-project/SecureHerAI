@@ -1,9 +1,9 @@
+import { MaterialIcons, Pressable, ScrollView, Text, View, SafeAreaView } from "../display/Primitives";
+import { DisplayControls } from "../display/Preferences";
 import { demo } from "../services/demo";
-import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useEffectEvent, useState } from "react";
-import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Linking, Modal, Platform, StyleSheet } from "react-native";
 import { emergencyNumber } from "../constants/emergency";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
@@ -40,7 +40,8 @@ function useLiveNotices() {
 export function MobileHeader() {
   return <SafeAreaView edges={["top", "left", "right"]} style={local.header}>
     <Image source={require("../assets/images/secureherai_logo.png")} style={{ width: 30, height: 30 }} resizeMode="contain" />
-    <Text style={[styles.label, { flex: 1, fontSize: 17 }]}>SecureHerAI</Text>
+    <Text copy style={[styles.label, { flex: 1, fontSize: 17 }]}>SecureHerAI</Text>
+    <DisplayControls />
     <NotificationBell />
   </SafeAreaView>;
 }
@@ -61,7 +62,7 @@ export function NotificationBell() {
         {desktop && <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />}
         <SafeAreaView accessibilityViewIsModal style={desktop ? local.dropdown : local.full}>
           <View style={[styles.row, { justifyContent: "space-between" }]}>
-            <Text accessibilityRole="header" style={styles.heading}>Notifications</Text>
+            <Text copy accessibilityRole="header" style={styles.heading}>Notifications</Text>
             <Pressable accessibilityLabel="Close notifications" accessibilityRole="button" style={local.icon} onPress={close}>
               <MaterialIcons name="close" color={palette.ink} size={24} />
             </Pressable>
@@ -181,10 +182,10 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
       {count > 0 && !onlyNearby && <Action title="Mark all as read" variant="quiet" icon="done-all" onPress={() => void mark()} />}
     </View>
     {inbox.syncFailed && <View style={styles.row}>
-      <Text style={styles.body} accessibilityLiveRegion="polite">Updates paused. Notifications may be out of date.</Text>
+      <Text copy style={styles.body} accessibilityLiveRegion="polite">Updates paused. Notifications may be out of date.</Text>
       <Action title="Retry updates" icon="refresh" onPress={() => { void inbox.refreshNotificationCount(); refresh(); }} />
     </View>}
-    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    {!!error && <Text copy accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!!showTrip && !!warning && <View style={[local.item, { backgroundColor: level === "RED" ? palette.dangerPale : "#fff5d8" }]}>
       <Text style={styles.label}>{activityLabel(level, generated)} near you</Text>
       <Action title="Open safety map" icon="map" onPress={() => {
@@ -194,8 +195,8 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
       }} />
     </View>}
     {nearby.map(n => <View key={n.id} style={[local.item, { backgroundColor: palette.dangerPale }]}>
-      <Text style={styles.label}>{inbox.seen.includes(n.id) ? "Nearby SOS" : "New nearby SOS"}</Text>
-      <Text style={styles.body}>Approximate area only. Expires at {new Date(n.expiresAt).toLocaleTimeString()}.</Text>
+      <Text copy style={styles.label}>{inbox.seen.includes(n.id) ? "Nearby SOS" : "New nearby SOS"}</Text>
+      <Text copy style={styles.body}>Approximate area only. Expires at {new Date(n.expiresAt).toLocaleTimeString()}.</Text>
       <View style={styles.row}>
         <Action title="View area" onPress={() => void showArea(n.id)} />
         <Action disabled={demo} title={"Call " + emergencyNumber} icon="call" onPress={() => void Linking.openURL("tel:" + emergencyNumber).catch(() => setError("Open your phone to call " + emergencyNumber + "."))} />
@@ -209,9 +210,9 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
       <Text style={{ color: palette.muted, fontSize: 13 }}>{new Date(row.createdAt).toLocaleString()}</Text>
     </Pressable>)}
     {inbox.syncFailed ? null : failed ? <Action title="Couldn't load notifications. Retry" onPress={refresh} />
-      : !onlyNearby && !rows ? <Text style={styles.body}>Loading notifications…</Text>
+      : !onlyNearby && !rows ? <Text copy style={styles.body}>Loading notifications…</Text>
       : !nearby.length && !showTrip && (onlyNearby || !rows?.length) ?
-        <Text style={styles.body}>{onlyNearby ? "No active nearby notices." : unread ? "You're all caught up." : "No notifications yet."}</Text> : null}
+        <Text copy style={styles.body}>{onlyNearby ? "No active nearby notices." : unread ? "You're all caught up." : "No notifications yet."}</Text> : null}
     {!compact && !onlyNearby && total > size && <View style={styles.row}>
       <Action title="Previous" disabled={!page} onPress={() => change(filter, page - 1)} />
       <Text style={styles.body}>{page + 1} of {Math.ceil(total / size)}</Text>

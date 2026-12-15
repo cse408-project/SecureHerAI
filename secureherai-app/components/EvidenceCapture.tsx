@@ -1,5 +1,6 @@
+import { Text, View } from "../display/Primitives";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { AppState, Platform, Text, View } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { AudioModule, RecordingPresets, useAudioRecorder } from "expo-audio";
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
@@ -203,7 +204,7 @@ export default function EvidenceCapture({ onKeep, disabled, startAudio, audioOnl
         {Platform.OS === "web" ? <video ref={video} autoPlay playsInline muted style={{ width: "100%", maxHeight: 300, background: "#161321" }} /> :
           ready && <CameraView ref={camera} mode={mode} facing="back" videoQuality="720p" style={{ height: 280 }} />}
       </>}
-      {recording && <Text style={styles.label} accessibilityLiveRegion="polite">Recording · Stops after {audioOnly ? "5" : "20"} seconds</Text>}
+      {recording && <Text copy style={styles.label} accessibilityLiveRegion="polite">Recording · Stops after {audioOnly ? "5" : "20"} seconds</Text>}
       <View style={styles.row}>
         {recording ? <Action title="Stop recording" icon="stop" primary onPress={() => {
           if (mode === "audio") void stopAudio(run.current);
@@ -223,7 +224,7 @@ export default function EvidenceCapture({ onKeep, disabled, startAudio, audioOnl
       }} />
       <Action title="Discard capture" onPress={close} />
     </View>}
-    {!!(error) && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    {!!(error) && <Text copy accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
     {preview && asset && <AttachmentViewer local={asset} title={asset.fileName} onClose={() => setPreview(false)} />}
   </View>;
 }

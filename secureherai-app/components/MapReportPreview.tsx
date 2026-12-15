@@ -1,5 +1,5 @@
+import { Text, View } from "../display/Primitives";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
 import { router } from "expo-router";
 import type { ReportDetails } from "../types/report";
 import GeneratedFlag from "./GeneratedFlag";
@@ -37,7 +37,7 @@ export default function MapReportPreview({ reportId, type, generated, onZoom }: 
         {report ? <Text style={styles.body}>{new Date(report.incidentTime).toLocaleDateString()} · {incidentLabel(report.status)}</Text> : null}
       </View>
     </View>
-    <Text style={styles.body} numberOfLines={3} accessibilityLiveRegion="polite">
+    <Text copy style={styles.body} numberOfLines={3} accessibilityLiveRegion="polite">
       {report?.description || (failed ? "Summary is unavailable." : "Loading report summary...")}
     </Text>
     <View style={styles.row}>

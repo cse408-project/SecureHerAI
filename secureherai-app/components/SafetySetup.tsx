@@ -1,6 +1,7 @@
+import { digits } from "../display/bangla";
+import { useDisplay } from "../display/Preferences";
+import { Text, View, MaterialIcons } from "../display/Primitives";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import api from "../services/api";
@@ -20,6 +21,7 @@ export type { Setup } from "../utils/readiness";
 const titles = ["Your details", "Emergency contacts and profile", "Safety features"];
 
 export default function SafetySetup({ summary = false }: { summary?: boolean }) {
+  const { bn } = useDisplay();
   const { user } = useAuth();
   const { backgroundReady } = useNotifications();
   const [setup, setSetup] = useState<Setup>();
@@ -53,7 +55,7 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
   }, [summary]));
 
   if (failed) return <View style={styles.row}>
-    <Text style={styles.body}>Safety setup unavailable.</Text>
+    <Text copy style={styles.body}>Safety setup unavailable.</Text>
     <Action title="Retry setup" onPress={refresh} />
   </View>;
   if (!setup) return null;
@@ -94,8 +96,8 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
     <View style={styles.row}>
       <View style={{ flex: 1, minWidth: 190, gap: 6 }}>
         <View style={styles.row}>
-          <Text accessibilityRole="header" style={styles.heading}>Safety readiness</Text>
-          <Text style={[styles.label, { color: palette.accent }]}>{percent}% · {count} of {total}</Text>
+          <Text copy accessibilityRole="header" style={styles.heading}>Safety readiness</Text>
+          <Text style={[styles.label, { color: palette.accent }]}>{bn ? digits(`${percent}% · ${total}টির মধ্যে ${count}টি`) : `${percent}% · ${count} of ${total}`}</Text>
         </View>
         <View accessibilityRole="progressbar" accessibilityLabel="Safety setup" aria-valuemin={0} aria-valuemax={total} aria-valuenow={count}
           style={{ height: 6, backgroundColor: palette.pale, borderRadius: 4 }}>
@@ -106,16 +108,16 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
         : <Action title="Continue setup" icon="arrow-forward" disabled={busy} onPress={() => void changeStep(step || next || 1)} />}
     </View>
     {expanded && <>
-      <Text accessibilityLiveRegion="polite" style={styles.label}>Step {step} of 3 · {titles[step - 1]}</Text>
+      <Text copy accessibilityLiveRegion="polite" style={styles.label}>{bn ? digits(`ধাপ ${step}/3`) : `Step ${step} of 3`} · {titles[step - 1]}</Text>
       <View style={styles.row}>
         {steps[step - 1].map(item => item.done ? <ConfirmedStatus key={item.label} label={item.label} /> :
           <View key={item.label} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
             <MaterialIcons name="radio-button-unchecked" size={18} color={palette.muted} />
-            <Text style={styles.body}>{item.label}</Text>
+            <Text copy style={styles.body}>{item.label}</Text>
           </View>)}
       </View>
       {step === 1 && <>
-        <Text style={styles.body}>Add a callback number and choose Home. Assigned responders can see your details during an SOS.
+        <Text copy style={styles.body}>Add a callback number and choose Home. Assigned responders can see your details during an SOS.
           {!user?.profilePicture ? " A recent photo helps them recognize you." : ""}</Text>
         <View style={styles.row}>
           <Action title="Edit personal details" icon="person" onPress={() => openSettings("profile")} />
@@ -124,7 +126,7 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
         </View>
       </>}
       {step === 2 && <>
-        <Text style={styles.body}>Choose someone you trust. Review your profile even if you leave medical details and National ID blank.</Text>
+        <Text copy style={styles.body}>Choose someone you trust. Review your profile even if you leave medical details and National ID blank.</Text>
         <View style={styles.row}>
           <Action title={setup.hasContact ? "Manage contacts" : "Add trusted contact"} icon="people"
             onPress={() => router.push({ pathname: "/(tabs)/contacts", params: { fromSetup: "1" } })} />
@@ -133,23 +135,23 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
         </View>
       </>}
       {step === 3 && <>
-        <Text style={styles.body}>Confirm SOS to send an alert. Use Cancel SOS on Overview to stop it. Practice your voice phrase before starting a listening session.</Text>
+        <Text copy style={styles.body}>Confirm SOS to send an alert. Use Cancel SOS on Overview to stop it. Practice your voice phrase before starting a listening session.</Text>
         <View style={styles.row}>
           {!demo && <Action title="Notifications and texts" icon="notifications" onPress={() => openSettings("delivery")} />}
           {!demo && (location ? <ConfirmedStatus label="Location allowed" /> :
             <Action title="Allow location" icon="place" onPress={() => void allowLocation()} />)}
           <Action title="Set voice phrase" icon="mic" onPress={() => openSettings("phrase")} />
         </View>
-        {demo && <Text style={styles.body}>This simulation skips device notification and SIM checks.</Text>}
+        {demo && <Text copy style={styles.body}>This simulation skips device notification and SIM checks.</Text>}
       </>}
       <View style={styles.row}>
         {step > 1 && <Action title="Previous" disabled={busy} onPress={() => void changeStep(step - 1)} />}
         <Action title={step === 3 ? "Finish setup" : "Next step"} icon={step === 3 ? "done" : "arrow-forward"}
           primary disabled={busy} onPress={() => void changeStep(step === 3 ? 0 : step + 1)} />
-        <Text style={[styles.body, { flexShrink: 1 }]}>You can use SOS at any time.</Text>
+        <Text copy style={[styles.body, { flexShrink: 1 }]}>You can use SOS at any time.</Text>
       </View>
     </>}
-    {!!message && <Text style={styles.error} accessibilityLiveRegion="polite">{message}</Text>}
+    {!!message && <Text copy style={styles.error} accessibilityLiveRegion="polite">{message}</Text>}
   </Panel>
   {!summary && !expanded && !demo && !phoneReady && <SmsFallbackReminder owner={user?.userId} />}
   </>;

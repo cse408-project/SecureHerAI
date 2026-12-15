@@ -1,5 +1,6 @@
+import { Text, View } from "../../display/Primitives";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Action, Field, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
 import LocationSelectionModal, { type SelectedLocation } from "../../components/LocationSelectionModal";
@@ -70,12 +71,12 @@ export default function EditSavedPlace() {
   return <SafetyScreen>
     <PageTitle title={id ? "Edit saved place" : "Add saved place"}
       action={<Action title="Back" icon="arrow-back" disabled={busy} onPress={() => router.canGoBack() ? router.back() : router.replace("/places/manage")} />} />
-    {loading ? <Text style={styles.body}>Loading saved place...</Text> : null}
-    {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {loading ? <Text copy style={styles.body}>Loading saved place...</Text> : null}
+    {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
     {ready ? <Panel>
       <Field label="Place name" value={name} onChangeText={setName} maxLength={255} editable={!busy} />
       <Field label="Address (optional)" value={address} onChangeText={setAddress} maxLength={255} editable={!busy} />
-      <Text style={styles.label}>Location</Text>
+      <Text copy style={styles.label}>Location</Text>
       {location ? <Text style={styles.body}>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</Text> : null}
       <View style={styles.row}>
         <Action title={location ? "Change location" : "Choose location"} icon="place" disabled={busy} onPress={() => setPicking(true)} />

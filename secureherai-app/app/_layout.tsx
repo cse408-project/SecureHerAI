@@ -1,4 +1,5 @@
 import "react-native-get-random-values";
+import { DisplayProvider, useDisplay } from "../display/Preferences";
 import { demo } from "../services/demo";
 import DemoPanel from "../components/DemoPanel";
 import { Stack } from "expo-router";
@@ -8,10 +9,11 @@ import { AlertProvider } from "../context/AlertContext";
 import { NotificationProvider } from "../context/NotificationContext";
 import { TripProvider } from "../context/TripContext";
 import WorkspaceFrame from "../components/WorkspaceFrame";
-import { palette } from "../components/SafetyUI";
+
 import "./global.css";
 
 function Routes() {
+  const { colors: palette } = useDisplay();
   const { user, isLoading } = useAuth();
   if (isLoading) return <View style={{ flex: 1, justifyContent: "center", backgroundColor: palette.background }}><ActivityIndicator color={palette.accent} /></View>;
 
@@ -43,7 +45,7 @@ function Routes() {
 }
 
 export default function RootLayout() {
-  return <AuthProvider><AlertProvider><NotificationProvider><TripProvider>
+  return <DisplayProvider><AuthProvider><AlertProvider><NotificationProvider><TripProvider>
     {demo ? <DemoPanel><Routes /></DemoPanel> : <Routes />}
-  </TripProvider></NotificationProvider></AlertProvider></AuthProvider>;
+  </TripProvider></NotificationProvider></AlertProvider></AuthProvider></DisplayProvider>;
 }

@@ -1,7 +1,8 @@
+import { Text, View } from "../display/Primitives";
 import { demo } from "../services/demo";
 import { VerificationBadges, type Badges } from "../components/Verification";
 import { useCallback, useRef, useState } from "react";
-import { AppState, Linking, Text, View } from "react-native";
+import { AppState, Linking } from "react-native";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Action, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../components/SafetyUI";
 import MediaImage from "../components/MediaImage";
@@ -20,8 +21,8 @@ type Profile = Badges & {
 function Position({ label, point }: { label: string; point?: Point }) {
   const timestamp = point?.lastUpdate || point?.observedAt || point?.triggeredAt;
   return <View style={{ gap: 4 }}>
-    <Text style={styles.label}>{label}</Text>
-    <Text selectable style={styles.body}>{point?.latitude != null && point.longitude != null
+    <Text copy style={styles.label}>{label}</Text>
+    <Text copy selectable style={styles.body}>{point?.latitude != null && point.longitude != null
       ? [point.latitude, point.longitude].join(", ") : "No location available"}</Text>
     {!!(point?.address) && <Text style={styles.body}>{point.address}</Text>}
     {!!(timestamp) && <Text style={styles.body}>{new Date(timestamp).toLocaleString()}</Text>}
@@ -74,7 +75,7 @@ function AssignedProfile({ alertId }: { alertId: string }) {
   return <SafetyScreen>
     <PageTitle title="Emergency profile" description="Only available during this assignment. Access is recorded."
       action={<Action title="Back" icon="arrow-back" onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/settings")} />} />
-    {!profile && !error && <Text style={styles.body}>Loading emergency profile…</Text>}
+    {!profile && !error && <Text copy style={styles.body}>Loading emergency profile…</Text>}
     {!!(!profile && error) && <Action title="Try again" onPress={() => { void load(); }} />}
     {profile && <View style={{ gap: 16, flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch" }}>
       <View style={{ gap: 16, flex: desktop ? 1 : undefined }}>
@@ -86,7 +87,7 @@ function AssignedProfile({ alertId }: { alertId: string }) {
           {!!(profile.phone) && <Action disabled={demo} title="Call person" icon="phone" onPress={() => { void Linking.openURL("tel:" + profile.phone); }} />}
         </Panel>
         <Panel>
-          <Text style={styles.heading}>SOS locations</Text>
+          <Text copy style={styles.heading}>SOS locations</Text>
           <Position label="Initial SOS location" point={profile.trigger} />
           <Position label="Latest shared location" point={profile.current} />
           <Action title="Refresh details" icon="refresh" onPress={() => { void load(); }} />
@@ -94,12 +95,12 @@ function AssignedProfile({ alertId }: { alertId: string }) {
       </View>
       <View style={{ gap: 16, flex: desktop ? 1.4 : undefined }}>
         <Panel>
-          <Text style={styles.heading}>Medical and identity details</Text>
-          <Text selectable style={styles.body}>Blood group · {profile.bloodGroup || "Unknown"}</Text>
-          <Text selectable style={styles.body}>Allergies · {profile.allergies || "Not provided"}</Text>
-          <Text selectable style={styles.body}>Medical notes · {profile.medicalNotes || "Not provided"}</Text>
+          <Text copy style={styles.heading}>Medical and identity details</Text>
+          <Text copy selectable style={styles.body}>Blood group · {profile.bloodGroup || "Unknown"}</Text>
+          <Text copy selectable style={styles.body}>Allergies · {profile.allergies || "Not provided"}</Text>
+          <Text copy selectable style={styles.body}>Medical notes · {profile.medicalNotes || "Not provided"}</Text>
           {!!(profile.nidSuffix) && <>
-            <Text style={styles.body}>NID · {profile.nid || "•••• " + profile.nidSuffix}</Text>
+            <Text copy style={styles.body}>NID · {profile.nid || "•••• " + profile.nidSuffix}</Text>
             <Action title={profile.nid ? "Hide NID" : "Reveal NID"} onPress={() => {
               if (profile.nid) setProfile({ ...profile, nid: undefined });
               else void load(true);
@@ -107,8 +108,8 @@ function AssignedProfile({ alertId }: { alertId: string }) {
           </>}
         </Panel>
         <Panel>
-          <Text style={styles.heading}>Trusted contacts</Text>
-          {!profile.contacts?.length && <Text style={styles.body}>No contacts added.</Text>}
+          <Text copy style={styles.heading}>Trusted contacts</Text>
+          {!profile.contacts?.length && <Text copy style={styles.body}>No contacts added.</Text>}
           {profile.contacts?.map(contact => <View key={contact.phone} style={{ gap: 5 }}>
             <Text style={styles.label}>{contact.name} · {contact.relationship}</Text>
             {!!(contact.email) && <Text selectable style={styles.body}>{contact.email}</Text>}
@@ -116,12 +117,12 @@ function AssignedProfile({ alertId }: { alertId: string }) {
           </View>)}
         </Panel>
         <Panel>
-          <Text style={styles.heading}>Saved places</Text>
-          {!profile.places?.length && <Text style={styles.body}>No saved places.</Text>}
+          <Text copy style={styles.heading}>Saved places</Text>
+          {!profile.places?.length && <Text copy style={styles.body}>No saved places.</Text>}
           {profile.places?.map((place, index) => <Position key={index} label={(place.home ? "Home · " : "") + place.name} point={place} />)}
         </Panel>
       </View>
     </View>}
-    {!!(error) && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    {!!(error) && <Text copy accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
   </SafetyScreen>;
 }

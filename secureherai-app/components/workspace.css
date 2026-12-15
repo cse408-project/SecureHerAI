@@ -106,3 +106,12 @@
   .workspace-nav a { padding-inline: 5px; }
   .workspace-account { gap: 4px; }
 }
+
+@media (min-width: 960px) and (max-width: 1200px) {
+  .workspace-header-inner { gap: 8px; padding-inline: 14px; }
+  .workspace-nav a { padding-inline: 6px; gap: 5px; }
+  .workspace-account .account-caption { display: none; }
+}
+@media (min-width: 960px) and (max-width: 1090px) {
+  .workspace-nav a > [aria-hidden="true"] { display: none; }
+}

@@ -1,5 +1,6 @@
+import { Text, View } from "../../display/Primitives";
 import { useRef, useState } from "react";
-import { Switch, Text, View } from "react-native";
+import { Switch } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import DatePicker from "../../components/DatePicker";
 import { localDate } from "../../components/dateFields";
@@ -76,8 +77,8 @@ export default function SubmitReportScreen() {
     <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
       <View style={{ flex: desktop ? 1.6 : undefined, minWidth: 0, gap: 16 }}>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Incident details</Text>
-          <Text style={styles.label}>Incident type</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Incident details</Text>
+          <Text copy style={styles.label}>Incident type</Text>
           <View style={styles.row}>
             {reportTypes.map(([value, label]) => <Action key={value} title={label} selected={incidentType === value}
               disabled={busy} onPress={() => setIncidentType(value)} />)}
@@ -90,33 +91,33 @@ export default function SubmitReportScreen() {
           <Field label="People involved (optional)" multiline value={involved} onChangeText={setInvolved} editable={!busy} />
         </Panel>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Location (optional)</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Location (optional)</Text>
           {location ? <Text style={styles.body}>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</Text> : null}
           <View style={styles.row}>
             <Action title={location ? "Change location" : "Choose location"} icon="place" disabled={busy || fromAlert} onPress={() => setPicking(true)} />
             {location && !fromAlert ? <Action title="Clear location" variant="quiet" disabled={busy}
               onPress={() => { setLocation(undefined); setAddress(""); }} /> : null}
           </View>
-          {fromAlert ? <Text style={styles.body}>Location came from the SOS alert.</Text> : null}
+          {fromAlert ? <Text copy style={styles.body}>Location came from the SOS alert.</Text> : null}
           <Field label="Address or landmark (optional)" value={address} onChangeText={setAddress} editable={!busy && !fromAlert} />
         </Panel>
       </View>
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Visibility</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Visibility</Text>
           <View style={styles.row}>
             {reportVisibilities.map(([value, label]) => <Action key={value} title={label} selected={visibility === value}
               disabled={busy} onPress={() => setVisibility(value)} />)}
           </View>
           <Text style={styles.body}>{reportVisibilities.find(([value]) => value === visibility)?.[2]}</Text>
           <View style={styles.pageTitle}>
-            <Text style={styles.label}>Report anonymously</Text>
+            <Text copy style={styles.label}>Report anonymously</Text>
             <Switch accessibilityLabel="Report anonymously" value={anonymous} onValueChange={setAnonymous} disabled={busy}
               trackColor={{ false: palette.line, true: palette.controlTrack }} thumbColor={anonymous ? palette.accent : palette.muted} />
           </View>
         </Panel>
         <ReportAttachments attachments={attachments} disabled={busy} optional />
-        {error ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
+        {error ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
         <Action title={busy ? "Submitting report..." : "Submit report"} icon="send" primary disabled={busy || attachments.picking}
           onPress={() => { void submit(); }} />
       </View>

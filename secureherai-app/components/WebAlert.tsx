@@ -1,5 +1,6 @@
+import { View, Text } from "../display/Primitives";
 import React from "react";
-import { Modal, View, Text, TouchableOpacity, Platform } from "react-native";
+import { Modal, TouchableOpacity, Platform } from "react-native";
 
 interface WebAlertButton {
   text: string;
@@ -36,8 +37,8 @@ export function WebAlert({
         style={{ backdropFilter: Platform.OS === "web" ? "blur(3px)" : "none" }}
       >
         <View className="bg-white rounded-lg p-6 w-full max-w-sm">
-          <Text className="text-lg font-bold mb-2">{title}</Text>
-          <Text className="text-gray-600 mb-6">{message}</Text>
+          <Text copy className="text-lg font-bold mb-2">{title}</Text>
+          <Text copy className="text-gray-600 mb-6">{message}</Text>
 
           <View className="flex-row space-x-2">
             {buttons.map((button, index) => (

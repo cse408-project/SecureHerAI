@@ -1,7 +1,7 @@
+import { Text, View } from "../../display/Primitives";
 import api from "../../services/api";
 import type { Setup } from "../../components/SafetySetup";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Action, EmptyState, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import { listSavedPlaces, type SavedPlace } from "../../services/savedPlaces";
@@ -49,14 +49,14 @@ export default function SavedPlacesScreen() {
           : <Action title="Safety map" icon="map" onPress={() => router.replace("/(tabs)/map")} />}
         <Action title="Add place" icon="add" primary onPress={() => router.push({ pathname: "/places/edit", params: { fromSetup } })} />
       </View>} />
-    {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
-    {!places && !error ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading saved places...</Text> : null}
+    {error ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+    {!places && !error ? <Text copy style={styles.body} accessibilityLiveRegion="polite">Loading saved places...</Text> : null}
     {places?.length === 0 && <EmptyState icon="bookmark-outline" title="No saved places"
       message="Add your home or a place you visit often. Saved places appear as pink rings on your safety map." />}
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
       {places?.map((place) => <Panel key={place.id} style={{ flexBasis: desktop ? "31%" : "100%", flexGrow: 1 }}>
         <IconTile icon={place.id === homeId ? "home" : "place"} />
-        {place.id === homeId && <Text style={styles.label}>Home</Text>}
+        {place.id === homeId && <Text copy style={styles.label}>Home</Text>}
         <Text style={styles.heading}>{place.placeName}</Text>
         <Text style={styles.body}>{place.address || [place.latitude, place.longitude].join(", ")}</Text>
         <View style={styles.row}>

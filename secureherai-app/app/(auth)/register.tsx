@@ -1,5 +1,5 @@
+import { Text } from "../../display/Primitives";
 import { useState } from "react";
-import { Text } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "../../context/AuthContext";
 import AuthScreen from "../../components/AuthScreen";
@@ -38,7 +38,7 @@ export default function RegisterScreen() {
   }
 
   return <AuthScreen title="Create an account" description={firebaseEnabled ? "Use your email or continue with Google." : "Use your email to get started."}>
-        <Text style={styles.body}>Police, medical, fire, and security staff can apply from Settings after signing in.</Text>
+        <Text copy style={styles.body}>Police, medical, fire, and security staff can apply from Settings after signing in.</Text>
         <Field label="Full name" value={name} onChangeText={setName} autoComplete="name" />
         <Field label="Email" value={email} onChangeText={setEmail}
           autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
@@ -53,6 +53,6 @@ export default function RegisterScreen() {
           void initiateGoogleLogin().catch((error) => setMessage(error.message)).finally(() => setBusy(false));
         }} />}
         <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
-        {message ? <Text style={styles.error} accessibilityLiveRegion="polite">{message}</Text> : null}
+        {message ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{message}</Text> : null}
   </AuthScreen>;
 }

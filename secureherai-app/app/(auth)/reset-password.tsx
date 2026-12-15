@@ -1,5 +1,5 @@
+import { Text } from "../../display/Primitives";
 import { useState } from "react";
-import { Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import AuthScreen from "../../components/AuthScreen";
 import { Action, Field, styles } from "../../components/SafetyUI";
@@ -40,6 +40,6 @@ export default function ResetPasswordScreen() {
     <Action title={busy ? "Updating password..." : "Update password"} primary disabled={busy || !token.trim() || password.length < 6 || !confirmation}
       onPress={() => { void submit(); }} />
     <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
-    {message ? <Text accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
+    {message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
   </AuthScreen>;
 }

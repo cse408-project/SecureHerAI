@@ -1,6 +1,5 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons, Text, View } from "../display/Primitives";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import api from "../services/api";
 import { palette, styles } from "./SafetyUI";
@@ -13,7 +12,7 @@ export function ConfirmedStatus({ label, document = false }: { label: string; do
   return <View accessible accessibilityLabel={label} accessibilityLiveRegion="polite"
     style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
     <MaterialIcons name={document ? "verified" : "check-circle"} size={18} color={palette.verified} />
-    <Text style={[styles.label, { color: palette.verified, flexShrink: 1 }]}>{label}</Text>
+    <Text copy style={[styles.label, { color: palette.verified, flexShrink: 1 }]}>{label}</Text>
   </View>;
 }
 
@@ -21,17 +20,17 @@ export function VerificationBadges({ identityVerified, responderVerified, profes
   return <View style={styles.row}>
     {identityVerified && <ConfirmedStatus label="NID checked" document />}
     {responderVerified && <ConfirmedStatus label="Staff document checked" document />}
-    {!professionalOnly && !identityVerified && <Text style={styles.body}>NID unchecked</Text>}
+    {!professionalOnly && !identityVerified && <Text copy style={styles.body}>NID unchecked</Text>}
   </View>;
 }
 
 export function FieldResults({ fields }: { fields: Fields }) {
   return <View style={{ gap: 5 }}>
-    <Text style={styles.label}>Document comparison</Text>
-    {Object.entries(fields).map(([name, found]) => <Text key={name} style={styles.body}>
+    <Text copy style={styles.label}>Document comparison</Text>
+    {Object.entries(fields).map(([name, found]) => <Text copy key={name} style={styles.body}>
       {name} · {found ? "Matches" : "Check manually"}
     </Text>)}
-    <Text style={styles.body}>Confirm each detail against the original document before approving.</Text>
+    <Text copy style={styles.body}>Confirm each detail against the original document before approving.</Text>
   </View>;
 }
 
@@ -53,6 +52,6 @@ export function AssignedTeam({ alertId }: { alertId: string }) {
   return <>{team.map((member, index) => <View key={index} style={styles.row}>
     <Text style={styles.label}>{member.fullName} ({member.service.toLowerCase()})</Text>
     {member.verified ? <VerificationBadges responderVerified professionalOnly /> :
-      <Text style={styles.body}>Credential verification unavailable</Text>}
+      <Text copy style={styles.body}>Credential verification unavailable</Text>}
   </View>)}</>;
 }

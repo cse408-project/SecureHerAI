@@ -1,6 +1,6 @@
+import { View, Text } from "../display/Primitives";
 import palette from "../constants/palette.json";
 import React from "react";
-import { View, Text } from "react-native";
 import { OtpInput } from "react-native-otp-entry";
 
 interface OTPInputProps {
@@ -72,7 +72,7 @@ const OTPInput: React.FC<OTPInputProps> = ({
         }}
       />
 
-      <Text className="text-xs text-gray-500 mt-3 text-center">
+      <Text copy className="text-xs text-gray-500 mt-3 text-center">
         Enter the {numberOfDigits}-digit code sent to your email
       </Text>
     </View>

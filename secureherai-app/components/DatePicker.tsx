@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Text, View } from "../display/Primitives";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Action, styles } from "./SafetyUI";
 import { localDate, type DatePickerProps } from "./dateFields";
@@ -17,7 +17,7 @@ export default function DatePicker({ value, onDateChange, placeholder = "Select 
     });
   }
   return <View style={{ gap: 6 }}>
-    <Text style={styles.label}>{label}{required ? " *" : ""}</Text>
+    <Text copy style={styles.label}>{label}{required ? " *" : ""}</Text>
     <Action title={value || placeholder} icon="event" onPress={pick} />
   </View>;
 }

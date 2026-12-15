@@ -1,5 +1,5 @@
+import { Text, View } from "../display/Primitives";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
 import * as Crypto from "expo-crypto";
 import { useAuth } from "../context/AuthContext";
 import media, { type MediaAsset } from "../services/media";
@@ -126,8 +126,8 @@ export default function ReportAttachments({ attachments, disabled, optional, sta
 }) {
   const locked = Boolean(disabled || attachments.picking);
   return <Panel>
-    <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{optional ? "Attachments (optional)" : "Attachments"}</Text>
-    <Text style={styles.body}>Add images, audio, video, or PDFs. Reselect the same large file to resume an interrupted upload.</Text>
+    <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>{optional ? "Attachments (optional)" : "Attachments"}</Text>
+    <Text copy style={styles.body}>Add images, audio, video, or PDFs. Reselect the same large file to resume an interrupted upload.</Text>
     <View style={styles.row}>
       <Action title="Choose files" icon="attach-file" disabled={locked} onPress={() => { void attachments.pick(); }} />
     </View>

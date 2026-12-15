@@ -1,5 +1,5 @@
+import { Text, TextInput, View } from "../display/Primitives";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
 import { Action, styles } from "./SafetyUI";
 import type { Coordinate } from "./SafetyMap.types";
 import api from "../services/api";
@@ -47,7 +47,7 @@ export default function PlaceSearch({ onSelect, placeholder = "Search Bangladesh
         style={[styles.field, { flexGrow: 1, flexBasis: 160 }]} onSubmitEditing={search} maxLength={120} />
       <Action title={busy ? "Searching..." : "Search"} onPress={search} disabled={busy || query.trim().length < 2} />
     </View>
-    {message ? <Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text> : null}
+    {message ? <Text copy accessibilityLiveRegion="polite" style={styles.body}>{message}</Text> : null}
     {places.map((place) => <Action key={`${place.longitude},${place.latitude},${place.label}`} title={place.label} onPress={() => {
       setPlaces([]);
       onSelect(place);

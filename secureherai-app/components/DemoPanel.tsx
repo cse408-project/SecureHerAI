@@ -1,5 +1,6 @@
+import { Pressable, ScrollView, Text, View } from "../display/Primitives";
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { useTrip } from "../context/TripContext";
@@ -52,24 +53,24 @@ export default function DemoPanel({ children }: React.PropsWithChildren) {
   return <View style={local.root}>
     <Pressable accessibilityRole="button" disabled={!user} onPress={() => setOpen(!open)}
       style={local.bar} accessibilityState={{ expanded:open }}>
-      <Text style={local.barText}>Demo mode · Fictional data</Text>
-      {!!user && <Text style={local.barText}>{open ? "Close" : "Controls"}</Text>}
+      <Text copy style={local.barText}>Demo mode · Fictional data</Text>
+      {!!user && <Text copy style={local.barText}>{open ? "Close" : "Controls"}</Text>}
     </Pressable>
     {(!user || open) && <ScrollView style={local.overlay} contentContainerStyle={local.content}>
       <View style={local.panel}>
-        <Text style={local.kicker}>SECUREHERAI   /   BANGLADESH</Text>
-        <Text style={local.title}>{user ? "Scenario controls" : "Choose a role"}</Text>
-        <Text style={styles.body}>All incidents, routes and people are simulated. Calls and external delivery are disabled. Use sample files only.</Text>
+        <Text copy style={local.kicker}>SECUREHERAI   /   BANGLADESH</Text>
+        <Text copy style={local.title}>{user ? "Scenario controls" : "Choose a role"}</Text>
+        <Text copy style={styles.body}>All incidents, routes and people are simulated. Calls and external delivery are disabled. Use sample files only.</Text>
         {!user ? <>
-          <Text style={styles.label}>Open a separate tab for each participant.</Text>
+          <Text copy style={styles.label}>Open a separate tab for each participant.</Text>
           <View style={styles.row}>
             {actors.map(([id, role]) => <Action key={id} title={role} disabled={busy}
               primary={id === 1} onPress={() => void enter(id)} />)}
           </View>
-          <Text style={styles.body}>Start as the student. Open Police in a second tab to accept an SOS, or Admin to review training credentials.</Text>
+          <Text copy style={styles.body}>Start as the student. Open Police in a second tab to accept an SOS, or Admin to review training credentials.</Text>
         </> : <>
           <Text style={styles.label}>{user.fullName} · Simulated GPS</Text>
-          <Text style={styles.body}>Start Going outside, then select a stop. These stops demonstrate Dhaka. Select See all on the safety map to explore all 64 districts.</Text>
+          <Text copy style={styles.body}>Start Going outside, then select a stop. These stops demonstrate Dhaka. Select See all on the safety map to explore all 64 districts.</Text>
           <View style={styles.row}>
             {stops.map((name,index) => <Action key={name} selected={index===stop} title={name}
               onPress={() => { moveTo(index); setStop(index); setOpen(false); }} />)}
@@ -80,13 +81,13 @@ export default function DemoPanel({ children }: React.PropsWithChildren) {
             {user.role === "USER" && <Action title={auto ? "Stop automatic response" : "Automate SOS response"}
               selected={auto} onPress={() => void automate(!auto).catch(() => setError("Could not change the response setting."))} />}
           </View>
-          <Text style={styles.body}>The practice phrase is “help me”. Automatic response lets an invited responder accept and finish your practice SOS. Leave it off for a second participant.</Text>
+          <Text copy style={styles.body}>The practice phrase is “help me”. Automatic response lets an invited responder accept and finish your practice SOS. Leave it off for a second participant.</Text>
           <View style={styles.row}>
             <Action title="Return to app" primary onPress={() => setOpen(false)} />
             <Action title="Switch role" onPress={() => void switchUser()} disabled={busy} />
           </View>
         </>}
-        {!!error && <Text style={{color:palette.danger}}>{error}</Text>}
+        {!!error && <Text copy style={{color:palette.danger}}>{error}</Text>}
       </View>
     </ScrollView>}
     <View style={{flex:1, display:user && !open ? "flex" : "none"}}>{children}</View>

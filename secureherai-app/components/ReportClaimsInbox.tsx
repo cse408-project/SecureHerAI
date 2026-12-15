@@ -1,5 +1,5 @@
+import { Text, View } from "../display/Primitives";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useAlert } from "../context/AlertContext";
 import { changeClaim, claimLabels, getReportClaims, type ReportClaim } from "../services/reportCollaboration";
@@ -32,18 +32,18 @@ export default function ReportClaimsInbox() {
 
   return <Panel>
     <View style={styles.pageTitle}>
-      <Text accessibilityRole="header" style={styles.heading}>Co-author claims</Text>
+      <Text copy accessibilityRole="header" style={styles.heading}>Co-author claims</Text>
       <Action title={expanded ? "Hide claims" : `View claims${inbox?.received.length ? ` (${inbox.received.length} pending)` : ""}`}
         onPress={() => setExpanded(open => !open)} />
     </View>
-    {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
     {expanded && inbox && <>
-      <Text style={styles.label}>Awaiting your decision</Text>
+      <Text copy style={styles.label}>Awaiting your decision</Text>
       {inbox.received.length ? inbox.received.map(claim => <View key={claim.id} style={{ gap: 8 }}>
         <Text style={styles.body} numberOfLines={3}>{claim.note}</Text>
         <Action title="Review claim" onPress={() => openReport(claim.reportId)} />
-      </View>) : <Text style={styles.body}>No claims are waiting for you.</Text>}
-      <Text style={styles.label}>Your requests</Text>
+      </View>) : <Text copy style={styles.body}>No claims are waiting for you.</Text>}
+      <Text copy style={styles.label}>Your requests</Text>
       {inbox.sent.length ? inbox.sent.map(claim => <View key={claim.id} style={{ gap: 8 }}>
         <Text style={styles.body}>{reportTypes.find(([value]) => value === claim.incidentType)?.[1] ?? "Incident report"} · {claimLabels[claim.status]}</Text>
         <View style={styles.row}>
@@ -53,7 +53,7 @@ export default function ReportClaimsInbox() {
           {claim.status === "APPROVED" && !claim.incidentType && <Action title="Leave report" onPress={() => showConfirmAlert(
             "Leave report", "End your co-authorship of this report?", () => { void withdraw(claim, true); })} />}
         </View>
-      </View>) : <Text style={styles.body}>You haven’t requested co-authorship.</Text>}
+      </View>) : <Text copy style={styles.body}>You haven’t requested co-authorship.</Text>}
     </>}
   </Panel>;
 }

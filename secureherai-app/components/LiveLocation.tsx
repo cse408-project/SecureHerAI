@@ -1,5 +1,6 @@
+import { Text } from "../display/Primitives";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Text } from "react-native";
+import { AppState } from "react-native";
 import * as Location from "expo-location";
 import api from "../services/api";
 import { watchDeviceLocation } from "../services/deviceLocation";
@@ -77,7 +78,7 @@ export default function LiveLocation({ alertId }: { alertId: string }) {
   return <>
     <Action title={sharing ? "Stop sharing live location" : "Share live location with this alert"}
       disabled={starting} onPress={() => sharing ? stop() : void start()} />
-    {sharing && lastUpdate !== null ? <Text style={styles.body}>Live location updated {new Date(lastUpdate).toLocaleTimeString()}</Text> : null}
-    {message ? <Text style={styles.body}>{message}</Text> : null}
+    {sharing && lastUpdate !== null ? <Text copy style={styles.body}>Live location updated {new Date(lastUpdate).toLocaleTimeString()}</Text> : null}
+    {message ? <Text copy style={styles.body}>{message}</Text> : null}
   </>;
 }

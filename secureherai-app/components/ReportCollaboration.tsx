@@ -1,5 +1,5 @@
+import { Text, View } from "../display/Primitives";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useAlert } from "../context/AlertContext";
 import { ApiRequestError } from "../services/api";
@@ -47,26 +47,26 @@ export default function ReportCollaboration({ reportId, visibility, anonymous, r
     void perform(() => changeClaim(claim, action), action === "LEAVE" || action === "ACCEPT_TRANSFER");
   }
 
-  if (!data) return error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null;
+  if (!data) return error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null;
   if (visibility === "private" && !data.primary && !data.claims.length) return null;
   const own = data.myClaim;
   const canShowName = visibility === "public" && !anonymous;
 
   return <Panel>
-    <Text accessibilityRole="header" style={styles.heading}>Report co-authors</Text>
+    <Text copy accessibilityRole="header" style={styles.heading}>Report co-authors</Text>
     {data.attribution.length > 0 && <Text style={styles.body}>{data.attribution.join(", ")}</Text>}
-    {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
     {(data.primary || own?.status === "APPROVED") && canShowName && <View style={styles.row}>
-      <Text style={styles.body}>Show my name on this report</Text>
+      <Text copy style={styles.body}>Show my name on this report</Text>
       <SafetySwitch accessibilityLabel="Show my name on this report" value={data.attributed} disabled={busy}
         onValueChange={value => { void perform(() => setReportAttribution(reportId, value)); }} />
     </View>}
     {data.canClaim && !writing && <Action title="Claim this report" icon="group-add" onPress={() => setWriting(true)} />}
     {data.canClaim && writing && <>
-      <Text style={styles.body}>The primary author will see your explanation privately.</Text>
+      <Text copy style={styles.body}>The primary author will see your explanation privately.</Text>
       <Field label="Explain how you were involved" value={note} onChangeText={setNote} multiline maxLength={1000} />
       {canShowName && <View style={styles.row}>
-        <Text style={styles.body}>Show my name if approved</Text>
+        <Text copy style={styles.body}>Show my name if approved</Text>
         <SafetySwitch accessibilityLabel="Show my name if approved" value={attributed} disabled={busy} onValueChange={setAttributed} />
       </View>}
       <View style={styles.row}>
@@ -81,7 +81,7 @@ export default function ReportCollaboration({ reportId, visibility, anonymous, r
       </View>
     </>}
     {own && <View style={{ gap: 8 }}>
-      <Text style={styles.label}>Your claim · {claimLabels[own.status]}</Text>
+      <Text copy style={styles.label}>Your claim · {claimLabels[own.status]}</Text>
       {own.status === "PENDING" && <Action title="Withdraw claim" disabled={busy} onPress={() => change(own, "WITHDRAW")} />}
       {own.status === "APPROVED" && <View style={styles.row}>
         <Action title="Leave report" disabled={busy} onPress={() => showConfirmAlert("Leave report",
@@ -91,7 +91,7 @@ export default function ReportCollaboration({ reportId, visibility, anonymous, r
           () => change(own, "ACCEPT_TRANSFER"))} />}
       </View>}
     </View>}
-    {data.primary && !data.claims.length && <Text style={styles.body}>No co-author claims yet.</Text>}
+    {data.primary && !data.claims.length && <Text copy style={styles.body}>No co-author claims yet.</Text>}
     {data.claims.map(claim => <View key={claim.id} style={{ gap: 8 }}>
       <Text style={styles.label}>{claimLabels[claim.status]}{claim.flagged ? " · Flagged for review" : ""}</Text>
       {claim.note ? <Text style={styles.body}>{claim.note}</Text> : null}

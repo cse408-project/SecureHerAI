@@ -1,5 +1,5 @@
+import { Text } from "../../display/Primitives";
 import { useRef, useState } from "react";
-import { Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import ReportAttachments, { useReportAttachments } from "../../components/ReportAttachments";
 import { Action, Field, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
@@ -41,13 +41,13 @@ export default function EvidenceUploadScreen() {
       action={<Action title="Back" icon="arrow-back" disabled={busy || attachments.picking} onPress={() => {
         void attachments.discard().then(openReport);
       }} />} />
-    {!target ? <Text style={styles.error}>Choose a report before adding evidence.</Text> : <>
+    {!target ? <Text copy style={styles.error}>Choose a report before adding evidence.</Text> : <>
       <Panel>
         <Field label="Evidence description (optional)" value={description} onChangeText={setDescription}
           multiline style={{ minHeight: 90, textAlignVertical: "top" }} editable={!busy} />
       </Panel>
       <ReportAttachments attachments={attachments} disabled={busy} />
-      {error ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
+      {error ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       <Action title={busy ? "Saving evidence..." : "Save evidence"} icon="check" primary
         disabled={busy || attachments.picking || !attachments.files.length} onPress={() => { void save(); }} />
     </>}

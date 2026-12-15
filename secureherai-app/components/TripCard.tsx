@@ -1,7 +1,7 @@
+import { Text, View, MaterialIcons } from "../display/Primitives";
 import { demo } from "../services/demo";
 import { useState } from "react";
-import { Platform, Text, View } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
+import { Platform } from "react-native";
 import { useTrip } from "../context/TripContext";
 import { activityLabel } from "../services/tripActivity";
 import { Action, Panel, SafetySwitch, palette, styles, useDesktopWeb } from "./SafetyUI";
@@ -52,20 +52,20 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
     <View style={styles.pageTitle}>
       <View style={styles.row}>
         <MaterialIcons aria-hidden name="directions-walk" size={24} color={palette.accent} />
-        <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{trip ? "Going outside" : "Trip alerts"}</Text>
+        <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>{trip ? "Going outside" : "Trip alerts"}</Text>
       </View>
       {compact && !trip && <Action title="Close setup" variant="quiet" onPress={() => setExpanded(false)} />}
     </View>
     {trip ? <>
       <View style={styles.row}>
         <MaterialIcons aria-hidden name={icons[level]} size={23} color={colors[level]} />
-        <Text accessibilityLiveRegion="polite" style={[styles.label, { color: colors[level] }]}>
+        <Text copy accessibilityLiveRegion="polite" style={[styles.label, { color: colors[level] }]}>
           {paused ? "Monitoring paused" : activityLabel(level, trip?.generated)}
         </Text>
       </View>
-      <Text style={styles.body}>Public reports from the past 90 days. {level === "UNKNOWN" ? "A current fix and enough local reports are needed. " : ""}
+      <Text copy style={styles.body}>Public reports from the past 90 days. {level === "UNKNOWN" ? "A current fix and enough local reports are needed. " : ""}
         Trip ends at {new Date(trip.endsAt).toLocaleTimeString()}.</Text>
-      {trip.lastUpdate && !paused ? <Text style={styles.body}>GPS updated {new Date(trip.lastUpdate).toLocaleTimeString()}</Text> : null}
+      {trip.lastUpdate && !paused ? <Text copy style={styles.body}>GPS updated {new Date(trip.lastUpdate).toLocaleTimeString()}</Text> : null}
       <View style={styles.row}>
         <Action title="I'm safe" icon="check-circle-outline" primary onPress={() => {
           setExpanded(false); setVoice(false); setHeard(""); void stop();
@@ -79,26 +79,26 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
           }} />}
       </View>
       {voice && !compact && <View style={{ gap: 8 }}>
-        <Text style={styles.body}>Say “I’m safe”, “I am safe”, or “আমি নিরাপদে আছি”.</Text>
+        <Text copy style={styles.body}>Say “I’m safe”, “I am safe”, or “আমি নিরাপদে আছি”.</Text>
         <EvidenceCapture audioOnly disabled={checking} onKeep={asset => { void checkPhrase(asset); }} />
         {!!(heard) && <Text style={styles.body} accessibilityLiveRegion="polite">{heard}</Text>}
       </View>}
       {desktopNotice ? <Text style={styles.body}>{desktopNotice}</Text> : null}
     </> : <>
       <View style={{ gap: 14, flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "stretch" }}>
-      <Text style={[styles.body, wide && { flex: 1 }]}>Choose a duration to get warnings in areas with elevated or high reported activity. You can stop at any time.</Text>
+      <Text copy style={[styles.body, wide && { flex: 1 }]}>Choose a duration to get warnings in areas with elevated or high reported activity. You can stop at any time.</Text>
       <View style={styles.row}>
         {durations.map(minutes => <Action key={minutes} title={minutes === 30 ? "30 minutes" : minutes === 60 ? "1 hour" : "2 hours"}
           selected={duration === minutes} onPress={() => setDuration(minutes)} disabled={pending} />)}
       </View>
       {Platform.OS === "android" && <View style={styles.row}>
         <SafetySwitch accessibilityLabel="Keep monitoring when the screen is off" value={background} onValueChange={setBackground} disabled={pending} />
-        <Text style={[styles.body, { flex: 1 }]}>Keep monitoring when the screen is off</Text>
+        <Text copy style={[styles.body, { flex: 1 }]}>Keep monitoring when the screen is off</Text>
       </View>}
       <Action title={pending ? "Starting trip..." : "Going outside"} icon="directions-walk" primary disabled={pending}
         onPress={() => { void start(duration, background); }} />
       </View>
     </>}
-    {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
   </Panel>;
 }

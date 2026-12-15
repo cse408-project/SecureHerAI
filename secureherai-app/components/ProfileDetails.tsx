@@ -1,4 +1,5 @@
-import { Platform, Text, View } from "react-native";
+import { Text, View } from "../display/Primitives";
+import { Platform } from "react-native";
 import { Action, Field, SafetySwitch, styles } from "./SafetyUI";
 import type { Verification } from "./Verification";
 import media, { mediaForm, type MediaAsset } from "../services/media";
@@ -48,8 +49,8 @@ type Props = {
 
 export function MedicalFields({ details, update, busy }: Props) {
   return <>
-    <Text style={styles.body}>Only share what you want assigned responders to see during an SOS.</Text>
-    <Text style={styles.label}>Blood group (optional)</Text>
+    <Text copy style={styles.body}>Only share what you want assigned responders to see during an SOS.</Text>
+    <Text copy style={styles.label}>Blood group (optional)</Text>
     <View style={styles.row}>{["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(group =>
       <Action key={group} title={group} selected={details.bloodGroup === group} disabled={busy}
         onPress={() => update({ ...details, bloodGroup: details.bloodGroup === group ? "" : group })} />)}</View>
@@ -96,33 +97,33 @@ export function IdentityFields({ details, update, verification, busy, change }: 
     });
   }
 
-  if (!details.nidAvailable) return <Text style={styles.body}>National ID is currently unavailable.</Text>;
+  if (!details.nidAvailable) return <Text copy style={styles.body}>National ID is currently unavailable.</Text>;
   return <>
     {saved ? <View style={styles.row}>
-      <Text style={styles.label}>National ID  •••• {saved}</Text>
+      <Text copy style={styles.label}>National ID  •••• {saved}</Text>
       <Action title={details.remove ? "Undo removal" : "Remove ID"} disabled={busy}
         onPress={() => update({ ...details, ...clearCard, remove: !details.remove, number: "", withdraw: false })} />
     </View> : null}
-    {details.remove ? <Text style={styles.body}>Saving removes your ID and any verification.</Text> : <>
+    {details.remove ? <Text copy style={styles.body}>Saving removes your ID and any verification.</Text> : <>
       <Field label={saved ? "New number (only to replace)" : "National ID number (optional)"} value={details.number}
         onChangeText={number => update({ ...details, number })} keyboardType="number-pad" autoComplete="off" editable={!busy} maxLength={24} />
-      <Text style={styles.body}>Assigned responders can reveal this number during an active SOS.</Text>
+      <Text copy style={styles.body}>Assigned responders can reveal this number during an active SOS.</Text>
       {pending || verified ? <>
-        <Text style={styles.label}>{verified ? "NID checked" : "Review pending"}</Text>
-        <Text style={styles.body}>Changing your name, birth date or ID resets verification.</Text>
+        <Text copy style={styles.label}>{verified ? "NID checked" : "Review pending"}</Text>
+        <Text copy style={styles.body}>Changing your name, birth date or ID resets verification.</Text>
         <Action title={details.withdraw ? "Undo" : verified ? "Remove verification" : "Withdraw request"} disabled={busy}
           onPress={() => update({ ...details, withdraw: !details.withdraw })} />
-        {details.withdraw ? <Text style={styles.body}>Save to confirm. Your ID number will stay in your profile.</Text> : null}
+        {details.withdraw ? <Text copy style={styles.body}>Save to confirm. Your ID number will stay in your profile.</Text> : null}
       </> : <>
         {verification?.status === "DECLINED" || verification?.status === "REVOKED" || verification?.status === "EXPIRED" ?
-          <Text style={styles.body}>Check your details and submit a new photo to try again.</Text> : null}
+          <Text copy style={styles.body}>Check your details and submit a new photo to try again.</Text> : null}
         {details.cloudScan && !details.card ? <View style={styles.row}>
           <SafetySwitch accessibilityLabel="Allow Google to process this photo" value={!!details.cloud} disabled={busy}
             onValueChange={cloud => update({ ...details, cloud })} />
-          <Text style={[styles.body, { flex: 1 }]}>Allow Google to read and compare this ID photo (optional).</Text>
+          <Text copy style={[styles.body, { flex: 1 }]}>Allow Google to read and compare this ID photo (optional).</Text>
         </View> : null}
         {details.card ? <View style={styles.row}>
-          <Text style={styles.label}>ID photo selected</Text>
+          <Text copy style={styles.label}>ID photo selected</Text>
           <Action title="Remove photo" disabled={busy} onPress={() => update({ ...details, ...clearCard, cloud: false })} />
         </View> : <View style={styles.row}>
           <Action title={canScan && !saved ? "Scan ID" : "Add ID photo"} icon="document-scanner" disabled={busy} onPress={() => choose(false)} />
@@ -133,11 +134,11 @@ export function IdentityFields({ details, update, verification, busy, change }: 
           <View style={styles.row}>
             <SafetySwitch accessibilityLabel="Request verification" disabled={busy} value={!!details.review}
               onValueChange={review => update({ ...details, review })} />
-            <Text style={styles.label}>Request verification</Text>
+            <Text copy style={styles.label}>Request verification</Text>
           </View>
-          <Text style={styles.body}>If selected, saving shares this photo with reviewers for up to seven days. Responders cannot see the photo.</Text>
-        </> : !details.card ? <Text style={styles.body}>To verify your ID, add a clear JPEG or PNG up to 6 MB.</Text> : null}
-        {!verification ? <Text style={styles.body}>Review status unavailable. Reopen your profile to try again.</Text> : null}
+          <Text copy style={styles.body}>If selected, saving shares this photo with reviewers for up to seven days. Responders cannot see the photo.</Text>
+        </> : !details.card ? <Text copy style={styles.body}>To verify your ID, add a clear JPEG or PNG up to 6 MB.</Text> : null}
+        {!verification ? <Text copy style={styles.body}>Review status unavailable. Reopen your profile to try again.</Text> : null}
       </>}
     </>}
   </>;

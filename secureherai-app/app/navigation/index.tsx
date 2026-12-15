@@ -1,6 +1,6 @@
+import { Text, View } from "../../display/Primitives";
 import { useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Text, View } from "react-native";
 import * as Location from "expo-location";
 import api from "../../services/api";
 import { getDevicePosition } from "../../services/deviceLocation";
@@ -59,7 +59,7 @@ export default function AlertDirections() {
       </View>
       <View style={styles.row}><Action title={busy ? "Finding directions..." : "Get walking directions"} icon="directions-walk"
         disabled={!params.alertId || busy} primary onPress={() => { void directions(); }} /></View>
-      {!params.alertId || message ? <Text accessibilityLiveRegion="polite" style={styles.error}>{message || "Choose an alert to get directions."}</Text> : null}
+      {!params.alertId || message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message || "Choose an alert to get directions."}</Text> : null}
     </Panel>
   </SafetyScreen>;
 }

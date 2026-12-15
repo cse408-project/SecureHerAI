@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Text, View } from "../display/Primitives";
 import { Action, Dialog, IconTile, styles, type SafetyIcon } from "./SafetyUI";
 
 interface CustomAlertProps {
@@ -25,7 +25,7 @@ export default function CustomAlert({
   const dismiss = onDismiss ?? onCancel ?? (() => {});
   return <Dialog visible={visible} title={title} onClose={dismiss}>
     <IconTile icon={icons[type]} danger={type === "error"} />
-    <Text style={styles.body}>{message}</Text>
+    <Text copy style={styles.body}>{message}</Text>
     <View style={styles.row}>
       {showCancel ? <Action title={cancelText} onPress={onCancel ?? dismiss} /> : null}
       <Action title={confirmText} variant={showCancel && type === "error" ? "danger" : "primary"}

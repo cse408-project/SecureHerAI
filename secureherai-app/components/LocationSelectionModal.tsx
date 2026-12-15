@@ -1,5 +1,6 @@
+import { Text, View } from "../display/Primitives";
 import { useState } from "react";
-import { Modal, Text, View } from "react-native";
+import { Modal } from "react-native";
 import * as Location from "expo-location";
 import { getDevicePosition } from "../services/deviceLocation";
 import SafetyMap from "./SafetyMap";
@@ -56,14 +57,14 @@ function LocationPicker({ initialLocation, onClose, onLocationSelect, title = "C
       {enableSearch && <PlaceSearch placeholder={searchPlaceholder} onSelect={(place) =>
         setLocation(place.coordinateOnly ? { latitude: place.latitude, longitude: place.longitude }
           : { ...place, address: place.label, name: place.label.split(",")[0] })} />}
-      <Text style={styles.body}>{enableSearch ? "Tap the map, search a place or paste latitude, longitude." : "Tap the map to choose a location."}</Text>
+      <Text copy style={styles.body}>{enableSearch ? "Tap the map, search a place or paste latitude, longitude." : "Tap the map to choose a location."}</Text>
       <View style={{ height: 320, borderRadius: 14, overflow: "hidden" }}>
         <SafetyMap center={coordinate}
           onPick={([longitude, latitude]) => setLocation({ longitude, latitude })}
           points={coordinate ? { type: "FeatureCollection", features: [pin(coordinate, "selected")] } : undefined} />
       </View>
       {location && <Text style={styles.body}>{location.address || `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`}</Text>}
-      {message ? <Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text> : null}
+      {message ? <Text copy accessibilityLiveRegion="polite" style={styles.body}>{message}</Text> : null}
       <View style={styles.row}>
         {showCurrentLocationButton && <Action title="Use my location" onPress={() => { void locate(); }} />}
         <Action title="Cancel" onPress={onClose} />

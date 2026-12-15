@@ -1,7 +1,6 @@
+import { MaterialIcons, Pressable, ScrollView, Text, TextInput, View, SafeAreaView } from "../display/Primitives";
 import React from "react";
-import { MaterialIcons } from "@expo/vector-icons";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View, type StyleProp, type SwitchProps, type TextInputProps, type ViewStyle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Modal, Platform, StyleSheet, Switch, useWindowDimensions, type StyleProp, type SwitchProps, type TextInputProps, type ViewStyle } from "react-native";
 import palette from "../constants/palette.json";
 
 export { palette };
@@ -26,8 +25,8 @@ export function PageTitle({ title, description, action }: { title: string; descr
   const desktop = useDesktopWeb();
   return <View style={styles.pageTitle}>
     <View style={styles.titleCopy}>
-      <Text accessibilityRole="header" aria-level={1} style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
-      {description ? <Text style={styles.body}>{description}</Text> : null}
+      <Text copy accessibilityRole="header" aria-level={1} style={[styles.title, desktop && styles.desktopTitle]}>{title}</Text>
+      {description ? <Text copy style={styles.body}>{description}</Text> : null}
     </View>
     {action}
   </View>;
@@ -42,8 +41,8 @@ export function EmptyState({ icon, title, message, children }: React.PropsWithCh
 }>) {
   return <Panel style={styles.empty}>
     <IconTile icon={icon} />
-    <Text accessibilityRole="header" aria-level={2} style={[styles.heading, styles.center]}>{title}</Text>
-    <Text style={[styles.body, styles.center, { maxWidth: 440 }]}>{message}</Text>
+    <Text copy accessibilityRole="header" aria-level={2} style={[styles.heading, styles.center]}>{title}</Text>
+    <Text copy style={[styles.body, styles.center, { maxWidth: 440 }]}>{message}</Text>
     {children}
   </Panel>;
 }
@@ -56,7 +55,7 @@ export function Dialog({ visible, title, onClose, children }: React.PropsWithChi
     <View style={styles.dialogOverlay}>
       <View style={styles.dialog} accessibilityViewIsModal>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialogContent}>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>{title}</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>{title}</Text>
           {children}
         </ScrollView>
       </View>
@@ -68,7 +67,7 @@ export function Field({ label, style, secureTextEntry, ...props }: TextInputProp
   const [visible, setVisible] = React.useState(false);
   const password = !!secureTextEntry;
   return <View style={styles.fieldGroup}>
-    <Text style={styles.label}>{label}</Text>
+    <Text copy style={styles.label}>{label}</Text>
     <View>
       <TextInput accessibilityLabel={label} placeholderTextColor={palette.muted}
         {...(password ? { autoCapitalize: "none", autoCorrect: false, secureTextEntry: !visible } as const : {})}
@@ -89,25 +88,25 @@ export function SafetySwitch(props: Pick<SwitchProps, "accessibilityLabel" | "va
 
 export function Preference({ label, ...props }: Omit<React.ComponentProps<typeof SafetySwitch>, "accessibilityLabel"> & { label: string }) {
   return <View style={styles.preference}>
-    <Text style={[styles.label, { flex: 1 }]}>{label}</Text>
+    <Text copy style={[styles.label, { flex: 1 }]}>{label}</Text>
     <SafetySwitch accessibilityLabel={label} {...props} />
   </View>;
 }
 
-export function Action({ title, onPress, disabled, primary, variant, icon, selected, style }: {
-  title: string; onPress: () => void; disabled?: boolean; primary?: boolean; selected?: boolean;
+export function Action({ literal, title, onPress, disabled, primary, variant, icon, selected, style }: {
+  literal?: boolean; title: string; onPress: () => void; disabled?: boolean; primary?: boolean; selected?: boolean;
   variant?: "primary" | "secondary" | "danger" | "quiet" | "destructive"; icon?: SafetyIcon; style?: StyleProp<ViewStyle>;
 }) {
   const kind = variant ?? (primary ? "primary" : "secondary");
   const destructive = kind === "destructive";
   const solid = kind === "primary" || kind === "danger";
-  return <Pressable accessibilityRole="button" accessibilityLabel={title}
+  return <Pressable accessibilityRole="button" accessibilityLabel={literal ? undefined : title}
     accessibilityState={{ disabled, selected: Platform.OS === "web" ? undefined : selected }}
     aria-pressed={Platform.OS === "web" ? selected : undefined} onPress={onPress} disabled={disabled}
     style={({ pressed }) => [styles.action, styles[kind], selected && styles.selected,
       pressed && styles.pressed, disabled && styles.disabled, style]}>
     {icon ? <MaterialIcons aria-hidden name={icon} size={18} color={solid ? palette.paper : destructive ? palette.danger : palette.accent} /> : null}
-    <Text style={[styles.actionText, solid && styles.solidText, destructive && { color: palette.danger }]}>{title}</Text>
+    <Text copy={!literal} style={[styles.actionText, solid && styles.solidText, destructive && { color: palette.danger }]}>{title}</Text>
   </Pressable>;
 }
 

@@ -1,5 +1,6 @@
+import { ScrollView, Text, View } from "../display/Primitives";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Platform, ScrollView, Text, View } from "react-native";
+import { Linking, Platform } from "react-native";
 import { Image } from "expo-image";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { VideoView, useVideoPlayer } from "expo-video";
@@ -57,7 +58,7 @@ function DocumentImage({ uri, headers, zoom, onError }: {
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [uri, headers, onError]);
-  if (Platform.OS === "web" && headers && !webUri) return <Text style={styles.body}>Loading preview...</Text>;
+  if (Platform.OS === "web" && headers && !webUri) return <Text copy style={styles.body}>Loading preview...</Text>;
   return <ScrollView horizontal={zoom} style={{ maxHeight: 380 }}>
     <Image source={webUri || { uri, headers }} cachePolicy="none" contentFit="contain" accessibilityLabel="Attachment preview"
       style={{ width: zoom ? 660 : 350, maxWidth: zoom ? undefined : "100%", height: zoom ? 600 : 360 }}
@@ -115,7 +116,7 @@ function AttachmentContent({ reference, documentPath, local, title = "Attachment
   const isPdf = attachment?.contentType === "application/pdf";
   const previewUri = isPdf ? attachment?.pages ? attachment.pageUrl?.(page) : undefined : isImage ? attachment?.uri : undefined;
   return <Dialog visible onClose={onClose} title={title}>
-    {!attachment && !problem ? <Text style={styles.body}>Loading attachment...</Text> : null}
+    {!attachment && !problem ? <Text copy style={styles.body}>Loading attachment...</Text> : null}
     {previewUri ? <>
       <DocumentImage key={previewUri} uri={previewUri} headers={attachment?.headers} zoom={zoom}
         onError={previewFailed} />
@@ -131,7 +132,7 @@ function AttachmentContent({ reference, documentPath, local, title = "Attachment
     {attachment?.contentType.startsWith("audio/") && <AudioPreview uri={attachment.uri} />}
     {attachment?.contentType.startsWith("video/") && <VideoPreview uri={attachment.uri} />}
     {attachment && !previewUri && !attachment.contentType.startsWith("audio/") && !attachment.contentType.startsWith("video/") &&
-      <Text style={styles.body}>This file has no in-app preview.</Text>}
+      <Text copy style={styles.body}>This file has no in-app preview.</Text>}
     {problem ? <Text style={styles.error} accessibilityLiveRegion="polite">{problem}</Text> : null}
     <View style={styles.row}>
       <Action title="Close" onPress={onClose} />

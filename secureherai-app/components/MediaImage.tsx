@@ -1,5 +1,6 @@
+import { View } from "../display/Primitives";
 import { useEffect, useState } from "react";
-import { Image, View, type ImageProps, type ImageURISource } from "react-native";
+import { Image, type ImageProps, type ImageURISource } from "react-native";
 import { resolveMedia } from "../services/media";
 
 export default function MediaImage({ source, style, ...props }: ImageProps) {

@@ -1,7 +1,8 @@
+import { Text, View } from "../display/Primitives";
 import { emptyAreas } from "./mapAreas";
 import palette from "../constants/palette.json";
 import { useEffect, useRef, useState } from "react";
-import { Text, View, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { Map, Camera, GeoJSONSource, Images, Layer, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
 import { centerOfDhaka, densityPaint, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, specialMarkers, markerColors, type MapProps } from "./SafetyMap.types";
 
@@ -75,7 +76,7 @@ export default function SafetyMap({ center, recenter, points, zoom, areas, overv
       </GeoJSONSource>
     </Map>
     {!ready || error ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: "center", alignItems: "center" }]}>
-      <Text accessibilityLiveRegion="polite" style={{ backgroundColor: palette.paper, color: error ? palette.danger : palette.muted,
+      <Text copy accessibilityLiveRegion="polite" style={{ backgroundColor: palette.paper, color: error ? palette.danger : palette.muted,
         borderColor: palette.line, borderWidth: 1, padding: 12, borderRadius: 8 }}>
         {error ? "The map could not load." : "Loading map..."}
       </Text>

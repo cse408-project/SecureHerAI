@@ -1,9 +1,11 @@
+import { useDisplay } from "../../display/Preferences";
+import { Text, View } from "../../display/Primitives";
 import { AccountRole } from "../../components/AccountRole";
 import { ConfirmedStatus, VerificationBadges, type Verification } from "../../components/Verification";
 import { IdentityFields, MedicalFields, saveDetails, validateDetails, type Details, type DetailsDraft } from "../../components/ProfileDetails";
 import SafetySetup from "../../components/SafetySetup";
 import { useCallback, useRef, useState } from "react";
-import { AppState, Platform, Text, View } from "react-native";
+import { AppState, Platform } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Action, Dialog, Field, IconTile, PageTitle, Panel, SafetyScreen, Preference, styles, useDesktopWeb } from "../../components/SafetyUI";
 import DatePicker from "../../components/DatePicker";
@@ -58,6 +60,7 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<Profile>();
   const [preferences, setPreferences] = useState<Preferences>();
   const [nearby, setNearby] = useState<NearbyPreferences>();
+  const { t } = useDisplay();
   const { edit, fromSetup } = useLocalSearchParams<{ edit?: string; fromSetup?: string }>();
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [section, setSection] = useState<"Personal" | "Medical" | "National ID">("Personal");
@@ -300,25 +303,25 @@ export default function SettingsScreen() {
   }
 
   const requiresPassword = profile?.deletionRequiresPassword !== false;
-  const dialogError = error ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null;
+  const dialogError = error ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null;
   const closeProfile = () => { if (!isBusy.current) { editRequest.current++; setDraft(undefined); setDetails(undefined); setPhoto(""); setError(""); } };
   const closeDeletion = () => { if (!isBusy.current) { setDeleting(false); setError(""); } };
   const closePhrase = () => { if (!isBusy.current) { setNewPhrase(undefined); setError(""); } };
 
   const deliveryControls = <>
           {preferences ? preferenceLabels.map(([key, label]) => <Preference key={key} label={label}
-            value={preferences[key]} disabled={busy} onValueChange={value => updatePreference(key, value)} />) : <Text style={styles.body}>{error ? "Preferences unavailable." : "Loading notification preferences..."}</Text>}
+            value={preferences[key]} disabled={busy} onValueChange={value => updatePreference(key, value)} />) : <Text copy style={styles.body}>{error ? "Preferences unavailable." : "Loading notification preferences..."}</Text>}
           {preferences?.smsAlerts && <>
-            <Text style={styles.body}>Add Bangladeshi mobile numbers in Trusted contacts and enable automatic texts for each recipient.</Text>
-            {Platform.OS === "android" && <Text style={styles.body}>Offline texts use this phone’s SMS SIM. Cellular SMS service and any required carrier credit still apply.</Text>}
+            <Text copy style={styles.body}>Add Bangladeshi mobile numbers in Trusted contacts and enable automatic texts for each recipient.</Text>
+            {Platform.OS === "android" && <Text copy style={styles.body}>Offline texts use this phone’s SMS SIM. Cellular SMS service and any required carrier credit still apply.</Text>}
             {sim?.supported && sim.simReady && sim.savedRecipients !== null && (sim.savedRecipients === 0
-              ? <Text style={styles.body}>No recipients are saved for offline texts. Enable at least one trusted contact.</Text>
+              ? <Text copy style={styles.body}>No recipients are saved for offline texts. Enable at least one trusted contact.</Text>
               : <ConfirmedStatus label={`Offline texts · ${sim.savedRecipients} ${sim.savedRecipients === 1 ? "number saved" : "numbers saved"} on this phone`} />)}
-            {sim?.supported && sim.simReady && sim.savedRecipients === null && <Text style={styles.body}>
+            {sim?.supported && sim.simReady && sim.savedRecipients === null && <Text copy style={styles.body}>
               Sync contacts while online before relying on offline texts.
             </Text>}
             {!sim?.supported && !smsRelay?.phone &&
-              <Text style={styles.body}>Link a phone with a default SMS SIM in the Android app to send automatic texts.</Text>}
+              <Text copy style={styles.body}>Link a phone with a default SMS SIM in the Android app to send automatic texts.</Text>}
             <View style={styles.row}>
               <Action title="Manage trusted contacts" icon="group" disabled={busy} onPress={() => router.push("/(tabs)/contacts")} />
               {sim?.supported && <Action title={sim.simReady ? "Sync offline contacts" : "Enable SMS from this phone"} icon="sms" disabled={busy}
@@ -337,13 +340,13 @@ export default function SettingsScreen() {
             </View>
           </>}
           {preferences?.smsAlerts && smsRelay && !smsRelay.available && !smsRelay.phone &&
-            <Text style={styles.body}>Texting from other devices is currently unavailable.</Text>}
+            <Text copy style={styles.body}>Texting from other devices is currently unavailable.</Text>}
           {!!((smsRelay?.available || smsRelay?.phone)) && <View style={{ gap: 8 }}>
-            <Text style={styles.label}>Automatic Android texts</Text>
+            <Text copy style={styles.label}>Automatic Android texts</Text>
             {smsRelay.phone && smsRelay.available ? <ConfirmedStatus label={`${smsRelay.phone} linked${smsRelay.thisPhone ? " (this phone)" : ""}`} />
-              : <Text style={styles.body}>{smsRelay.phone ? `${smsRelay.phone} is linked.` :
+              : <Text copy style={styles.body}>{smsRelay.phone ? `${smsRelay.phone} is linked.` :
                 "Link an Android phone in its SecureHerAI settings to send SOS texts for web and Android."}</Text>}
-            {!!(smsRelay.phone && !smsRelay.available) && <Text style={styles.body}>Linked SMS delivery is currently unavailable.</Text>}
+            {!!(smsRelay.phone && !smsRelay.available) && <Text copy style={styles.body}>Linked SMS delivery is currently unavailable.</Text>}
             <View style={styles.row}>
               {smsRelay.available && !smsRelay.thisPhone && sim?.supported && <Action
                 title={smsRelay.phone ? "Replace with this phone" : "Link this phone"} icon="link"
@@ -383,15 +386,15 @@ export default function SettingsScreen() {
     {deliveryOpen && <Dialog visible title="Notifications and texts" onClose={() => !busy && setDeliveryOpen(false)}>
       {deliveryControls}
       {dialogError}
-      {!!notice && <Text style={styles.body} accessibilityLiveRegion="polite">{notice}</Text>}
+      {!!notice && <Text copy style={styles.body} accessibilityLiveRegion="polite">{notice}</Text>}
       <Action title="Done" primary disabled={busy} onPress={() => setDeliveryOpen(false)} />
     </Dialog>}
     {!draft && !deleting && newPhrase === undefined ? dialogError : null}
-    {notice ? <Text style={styles.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
+    {notice ? <Text copy style={styles.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
     <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Profile</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Profile</Text>
           {profile ? <>
             <View style={styles.row}>
               {profile.profilePicture ? <MediaImage source={{ uri: profile.profilePicture }} style={{ width: 55, height: 55, borderRadius: 10 }} />
@@ -402,7 +405,7 @@ export default function SettingsScreen() {
               </View>
             </View>
             {!profile.profilePicture && <View style={styles.row}>
-              <Text style={[styles.body, { flex: 1, minWidth: 170 }]}>A clear, recent photo helps assigned responders recognize you during an SOS.</Text>
+              <Text copy style={[styles.body, { flex: 1, minWidth: 170 }]}>A clear, recent photo helps assigned responders recognize you during an SOS.</Text>
               <Action title="Add photo" icon="add-a-photo" disabled={busy} onPress={editProfile} />
             </View>}
             <View style={styles.row}>
@@ -413,23 +416,23 @@ export default function SettingsScreen() {
               <Action title="Admin dashboard" primary icon="admin-panel-settings" onPress={() => router.push("/admin")} />
             </View>}
             {verification?.identityVerified || verification?.responderVerified ? <VerificationBadges {...verification} professionalOnly={!verification.identityVerified} /> : null}
-            {verification?.status === "PENDING" ? <Text style={styles.body}>National ID review pending</Text> : null}
+            {verification?.status === "PENDING" ? <Text copy style={styles.body}>National ID review pending</Text> : null}
             {verification && ["DECLINED", "REVOKED", "EXPIRED"].includes(verification.status) &&
-              <Text style={styles.body}>National ID review {verification.status.toLowerCase()}. Open Edit profile to review your details.</Text>}
-            {profile.occupation ? <Text style={styles.body}>Occupation · {profile.occupation}</Text> : null}
+              <Text copy style={styles.body}>National ID review {verification.status.toLowerCase()}. Open Edit profile to review your details.</Text>}
+            {profile.occupation ? <Text style={styles.body}>{t("Occupation ·")} {profile.occupation}</Text> : null}
             {(profile.responderInfo?.address || profile.workAddress) ?
-              <Text style={styles.body}>Workplace · {profile.responderInfo?.address || profile.workAddress}</Text> : null}
-            {profile.phoneNumber ? <Text style={styles.body}>Phone · {profile.phoneNumber}</Text> : null}
-            {profile.dateOfBirth ? <Text style={styles.body}>Date of birth · {profile.dateOfBirth}</Text> : null}
-            {profile.responderInfo ? <Text style={styles.body}>Responder status · {profile.responderInfo.status.toLowerCase().replaceAll("_", " ")}</Text> : null}
+              <Text style={styles.body}>{t("Workplace ·")} {profile.responderInfo?.address || profile.workAddress}</Text> : null}
+            {profile.phoneNumber ? <Text style={styles.body}>{t("Phone ·")} {profile.phoneNumber}</Text> : null}
+            {profile.dateOfBirth ? <Text style={styles.body}>{t("Date of birth ·")} {profile.dateOfBirth}</Text> : null}
+            {profile.responderInfo ? <Text style={styles.body}>{t("Responder status ·")} {profile.responderInfo.status.toLowerCase().replaceAll("_", " ")}</Text> : null}
             <View style={styles.row}>
               <Action title="Edit profile" primary icon="edit" disabled={busy} onPress={editProfile} />
               <Action title="Saved places" icon="home" onPress={() => router.push("/places/manage")} />
             </View>
-          </> : <Text style={styles.body}>{error ? "Profile unavailable." : "Loading profile..."}</Text>}
+          </> : <Text copy style={styles.body}>{error ? "Profile unavailable." : "Loading profile..."}</Text>}
         </Panel>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Account</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Account</Text>
           {profile?.googleLinked ? <ConfirmedStatus label="Google account linked" />
             : firebaseEnabled && profile ? <View style={styles.row}>
               {profile.googleLinked === false ? <Action title="Link Google account" icon="link" disabled={busy} onPress={() => {
@@ -438,9 +441,9 @@ export default function SettingsScreen() {
                   setProfile(previous => previous?.userId === profile.userId ? { ...previous, googleLinked: true } : previous);
                 });
               }} /> : googleCheckFailed ? <>
-                <Text style={styles.body}>Couldn’t check your Google account.</Text>
+                <Text copy style={styles.body}>Couldn’t check your Google account.</Text>
                 <Action title="Retry Google status" icon="refresh" disabled={busy} onPress={() => void load()} />
-              </> : <Text style={styles.body}>Checking Google account…</Text>}
+              </> : <Text copy style={styles.body}>Checking Google account…</Text>}
             </View> : null}
           <View style={styles.row}>
             <Action title="Sign out" icon="logout" disabled={busy} onPress={() =>
@@ -451,17 +454,17 @@ export default function SettingsScreen() {
           </View>
         </Panel>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Responder access</Text>
-          <Text style={styles.body}>{user?.role === "ADMIN" ? "Verify staff applications before granting access to SOS invitations."
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Responder access</Text>
+          <Text copy style={styles.body}>{user?.role === "ADMIN" ? "Verify staff applications before granting access to SOS invitations."
             : user?.role === "RESPONDER" ? "Open the responder inbox to set your duty status and manage response requests."
             : application ? applicationLabels[application] : "Police, medical, fire, security, and other response staff can apply using their work credentials."}</Text>
-          {user?.role === "USER" && !application && coverage && <Text style={styles.body}>
+          {user?.role === "USER" && !application && coverage && <Text copy style={styles.body}>
             {coverage.responders} mapped {coverage.responders === 1 ? "responder" : "responders"} within {coverage.radiusKm} km of work{coverage.generated ? ` (including ${coverage.generated} generated)` : ""}.
             {profile?.suggestedService && coverage.sameService != null ? ` ${services[profile.suggestedService]} · ${coverage.sameService}.` : ""}
             {suggestApplying ? " If you have a staff credential, consider applying to help cover this area." : ""}
           </Text>}
           {user?.role === "RESPONDER" && !!application && application !== "APPROVED" &&
-            <Text style={styles.body}>Profile update · {applicationLabels[application]}</Text>}
+            <Text copy style={styles.body}>Profile update · {applicationLabels[application]}</Text>}
           <View style={styles.row}>
             {user?.role === "RESPONDER" && <Action title="Responder details" icon="edit" onPress={() => router.push("/responder-access")} />}
             <Action title={user?.role === "ADMIN" ? "Review responder applications"
@@ -471,21 +474,21 @@ export default function SettingsScreen() {
       </View>
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
         <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Notification preferences</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Notification preferences</Text>
           {!deliveryOpen && deliveryControls}
         </Panel>
         {nearby?.available && <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Nearby safety</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Nearby safety</Text>
           {([
             ["shareArea", "Share an approximate area during SOS"],
             ["receiveNotices", "Receive nearby notices during a trip"],
           ] as const).map(([key, label]) => <Preference key={key} label={label}
             value={nearby[key]} disabled={busy} onValueChange={value => updateNearby(key, value)} />)}
-          <Text style={styles.body}>People nearby can see an approximate area for a limited time. Only responders can accept the SOS.</Text>
+          <Text copy style={styles.body}>People nearby can see an approximate area for a limited time. Only responders can accept the SOS.</Text>
         </Panel>}
         {preferences && profile ? <Panel>
-          <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
-          <Text style={styles.body}>Current phrase · {preferences.sosKeyword}</Text>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
+          <Text style={styles.body}>{t("Current phrase ·")} {preferences.sosKeyword}</Text>
           <View style={styles.row}><Action title="Edit SOS phrase" icon="mic-none" disabled={busy} onPress={() => {
             setError(""); setNewPhrase(preferences.sosKeyword);
           }} /></View>
@@ -500,10 +503,10 @@ export default function SettingsScreen() {
           <Action key={name} title={name} style={{ flex: 1, paddingHorizontal: 3 }} disabled={busy || (name !== "Personal" && !details)} selected={name === section}
             onPress={() => selectSection(name)} />)}
       </View>
-      {section !== "Personal" && !details && !error && <Text style={styles.body}>Loading profile details…</Text>}
+      {section !== "Personal" && !details && !error && <Text copy style={styles.body}>Loading profile details…</Text>}
       {section === "Personal" ? <>
         {photo || draft.profilePicture ? <MediaImage source={{ uri: photo || draft.profilePicture }} style={{ height: 115, borderRadius: 8 }} resizeMode="contain" /> :
-          <Text style={styles.body}>Choose a recent photo that clearly shows your face. This is optional.</Text>}
+          <Text copy style={styles.body}>Choose a recent photo that clearly shows your face. This is optional.</Text>}
         <View style={styles.row}>
           {photo || draft.profilePicture ? <Action title="Remove photo" disabled={busy} onPress={() => {
             setPhoto(""); setDraft({ ...draft, profilePicture: "" });
@@ -518,11 +521,11 @@ export default function SettingsScreen() {
           if (!busy) setDraft({ ...draft, dateOfBirth });
         }} />
         {verification?.identityVerified || verification?.status === "PENDING" ?
-          <Text style={styles.body}>Changing your name or birth date resets ID verification.</Text> : null}
+          <Text copy style={styles.body}>Changing your name or birth date resets ID verification.</Text> : null}
         <Field label="Occupation (optional)" value={draft.occupation} editable={!busy} maxLength={80}
           onChangeText={occupation => setDraft({ ...draft, occupation })} />
         {profile?.role === "USER" && <>
-          <Text style={styles.body}>For local responder opportunities, choose your service and add your workplace.</Text>
+          <Text copy style={styles.body}>For local responder opportunities, choose your service and add your workplace.</Text>
           <View style={styles.row}>{(Object.keys(services) as (keyof typeof services)[]).filter(key => key !== "OTHER").map(key =>
             <Action key={key} title={services[key]} selected={serviceFor(draft.occupation) === key} disabled={busy}
               onPress={() => setDraft({ ...draft, occupation: services[key] })} />)}</View>
@@ -530,13 +533,13 @@ export default function SettingsScreen() {
         {profile?.role !== "RESPONDER" && <WorkplaceFields optional value={draft.workplace} busy={busy}
           onChange={workplace => setDraft({ ...draft, workplace })} />}
         {profile?.responderInfo ? <>
-          <Text style={styles.heading}>Responder profile</Text>
+          <Text copy style={styles.heading}>Responder profile</Text>
           <View style={styles.row}>
             <Text style={styles.body}>{profile.responderInfo.responderType} · {profile.responderInfo.badgeNumber}</Text>
           </View>
           {profile.responderInfo.branchName ? <Text style={styles.body}>{profile.responderInfo.branchName}</Text> : null}
-          <Text style={styles.body}>To change your station, work pin or documents, open Responder details in Settings.</Text>
-          <Text style={styles.label}>Availability</Text>
+          <Text copy style={styles.body}>To change your station, work pin or documents, open Responder details in Settings.</Text>
+          <Text copy style={styles.label}>Availability</Text>
           <View style={styles.row}>
             {([["AVAILABLE", "Available"], ["BUSY", "Busy"], ["OFF_DUTY", "Off duty"]] as const).map(([status, label]) =>
               <Action key={status} title={label} selected={draft.status === status} disabled={busy} onPress={() => setDraft({ ...draft, status })} />)}
@@ -553,7 +556,7 @@ export default function SettingsScreen() {
     </Dialog> : null}
 
     {newPhrase !== undefined ? <Dialog visible title="Edit SOS phrase" onClose={closePhrase}>
-      <Text style={styles.body}>Say this phrase after you start Voice SOS.</Text>
+      <Text copy style={styles.body}>Say this phrase after you start Voice SOS.</Text>
       <Field label="SOS phrase" value={newPhrase} onChangeText={setNewPhrase} autoCapitalize="none" editable={!busy} />
       {dialogError}
       <View style={styles.row}>
@@ -563,7 +566,7 @@ export default function SettingsScreen() {
     </Dialog> : null}
 
     {deleting ? <Dialog visible title="Delete account" onClose={closeDeletion}>
-      <Text style={styles.body}>This permanently removes your account and its data. Type {deletionPhrase} to confirm.</Text>
+      <Text copy style={styles.body}>This permanently removes your account and its data. Type {deletionPhrase} to confirm.</Text>
       {requiresPassword ? <Field label="Account password" value={password} onChangeText={setPassword} secureTextEntry editable={!busy} /> : null}
       <Field label="Confirmation text" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" editable={!busy} />
       {dialogError}

@@ -1,6 +1,6 @@
+import { Text, View } from "../display/Primitives";
 import { useRefreshOnFocus } from "../components/useRefreshOnFocus";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { Action, palette, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb, type SafetyIcon } from "../components/SafetyUI";
 import { useAuth } from "../context/AuthContext";
@@ -44,32 +44,32 @@ export default function AdminDashboard() {
         <Action title="Overview" icon="home" onPress={() => router.dismissTo("/(tabs)")} />
         <Action title="Refresh counts" icon="refresh" onPress={refresh} />
       </View>} />
-    {error ? <Text style={styles.error}>{error}</Text> : null}
+    {error ? <Text copy style={styles.error}>{error}</Text> : null}
     <View style={{flexDirection:"row",flexWrap:"wrap",gap:14}}>
       {queues.map(queue => <Panel key={queue.key} style={{flexBasis:desktop?"22%":"100%",flexGrow:1}}>
         <View style={styles.row}>
           <IconTile icon={queue.icon} />
           <Text style={styles.heading}>{stats?.[queue.key] ?? "..."}</Text>
         </View>
-        <Text style={[styles.body,{flexGrow:1}]}>{queue.detail}</Text>
+        <Text copy style={[styles.body,{flexGrow:1}]}>{queue.detail}</Text>
         <Action title={queue.title} onPress={() => router.push(queue.href)} />
       </Panel>)}
     </View>
     <View style={{flexDirection:desktop?"row":"column",gap:16}}>
       <Panel style={desktop && {flex:1}}>
-        <Text style={styles.heading}>Accounts and access</Text>
+        <Text copy style={styles.heading}>Accounts and access</Text>
         <Text style={styles.body}>{stats?.accounts ?? "…"} enabled accounts</Text>
         <Action title="Account directory" primary icon="search" onPress={() => router.push("/directory")} />
-        <Text style={styles.body}>{stats?.responders != null ? stats.responders+" responders with access" : "Responder access"}</Text>
+        <Text copy style={styles.body}>{stats?.responders != null ? stats.responders+" responders with access" : "Responder access"}</Text>
         <Action title="Manage responders" icon="groups" onPress={() => router.push({pathname:"/responder-access",params:{view:"active"}})} />
-        <Text style={styles.body}>{stats?.published != null ? stats.published+" published summaries" : "Published summaries"}</Text>
+        <Text copy style={styles.body}>{stats?.published != null ? stats.published+" published summaries" : "Published summaries"}</Text>
         <Action title="View public archive" icon="history" onPress={() => router.push("/archive")} />
       </Panel>
       <Panel style={desktop && {flex:1}}>
-        <Text style={styles.heading}>Last seven days</Text>
+        <Text copy style={styles.heading}>Last seven days</Text>
         <View style={styles.row}>
-          <Text style={[styles.label, { color: palette.danger }]}>SOS alerts</Text>
-          <Text style={[styles.label, { color: palette.accent }]}>Reports</Text>
+          <Text copy style={[styles.label, { color: palette.danger }]}>SOS alerts</Text>
+          <Text copy style={[styles.label, { color: palette.accent }]}>Reports</Text>
         </View>
         {activity?.map(day => <View key={day.day} accessible accessibilityLabel={`${day.day}, ${day.alerts} SOS alerts, ${day.reports} reports`}
           style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
@@ -82,8 +82,8 @@ export default function AdminDashboard() {
           <Text style={[styles.label, { color: palette.danger, minWidth: 26 }]}>{day.alerts}</Text>
           <Text style={[styles.label, { color: palette.accent, minWidth: 26 }]}>{day.reports}</Text>
         </View>)}
-        {examples ? <Text style={styles.body}>Includes {examples} generated entries.</Text> : null}
-        {activity?.length === 0 && <Text style={styles.body}>Activity unavailable. Refresh counts to try again.</Text>}
+        {examples ? <Text copy style={styles.body}>Includes {examples} generated entries.</Text> : null}
+        {activity?.length === 0 && <Text copy style={styles.body}>Activity unavailable. Refresh counts to try again.</Text>}
       </Panel>
     </View>
     {stats?.documentSamples && <DocumentTests />}
@@ -109,13 +109,13 @@ function DocumentTests() {
     } finally { setBusy(false); }
   }
   return <Panel>
-    <Text style={styles.heading}>Test document matching</Text>
-    <Text style={styles.body}>Each test sends one fictional document to Gemini. Account data and verification status stay unchanged.</Text>
+    <Text copy style={styles.heading}>Test document matching</Text>
+    <Text copy style={styles.body}>Each test sends one fictional document to Gemini. Account data and verification status stay unchanged.</Text>
     <View style={styles.row}>
       <Action title="Test sample NID" icon="badge" disabled={busy} onPress={() => void run("NID")} />
       <Action title="Test staff credential" icon="work" disabled={busy} onPress={() => void run("STAFF")} />
     </View>
-    {!!results.NID && <Text accessibilityLiveRegion="polite" style={styles.body}>NID · {results.NID}</Text>}
-    {!!results.STAFF && <Text accessibilityLiveRegion="polite" style={styles.body}>Staff · {results.STAFF}</Text>}
+    {!!results.NID && <Text copy accessibilityLiveRegion="polite" style={styles.body}>NID · {results.NID}</Text>}
+    {!!results.STAFF && <Text copy accessibilityLiveRegion="polite" style={styles.body}>Staff · {results.STAFF}</Text>}
   </Panel>;
 }
