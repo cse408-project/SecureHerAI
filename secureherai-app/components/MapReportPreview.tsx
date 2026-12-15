@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import type { ReportDetails } from "../types/report";
+import GeneratedFlag from "./GeneratedFlag";
 import api from "../services/api";
 import { getIncidentTypeIcon } from "../utils/incidentHelpers";
 import { Action, IconTile, styles } from "./SafetyUI";
@@ -10,7 +11,9 @@ export function incidentLabel(value: string) {
   return value ? value[0].toUpperCase() + value.slice(1).replaceAll("_", " ") : "Incident";
 }
 
-export default function MapReportPreview({ reportId, type }: { reportId: string; type: string }) {
+export default function MapReportPreview({ reportId, type, generated, onZoom }: {
+  reportId: string; type: string; generated?: boolean; onZoom: () => void;
+}) {
   const [report, setReport] = useState<ReportDetails>();
   const [failed, setFailed] = useState(false);
 
@@ -27,6 +30,7 @@ export default function MapReportPreview({ reportId, type }: { reportId: string;
 
   return <>
     <View style={styles.row}>
+      {(generated || report?.generated) && <GeneratedFlag />}
       <IconTile icon={getIncidentTypeIcon(type)} danger />
       <View style={{ flexShrink: 1 }}>
         <Text accessibilityRole="header" style={styles.heading}>{incidentLabel(type)} report</Text>
@@ -36,6 +40,9 @@ export default function MapReportPreview({ reportId, type }: { reportId: string;
     <Text style={styles.body} numberOfLines={3} accessibilityLiveRegion="polite">
       {report?.description || (failed ? "Summary is unavailable." : "Loading report summary...")}
     </Text>
-    <Action title="View full report" icon="arrow-forward" onPress={() => router.push({ pathname: "/reports/details", params: { id: reportId } })} />
+    <View style={styles.row}>
+      <Action title="View full report" icon="arrow-forward" onPress={() => router.push({ pathname: "/reports/details", params: { id: reportId } })} />
+      <Action title="Zoom in" variant="quiet" onPress={onZoom} />
+    </View>
   </>;
 }

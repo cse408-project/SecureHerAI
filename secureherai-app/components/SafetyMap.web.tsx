@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import { Asset } from "expo-asset";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { centerOfDhaka, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, specialMarkers, markerColors, type MapProps } from "./SafetyMap.types";
+import { centerOfDhaka, densityPaint, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, specialMarkers, markerColors, type MapProps } from "./SafetyMap.types";
 
 export default function SafetyMap(props: MapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -31,8 +31,22 @@ export default function SafetyMap(props: MapProps) {
       map.on("click", (event) => {
         if (latest.current.onPinsPress && map.getLayer("places")) {
           const { x, y } = event.point;
-          const ids = map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ["places", "saved"] })
-            .flatMap(({ properties }) => typeof properties.pinId === "string" ? [properties.pinId] : []);
+          // Hit-test the current coordinates even while MapLibre is rebuilding the symbol tiles.
+          const hits: { id: string; distance: number }[] = [];
+          const symbols = map.getLayer("places")?.type === "symbol";
+          for (const feature of latest.current.points?.features ?? []) {
+            const { pinId, kind } = feature.properties ?? {};
+            if (typeof pinId !== "string" || (kind === "report" && latest.current.showIncidentPins === false)) continue;
+            const [lng, lat] = feature.geometry.coordinates;
+            const point = map.project([lng, lat]);
+            const anchored = symbols && kind !== "saved";
+            const dx = point.x - x;
+            const dy = point.y - y - (anchored ? 13 : 0);
+            if (Math.abs(dx) <= 15 && Math.abs(dy) <= (anchored ? 19 : 15)) {
+              hits.push({ id: pinId, distance: dx * dx + dy * dy });
+            }
+          }
+          const ids = hits.sort((a, b) => a.distance - b.distance).map(hit => hit.id);
           if (ids.length) {
             latest.current.onPinsPress([...new Set(ids)]);
             return;
@@ -54,7 +68,7 @@ export default function SafetyMap(props: MapProps) {
         map.addSource("locations", { type: "geojson", data: emptyPoints });
         map.addSource("itinerary", { type: "geojson", data: emptyRoute });
         map.addLayer({ id: "density", source: "locations", type: "heatmap",
-          filter: ["==", ["get", "kind"], "report"], paint: { "heatmap-radius": 24, "heatmap-opacity": 0.65 } });
+          filter: ["==", ["get", "kind"], "report"], paint: densityPaint });
         map.addLayer({ id: "route", source: "itinerary", type: "line",
           paint: { "line-color": palette.accent, "line-width": 5, "line-opacity": 0.92 } });
         if (icon) {
@@ -100,8 +114,8 @@ export default function SafetyMap(props: MapProps) {
   useEffect(() => {
     if (!ready) return;
     if (props.overview) instance.current?.fitBounds([[88, 20.5], [92.8, 26.7]], { padding: 18 });
-    else instance.current?.easeTo({ center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: lng != null ? 14 : 12 });
-  }, [ready, lng, lat, props.overview, props.recenter]);
+    else instance.current?.easeTo({ center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: props.zoom ?? (lng != null ? 14 : 12) });
+  }, [ready, lng, lat, props.overview, props.recenter, props.zoom]);
 
   useEffect(() => {
     const bounds = routeBounds(props.route);

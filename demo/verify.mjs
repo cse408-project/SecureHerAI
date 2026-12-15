@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
@@ -11,8 +12,8 @@ async function request(route,token,body,method=body?"POST":"GET",expected=200) {
   return data ? JSON.parse(data) : null;
 }
 const counts=await request("/demo/ready");
-assert.deepEqual({...counts,notifications:0},{users:182,responders:30,trusted_contacts:350,favorite_places:300,
-  incident_reports:500,alerts:125,report_evidence:80,responder_documents:15,notifications:0});
+assert.deepEqual({...counts,notifications:0},{users:938,responders:156,trusted_contacts:1610,favorite_places:1560,
+  incident_reports:2079,alerts:440,report_evidence:206,responder_documents:78,notifications:0});
 assert.ok(counts.notifications>=1000);
 console.log("Population and evidence counts passed");
 const [student,contact,neighbor,police,admin,otherAdmin]=await Promise.all([1,2,3,151,181,182].map(async id=>
@@ -23,18 +24,92 @@ assert.equal((await request("/user/verification",student)).identityVerified,true
 assert.equal((await request("/user/verification",contact)).status,"PENDING");
 assert.equal((await request("/user/verification",neighbor)).status,"DECLINED");
 await request("/responder/pending-alerts",police);
+const starter=(await request("/demo/login/26",null,{})).token;
+assert.equal((await request("/sos/alerts",starter)).alerts.some(a=>["WAITING","ACTIVE"].includes(a.status)),false);
+const onboarding="/user/safety-setup";
+const start=await request(onboarding,starter);
+assert.equal(start.step,1);
+assert.equal(start.homeId,null);
+assert.equal(start.reviewed,false);
+assert.equal(start.voiceConfigured,false);
+assert.equal(start.hasTextRecipient,false);
+assert.equal(start.hasPhone,false);
+await request(onboarding,starter,{step:4},"PUT",400);
+for (const step of [2,3,0]) {
+  await request(onboarding,starter,{step},"PUT",204);
+  assert.equal((await request(onboarding,starter)).step,step);
+}
+await request("/settings/sos-keyword",starter,{sosKeyword:"help"},"PUT");
+assert.equal((await request(onboarding,starter)).voiceConfigured,true);
+assert.equal((await request(onboarding,student)).step,0);
+assert.equal((await request(onboarding,student)).reviewed,true);
+console.log("Setup steps, skip, account isolation and explicit phrase confirmation passed");
 const pending=await request("/admin/responder-applications",admin);
-assert.equal(pending.length,15);
+assert.equal(pending.length,50);
+pending.push(...await request("/admin/responder-applications?page=1",admin));
+assert.equal(new Set(pending.map(p=>p.application.userId)).size,78);
+const pins = await request("/map/incidents",student);
+assert.equal(pins.length,1808);
+assert.ok(pins.every(pin => pin.generated));
+assert.equal(new Set(pins.map(pin=>pin.id)).size,pins.length);
+const publicFeed = await request("/report/all-reports",student);
+assert.deepEqual(new Set(publicFeed.reports.map(r=>r.reportId)), new Set(pins.map(pin=>pin.id)));
+assert.ok(publicFeed.reports.every(r=>r.visibility==="public" && r.generated));
+assert.ok(pins.every(pin=>pin.latitude>20 && pin.latitude<27 && pin.longitude>88 && pin.longitude<93));
+console.log("Public report feed and map agree across Bangladesh");
 const officer=pending.find(p=>p.email==="person4@example.test");
 assert.ok(officer.documentVersion);
 const check=await request("/admin/responder-applications/"+officer.application.userId+"/check?version="+officer.documentVersion,admin,{});
 console.log("Synthetic document fields",check);
 await request("/admin/responder-applications/"+officer.application.userId,admin,{
   decision:"APPROVED",documentVersion:officer.documentVersion,detailsConfirmed:true,
-  reviewedName:officer.fullName},"PUT");
+  submittedAt:officer.application.submittedAt,reviewedName:officer.fullName},"PUT");
 const approved=await request("/demo/login/4",null,{});
 await request("/responder/profile",approved.token);
 console.log("Role separation and responder approval passed");
+const directory = {query:"person4@example.test",page:0,role:"RESPONDER"};
+await request("/admin/directory",student,directory,"POST",403);
+const member = (await request("/admin/directory",admin,directory)).accounts[0];
+assert.equal(member.id,officer.application.userId);
+await request("/admin/users/"+member.id,student,undefined,"GET",403);
+const original = await request("/admin/users/"+member.id,admin);
+assert.equal(original.responderVerified,true);
+assert.ok(original.latitude && original.longitude && original.address.includes("SIM-4"));
+assert.equal((await request("/admin/activity",admin)).length,7);
+const proposal = {responderType:original.service,badgeNumber:original.badge,branchName:"Example unit",
+  address:"Unit 4, Training Centre, Dhaka",workLatitude:23.753,workLongitude:90.399};
+await request("/responder-application",approved.token,{...proposal,workLatitude:91},"POST",400);
+const firstEdit = await request("/responder-application",approved.token,proposal);
+const submitted = await request("/responder-application",approved.token,{...proposal,editingSubmission:firstEdit.submittedAt});
+const filtered = await request("/admin/responder-applications?applicant="+member.id,admin);
+assert.equal(filtered.length,1);
+assert.equal(filtered[0].application.userId,member.id);
+await request("/admin/responder-applications/"+member.id,admin,{
+  decision:"DECLINED",submittedAt:firstEdit.submittedAt,documentVersion:officer.documentVersion},"PUT",409);
+const during = await request("/admin/users/"+member.id,admin);
+assert.equal(during.application,"PENDING");
+assert.equal(during.responderVerified,true);
+assert.equal(during.branch,original.branch);
+await request("/admin/responder-applications/"+member.id+"/check?version="+officer.documentVersion,admin,{});
+await request("/admin/responder-applications/"+member.id,admin,{
+  decision:"APPROVED",documentVersion:officer.documentVersion,detailsConfirmed:true,submittedAt:submitted.submittedAt,reviewedName:officer.fullName},"PUT");
+const revised=(await request("/user/profile",approved.token)).data.responderInfo;
+assert.equal(revised.workLatitude,proposal.workLatitude);
+assert.equal(revised.branchName,proposal.branchName);
+assert.notEqual(revised.currentLatitude,proposal.workLatitude);
+await request("/user/profile",student,{occupation:"Medical",workAddress:"Unit 1, Training Centre",workLatitude:23.755,workLongitude:90.395},"PUT");
+const coverage=await request("/responder-application/coverage",student);
+assert.ok(coverage.responders>=3 && coverage.sameService>=1);
+await request("/user/profile",student,{occupation:"Doctor"},"PUT");
+assert.equal((await request("/user/profile",student)).data.suggestedService,"MEDICAL");
+assert.deepEqual(await request("/responder-application/coverage",student),coverage);
+await request("/user/profile",student,{occupation:"Teacher"},"PUT");
+await request("/responder-application/coverage",student,undefined,"GET",204);
+await request("/user/profile",student,{occupation:"Medical",workAddress:"Remote training centre",workLatitude:21.11,workLongitude:92.15},"PUT");
+assert.equal((await request("/responder-application/coverage",student)).responders,0);
+await request("/user/profile",student,{occupation:"Teacher",clearWorkplace:true},"PUT");
+await request("/responder-application/coverage",student,undefined,"GET",204);
+console.log("Directory, approved workplace changes and local coverage passed");
 const area=await request("/safety/area-activity?latitudeCell=2375&longitudeCell=9039",student);
 assert.deepEqual([2373,2374,2375,2376].map(lat=>area.cells.find(c=>c.latitudeCell===lat&&c.longitudeCell===9039)?.level),
   ["UNKNOWN","GREEN","YELLOW","RED"]);
@@ -106,4 +181,31 @@ try {
   console.log("Automated response passed");
 } finally {
   await request("/simulation/auto/false",solo,undefined,"PUT");
+}
+
+// Run after the SOS scenarios so the Student remains a personal account throughout those checks.
+const sample = new FormData();
+const samplePdf = readFileSync(new URL("../output/pdf/SecureHerAI-responder-test.pdf", import.meta.url));
+sample.append("file", new Blob([samplePdf], {type:"application/pdf"}), "SecureHerAI-responder-test.pdf");
+const upload = await fetch("http://127.0.0.1:8180/api/responder-application/document", {
+  method:"POST",headers:{Authorization:"Bearer "+student},body:sample,
+});
+assert.equal(upload.status,200);
+const attachment = await upload.json();
+const sampleApplication = await request("/responder-application",student,{
+  responderType:"MEDICAL",badgeNumber:"DEMO-7426",branchName:"Orchid Training Clinic",
+  address:"Unit 14, Demo Centre, Dhaka, Bangladesh",workLatitude:23.79747,workLongitude:90.42404,
+});
+const samplePath="/admin/responder-applications/"+sampleApplication.userId;
+const [record] = await request("/admin/responder-applications?applicant="+sampleApplication.userId,admin);
+assert.equal(record.fullName,"Nila Rahman");
+assert.equal(record.documentVersion,attachment.id);
+assert.equal(record.application.workLatitude,23.79747);
+assert.equal(record.application.workLongitude,90.42404);
+assert.equal((await request(samplePath+"/document/preview",admin)).pages,1);
+await request(samplePath+"/document/preview",contact,undefined,"GET",403);
+const sampleFields=await request(samplePath+"/check?version="+attachment.id,admin,{});
+console.log("Sample PDF field comparison",sampleFields);
+if (process.argv.includes("--require-ocr")) {
+  assert.deepEqual(sampleFields,{Name:true,Branch:true,Service:true,Badge:true});
 }

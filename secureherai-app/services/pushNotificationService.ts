@@ -39,6 +39,11 @@ class PushNotificationService {
     return this.deviceToken;
   }
 
+  async hasPermission(): Promise<boolean> {
+    if (Platform.OS === "web") return typeof Notification !== "undefined" && Notification.permission === "granted";
+    return (await Notifications.getPermissionsAsync()).granted;
+  }
+
   async enable(): Promise<boolean> {
     const token = await this.initialize(true);
     if (!token) return false;

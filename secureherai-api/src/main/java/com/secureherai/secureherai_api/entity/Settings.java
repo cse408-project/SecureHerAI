@@ -32,6 +32,10 @@ public class Settings {
     // SOS alert keyword (default: "help")
     @Column(name = "sos_keyword", nullable = false)
     private String sosKeyword = "help";
+
+    @Column(name = "voice_phrase_set", nullable = false)
+    @lombok.Getter @lombok.Setter
+    private boolean voicePhraseSet;
     
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

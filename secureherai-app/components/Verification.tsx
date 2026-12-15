@@ -9,13 +9,18 @@ export type Badges = { identityVerified?: boolean; responderVerified?: boolean }
 export type Verification = Badges & { status: string; ready: boolean; cloudScan: boolean };
 export type Fields = Record<string, boolean>;
 
+export function ConfirmedStatus({ label, document = false }: { label: string; document?: boolean }) {
+  return <View accessible accessibilityLabel={label} accessibilityLiveRegion="polite"
+    style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
+    <MaterialIcons name={document ? "verified" : "check-circle"} size={18} color={palette.verified} />
+    <Text style={[styles.label, { color: palette.verified, flexShrink: 1 }]}>{label}</Text>
+  </View>;
+}
+
 export function VerificationBadges({ identityVerified, responderVerified, professionalOnly }: Badges & { professionalOnly?: boolean }) {
   return <View style={styles.row}>
-    {[identityVerified && "NID checked", responderVerified && "Staff document checked"].map(label => label ?
-      <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-        <MaterialIcons name="verified" size={18} color={palette.verified} />
-        <Text style={[styles.label, { color: palette.verified }]}>{label}</Text>
-      </View> : null)}
+    {identityVerified && <ConfirmedStatus label="NID checked" document />}
+    {responderVerified && <ConfirmedStatus label="Staff document checked" document />}
     {!professionalOnly && !identityVerified && <Text style={styles.body}>NID unchecked</Text>}
   </View>;
 }

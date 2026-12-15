@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Action, Dialog, EmptyState, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
+import GeneratedFlag from "../../components/GeneratedFlag";
 import DatePicker from "../../components/DatePicker";
 import PageControlBar from "../../components/PageControlBar";
 import ReportClaimsInbox from "../../components/ReportClaimsInbox";
@@ -79,8 +80,12 @@ export default function IncidentReports() {
                   <Text style={styles.body}>{new Date(report.incidentTime).toLocaleString()}</Text>
                 </View>
               </View>
-              <Text style={styles.label}>{titleFor(statuses, report.status)}</Text>
+              <View style={styles.row}>
+                {report.generated && <GeneratedFlag />}
+                <Text style={styles.label}>{titleFor(statuses, report.status)}</Text>
+              </View>
             </View>
+            {report.location?.address ? <Text style={styles.label}>{report.location.address}</Text> : null}
             <Text style={styles.body} numberOfLines={2}>{report.description}</Text>
             <Text style={styles.body}>{titleFor(reportVisibilities, report.visibility)}{report.anonymous ? " · Anonymous" : ""}</Text>
             <View style={styles.row}>

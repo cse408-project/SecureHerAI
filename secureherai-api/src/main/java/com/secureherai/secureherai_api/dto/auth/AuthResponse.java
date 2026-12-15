@@ -79,6 +79,18 @@ public class AuthResponse {
             private LocalDate dateOfBirth;
             private UserSettings settings;
             private boolean deletionRequiresPassword = true;
+            @lombok.Getter @lombok.Setter
+            private String occupation;
+            @lombok.Getter @lombok.Setter
+            private String workAddress;
+            @lombok.Getter @lombok.Setter
+            private Double workLatitude;
+            @lombok.Getter @lombok.Setter
+            private Double workLongitude;
+            @lombok.Getter @lombok.Setter
+            private com.secureherai.secureherai_api.entity.Responder.ResponderType suggestedService;
+            private Boolean googleLinked;
+            private boolean emailVerified;
             private String role;
             // Responder-specific fields (only populated if role is RESPONDER)
             private ResponderInfo responderInfo;
@@ -121,6 +133,10 @@ public class AuthResponse {
             public void setDateOfBirth(LocalDate dateOfBirth) { this.dateOfBirth = dateOfBirth; }
             public UserSettings getSettings() { return settings; }
             public void setSettings(UserSettings settings) { this.settings = settings; }
+            public Boolean getGoogleLinked() { return googleLinked; }
+            public void setGoogleLinked(Boolean value) { this.googleLinked = value; }
+            public boolean isEmailVerified() { return emailVerified; }
+            public void setEmailVerified(boolean value) { this.emailVerified = value; }
             public boolean isDeletionRequiresPassword() { return deletionRequiresPassword; }
             public void setDeletionRequiresPassword(boolean value) { this.deletionRequiresPassword = value; }
             public String getRole() { return role; }
@@ -129,6 +145,10 @@ public class AuthResponse {
             public void setResponderInfo(ResponderInfo responderInfo) { this.responderInfo = responderInfo; }
 
             public static class ResponderInfo {
+                @lombok.Getter @lombok.Setter
+                private Double workLatitude;
+                @lombok.Getter @lombok.Setter
+                private Double workLongitude;
                 private String responderType;
                 private String badgeNumber;
                 private String branchName;

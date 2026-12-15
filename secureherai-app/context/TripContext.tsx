@@ -11,7 +11,7 @@ import {
   applyTripSample, configureAndroidTrip, dismissAndroidTrip, endTripPresence, isAndroidTripServiceRunning, readAndroidTrip,
   sampleTrip, showAndroidTrip, startAndroidTrip, TRIP_STOP_ACTION, unsetTripLocation, updateAndroidTrip, switchToForegroundTrip, type TripSession,
 } from "../services/androidTrip";
-import { activityLabels, coarseFix, type ActivityLevel } from "../services/tripActivity";
+import { activityLabel, coarseFix, type ActivityLevel } from "../services/tripActivity";
 import { getDevicePosition, recentDeviceLocation, watchDeviceLocation } from "../services/deviceLocation";
 
 type TripContextValue = {
@@ -213,7 +213,7 @@ export function TripProvider({ children }: PropsWithChildren) {
           void ensurePresence(saved, location);
         }
         if (Platform.OS === "android") {
-          if (saved.level !== session.level || !session.lastUpdate && saved.lastUpdate) {
+          if (saved.level !== session.level || saved.generated !== session.generated || !session.lastUpdate && saved.lastUpdate) {
             await showAndroidTrip(id, alert && saved.level === next.level).catch(() => {});
           }
         } else if (!demo && alert && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -221,7 +221,7 @@ export function TripProvider({ children }: PropsWithChildren) {
           if (navigator.serviceWorker?.controller) {
             const worker = await navigator.serviceWorker.getRegistration();
             if (sessionActive() && generation.current === attempt) {
-              await worker?.showNotification(activityLabels[saved.level], options).catch(() => {});
+              await worker?.showNotification(activityLabel(saved.level, saved.generated), options).catch(() => {});
               if (current.current?.id !== id) {
                 const notifications = await worker?.getNotifications({ tag: options.tag }).catch(() => []);
                 notifications?.filter(notification => notification.data?.tripId === id).forEach(notification => notification.close());
@@ -230,7 +230,7 @@ export function TripProvider({ children }: PropsWithChildren) {
           } else {
             try {
               desktopNotification.current?.close();
-              desktopNotification.current = new Notification(activityLabels[next.level], options);
+              desktopNotification.current = new Notification(activityLabel(next.level, next.generated), options);
             } catch { /* The status is visible in the app. */ }
           }
         }

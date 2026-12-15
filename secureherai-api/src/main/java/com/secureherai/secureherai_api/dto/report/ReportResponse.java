@@ -150,6 +150,8 @@ public class ReportResponse {
 
     // Report summary class for listing
     public static class ReportSummary {
+        @lombok.Getter @lombok.Setter
+        private boolean generated;
         private UUID reportId;
         private String incidentType;
         private String description; // Truncated
@@ -254,6 +256,8 @@ public class ReportResponse {
 
     // Full report details class
     public static class ReportDetails {
+        @lombok.Getter @lombok.Setter
+        private boolean generated;
         private UUID reportId;
         private UUID userId;
         private UUID alertId;

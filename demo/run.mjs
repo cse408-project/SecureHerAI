@@ -1,3 +1,4 @@
+import { nationalSeed } from "./nationwide.mjs";
 import { randomBytes } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -54,6 +55,7 @@ await compile();
 if (process.argv.includes("--build")) process.exit(0);
 if(fs.existsSync(path.join(root,"stop"))) fs.unlinkSync(path.join(root,"stop"));
 const run = fs.mkdtempSync(path.join(root,"run-"));
+fs.writeFileSync(path.join(run,"national.json"),JSON.stringify(nationalSeed()));
 const password = secret();
 const {default:EmbeddedPostgres}=await import("embedded-postgres");
 const pg = new EmbeddedPostgres({databaseDir:path.join(run,"db"), user:"demo", password, port:55439,
@@ -86,17 +88,20 @@ try {
   const done = once(spring,"exit");
   for (const signal of ["SIGINT","SIGTERM"]) process.once(signal,()=>spring.kill());
   let ready = false;
-  for(let i=0;i<180 && spring.exitCode===null && !spring.signalCode;i++){
+  for(let i=0;i<360 && spring.exitCode===null && !spring.signalCode;i++){
     await wait(1000);
     ready = await fetch("http://127.0.0.1:8180/api/demo/ready").then(r=>r.ok).catch(()=>false);
     if (ready) break;
   }
-  if(!ready) throw Error("Dhaka demo did not start");
-  if(testing) await import("./verify.mjs");
+  if(!ready) throw Error("Bangladesh demo did not start");
+  if(testing) {
+    await import("./verify.mjs");
+    fs.copyFileSync(path.join(run,"snapshot.json"),path.join(root,"verified.json"));
+  }
   else {
     server.listen(8181,"127.0.0.1");
     await once(server,"listening");
-    console.log("Dhaka demo ready at http://127.0.0.1:8181  |  Ctrl+C to end this simulation");
+    console.log("Bangladesh demo ready at http://127.0.0.1:8181  |  Ctrl+C to end this simulation");
     const stopFile=path.join(root,"stop");
     const timer=setInterval(()=>{ if(fs.existsSync(stopFile)) {fs.unlinkSync(stopFile); spring.kill();} },1000);
     await done;
@@ -104,4 +109,8 @@ try {
   }
 } finally {
   await stop();
+}
+if (testing && process.argv.includes("--upload")) {
+  await build("java",["@../demo/.runtime/classpath.args","../demo/Publish.java","--publish"],api);
+  await build("java",["@../demo/.runtime/classpath.args","../demo/Publish.java"],api);
 }

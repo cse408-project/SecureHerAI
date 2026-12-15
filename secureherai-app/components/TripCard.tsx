@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTrip } from "../context/TripContext";
-import { activityLabels } from "../services/tripActivity";
+import { activityLabel } from "../services/tripActivity";
 import { Action, Panel, SafetySwitch, palette, styles, useDesktopWeb } from "./SafetyUI";
 import EvidenceCapture, { discardCapture } from "./EvidenceCapture";
 import type { MediaAsset } from "../services/media";
@@ -60,7 +60,7 @@ export default function TripCard({ compact = false }: { compact?: boolean }) {
       <View style={styles.row}>
         <MaterialIcons aria-hidden name={icons[level]} size={23} color={colors[level]} />
         <Text accessibilityLiveRegion="polite" style={[styles.label, { color: colors[level] }]}>
-          {paused ? "Monitoring paused" : activityLabels[level]}
+          {paused ? "Monitoring paused" : activityLabel(level, trip?.generated)}
         </Text>
       </View>
       <Text style={styles.body}>Public reports from the past 90 days. {level === "UNKNOWN" ? "A current fix and enough local reports are needed. " : ""}

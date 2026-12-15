@@ -1,3 +1,4 @@
+import GeneratedFlag from "../../components/GeneratedFlag";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -74,7 +75,7 @@ export default function ReportDetailsScreen() {
 
   return <SafetyScreen>
     <PageTitle title="Incident report"
-      action={<Action title="Back" icon="arrow-back" onPress={() => router.dismissTo("/(tabs)/reports")} />} />
+      action={<Action title="Back" icon="arrow-back" onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/reports")} />} />
     {message ? <Text style={styles.error} accessibilityLiveRegion="polite">{message}</Text> : null}
     {!report && !message ? <Text style={styles.body}>Loading report...</Text> : null}
     {report && <Panel>
@@ -105,6 +106,7 @@ export default function ReportDetailsScreen() {
           <Action title={busy ? "Saving..." : "Save changes"} primary disabled={busy || (draft.description?.trim().length ?? 0) < 10} onPress={() => { void save(); }} />
         </View>
       </> : <>
+        {report.generated && <GeneratedFlag />}
         <Text style={styles.heading}>{reportTypes.find(([value]) => value === report.incidentType)?.[1] ?? report.incidentType}</Text>
         <Text style={styles.body}>{report.description}</Text>
         <Text style={styles.body}>{new Date(report.incidentTime).toLocaleString()} · {reportVisibilities.find(([key]) => key === report.visibility)?.[1]}</Text>

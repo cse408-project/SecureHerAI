@@ -36,6 +36,9 @@ interface NotificationContextType {
   emergencyAlerts: EmergencyAlert[];
   unreadCount: number;
   syncFailed: boolean;
+  backgroundReady: boolean;
+  enableBackgroundNotifications: () => Promise<boolean>;
+  confirmPushRegistration: () => void;
   nearby: NearbyNotice[];
   seen: string[];
   acknowledge: (keys: string[]) => void;
@@ -78,6 +81,8 @@ function AccountNotifications({ children }: NotificationProviderProps) {
   const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlert[]>([]);
   const [nearby, setNearby] = useState<NearbyNotice[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
+  const [backgroundReady, setBackgroundReady] = useState(false);
+  const registration = useRef(0);
   const countRequest = useRef<AbortController | null>(null);
   const [syncFailed, setSyncFailed] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -258,12 +263,29 @@ function AccountNotifications({ children }: NotificationProviderProps) {
   // =====================
 
   // Initialize push notifications
+  async function enableBackgroundNotifications() {
+    const request = ++registration.current;
+    const enabled = await pushNotificationService.enable();
+    if (request === registration.current) setBackgroundReady(enabled);
+    return enabled;
+  }
+
+  const checkPermission = useEffectEvent(async () => {
+    if (!backgroundReady) return;
+    const request = registration.current;
+    const granted = await pushNotificationService.hasPermission().catch(() => false);
+    if (request === registration.current && !granted) setBackgroundReady(false);
+  });
+
   const initializePushNotifications = useEffectEvent(async (isActive: () => boolean) => {
+    const request = ++registration.current;
     try {
       const token = await pushNotificationService.initialize();
-      if (!isActive() || Platform.OS === "web") return;
-      if (token) await pushNotificationService.registerWithBackend();
       if (!isActive()) return;
+      const enabled = !!token && (Platform.OS === "web" || await pushNotificationService.registerWithBackend());
+      if (!isActive()) return;
+      if (request === registration.current) setBackgroundReady(enabled);
+      if (Platform.OS === "web") return;
       pushNotificationService.removeListeners();
       pushNotificationService.addNotificationListener(() => { void refreshNotificationCount(); });
       pushNotificationService.addResponseListener(() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } }));
@@ -340,7 +362,6 @@ function AccountNotifications({ children }: NotificationProviderProps) {
     const removeMessageListener = websocketService.addMessageListener(message => handleWebSocketMessage(message));
     const removeConnectionListener = websocketService.addConnectionListener(setIsConnected);
     void websocketService.connect();
-    void initializePushNotifications(() => active);
     const reconnect = () => {
       if (!active) return;
       void websocketService.connect();
@@ -355,7 +376,10 @@ function AccountNotifications({ children }: NotificationProviderProps) {
       window.addEventListener("online", reconnect);
       window.addEventListener("offline", offline);
     }
-    const refreshOnStart = setTimeout(() => { void refreshNotificationCount(); }, 0);
+    const refreshOnStart = setTimeout(() => {
+      void initializePushNotifications(() => active);
+      void refreshNotificationCount();
+    }, 0);
     const timer = setInterval(() => { void refreshNotificationCount(); }, 20000);
     appState.current = AppState.currentState;
 
@@ -363,8 +387,10 @@ function AccountNotifications({ children }: NotificationProviderProps) {
       "change",
       (nextAppState: AppStateStatus) => {
         appState.current = nextAppState;
-        if (nextAppState === "active") reconnect();
-        else pause();
+        if (nextAppState === "active") {
+          reconnect();
+          void checkPermission();
+        } else pause();
       },
     );
 
@@ -391,6 +417,11 @@ function AccountNotifications({ children }: NotificationProviderProps) {
     emergencyAlerts,
     unreadCount,
     syncFailed,
+    backgroundReady, enableBackgroundNotifications,
+    confirmPushRegistration: () => {
+      registration.current++;
+      setBackgroundReady(true);
+    },
     nearby, seen,
     acknowledge: keys => setSeen(prev => [...new Set([...prev, ...keys])].slice(-100)),
     loading,

@@ -3,6 +3,7 @@ package com.secureherai.secureherai_api.service;
 import com.secureherai.secureherai_api.dto.auth.AuthRequest;
 import com.secureherai.secureherai_api.dto.auth.AuthResponse;
 
+import com.secureherai.secureherai_api.entity.Settings;
 import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.entity.Responder;
 import com.secureherai.secureherai_api.repository.UserRepository;
@@ -36,6 +37,9 @@ class UserServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private SettingsService settingsService;
+
     @InjectMocks
     private UserService userService;
 
@@ -57,9 +61,20 @@ class UserServiceTest {
         testUser.setPushNotifications(true);
     }
 
-    // Removed: getProfile_WhenUserExists_ReturnsUserProfile - SettingsService null pointer
+    @Test
+    void profileDistinguishesVerifiedEmailFromGoogleAndLegacyFirebaseAccounts() {
+        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(settingsService.getUserSettings(testUserId)).thenReturn(new Settings());
+        testUser.setIsVerified(true);
+        var emailOnly = ((AuthResponse.Profile) userService.getProfile(testUserId)).getData();
+        assertTrue(emailOnly.isEmailVerified());
+        assertEquals(Boolean.FALSE, emailOnly.getGoogleLinked());
 
-    // Removed problematic test: getProfile_WhenUserExists_ReturnsUserProfile (settingsService null pointer)
+        testUser.setFirebaseUid("existing");
+        assertNull(((AuthResponse.Profile) userService.getProfile(testUserId)).getData().getGoogleLinked());
+        testUser.setGoogleSubject("google-id");
+        assertEquals(Boolean.TRUE, ((AuthResponse.Profile) userService.getProfile(testUserId)).getData().getGoogleLinked());
+    }
 
     @Test
     void getProfile_WhenUserNotExists_ReturnsError() {

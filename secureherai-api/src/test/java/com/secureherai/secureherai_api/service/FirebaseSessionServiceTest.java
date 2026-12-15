@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,10 +56,11 @@ class FirebaseSessionServiceTest {
         User account = new User();
         account.setEmail("member@example.test");
         when(users.lockById(owner)).thenReturn(Optional.of(account));
-        service.link(owner, identity("first", account.getEmail(), true));
+        service.link(owner, google("first", "subject"));
+        assertEquals("subject", account.getGoogleSubject());
         assertEquals("first", account.getFirebaseUid());
         var rejected = assertThrows(ResponseStatusException.class,
-                () -> service.link(owner, identity("other", account.getEmail(), true)));
+                () -> service.link(owner, google("other", "subject")));
         assertEquals(HttpStatus.CONFLICT, rejected.getStatusCode());
     }
 
@@ -68,6 +71,35 @@ class FirebaseSessionServiceTest {
                 () -> service.findOrCreate(identity("uid", "member@example.test", true)));
         assertEquals(HttpStatus.FORBIDDEN, rejected.getStatusCode());
         verify(users, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void passwordOnlyIdentityCannotBeMistakenForGoogle() {
+        var failure = assertThrows(ResponseStatusException.class,
+                () -> service.link(UUID.randomUUID(), identity("uid", "member@example.test", true)));
+        assertEquals(HttpStatus.BAD_REQUEST, failure.getStatusCode());
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void googleSignInRecordsTheProviderForNewAndExistingAccounts() {
+        when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
+        var token = google("uid", "subject");
+        User created = service.findOrCreate(token);
+        assertEquals("subject", created.getGoogleSubject());
+        created.setId(UUID.randomUUID());
+        created.setGoogleSubject(null);
+        when(users.findByFirebaseUid("uid")).thenReturn(Optional.of(created));
+        when(users.lockById(created.getId())).thenReturn(Optional.of(created));
+        assertEquals("subject", service.findOrCreate(token).getGoogleSubject());
+        assertThrows(ResponseStatusException.class, () -> service.link(created.getId(), google("uid", "replacement")));
+        assertEquals("subject", created.getGoogleSubject());
+    }
+
+    private FirebaseToken google(String uid, String subject) {
+        var token = identity(uid, "member@example.test", true);
+        when(token.getClaims()).thenReturn(Map.of("firebase", Map.of("identities", Map.of("google.com", List.of(subject)))));
+        return token;
     }
 
     private FirebaseToken identity(String uid, String email, boolean verified) {

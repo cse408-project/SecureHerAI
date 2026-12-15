@@ -55,6 +55,13 @@ public class FirebaseSessionController {
         return Map.of("success", true, "token", token);
     }
 
+    @GetMapping("/google-status")
+    public Map<String, Boolean> googleStatus(Principal principal, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        String uid = sessions.firebaseUid(UUID.fromString(principal.getName()));
+        return Map.of("googleLinked", firebase.hasGoogleProvider(uid));
+    }
+
     @PostMapping("/link")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void link(@RequestBody @Valid SessionRequest input, Principal principal) {

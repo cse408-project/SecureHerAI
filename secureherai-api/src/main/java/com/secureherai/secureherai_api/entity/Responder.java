@@ -20,6 +20,13 @@ import jakarta.persistence.Table;
 @Table(name = "responders")
 public class Responder {
     
+    @lombok.Getter @lombok.Setter
+    private Double workLatitude;
+    @lombok.Getter @lombok.Setter
+    private Double workLongitude;
+    @lombok.Getter @lombok.Setter
+    private String verifiedName;
+
     @Id
     @Column(name = "user_id")
     private UUID userId;

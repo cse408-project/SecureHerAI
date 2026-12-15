@@ -8,7 +8,7 @@ import { getSavedPlace, savePlace } from "../../services/savedPlaces";
 import media from "../../services/media";
 
 export default function EditSavedPlace() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, fromSetup } = useLocalSearchParams<{ id?: string; fromSetup?: string }>();
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [location, setLocation] = useState<SelectedLocation>();
@@ -58,7 +58,7 @@ export default function EditSavedPlace() {
       }
       await savePlace({ placeName: name.trim(), address: address.trim(), latitude: location.latitude,
         longitude: location.longitude, img_url: reference }, id);
-      router.dismissTo(id ? { pathname: "/places/details", params: { id } } : "/places/manage");
+      router.dismissTo(id ? { pathname: "/places/details", params: { id } } : { pathname: "/places/manage", params: { fromSetup } });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the place.");
     } finally {

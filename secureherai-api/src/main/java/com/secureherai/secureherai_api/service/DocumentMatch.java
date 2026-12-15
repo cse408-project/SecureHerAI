@@ -1,5 +1,6 @@
 package com.secureherai.secureherai_api.service;
 
+import com.secureherai.secureherai_api.entity.Responder;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.Locale;
@@ -28,7 +29,9 @@ public final class DocumentMatch {
     }
 
     public static Map<String,Boolean> credential(NidScanner.Fields fields,ResponderApplicationService.Application app,String name) {
-        return Map.of("Name",same(fields.name(),name),"Service",same(fields.service(),app.responderType().name()),
+        boolean matchesService = same(fields.service(),app.responderType().name())
+                || (app.responderType() == Responder.ResponderType.FIRE && same(fields.service(),"Fire service"));
+        return Map.of("Name",same(fields.name(),name),"Service",matchesService,
                 "Badge",same(fields.badgeNumber(),app.badgeNumber()),"Branch",same(fields.branch(),app.branchName()));
     }
 }

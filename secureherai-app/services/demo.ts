@@ -7,7 +7,7 @@ export const stops = ["Shahbagh south", "Shahbagh north", "Farmgate south", "Far
 export const actors = [
   [1, "Student"], [2, "Trusted contact"], [3, "Nearby resident"], [151, "Police"],
   [163, "Medical"], [171, "Fire service"], [176, "Other responder"], [4, "Applicant"],
-  [5, "Badge mismatch"], [19, "Declined applicant"], [21, "Open SOS"], [181, "Admin 1"], [182, "Admin 2"],
+  [5, "Badge mismatch"], [19, "Declined applicant"], [21, "Open SOS"], [26, "Safety setup"], [181, "Admin 1"], [182, "Admin 2"],
 ] as const;
 let stop = 2;
 const listeners = new Set<() => void>();

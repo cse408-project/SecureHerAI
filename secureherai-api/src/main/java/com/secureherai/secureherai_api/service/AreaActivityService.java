@@ -13,7 +13,7 @@ import java.util.Map;
 public class AreaActivityService {
     private enum Level { UNKNOWN, GREEN, YELLOW, RED }
     private record Cell(int latitude, int longitude) {}
-    public record Activity(int latitudeCell, int longitudeCell, String level, Double score) {}
+    public record Activity(int latitudeCell, int longitudeCell, String level, Double score, boolean generated) {}
     public record AreaActivity(int version, int days, Instant generatedAt, Instant expiresAt, List<Activity> cells) {}
     private final JdbcTemplate db;
     private AreaActivity zoneSnapshot;
@@ -53,7 +53,7 @@ public class AreaActivityService {
         var cells = db.query("""
                 with distinct_events as (
                     select floor(latitude * 100)::int as lat, floor(longitude * 100)::int as lon,
-                        user_id, incident_type, incident_time::date as day, max(incident_time) as observed
+                        user_id, incident_type, incident_time::date as day, max(incident_time) as observed, bool_or(generated) as generated
                     from incident_reports
                     where lower(visibility)='public' and latitude is not null and longitude is not null
                       and floor(latitude * 100) between ? and ? and floor(longitude * 100) between ? and ?
@@ -61,16 +61,16 @@ public class AreaActivityService {
                     group by lat, lon, user_id, incident_type, day
                 ), contribution as (
                     select lat, lon, user_id, least(3.0, sum(case when observed >= ? then 1.0
-                        when observed >= ? then 0.6 else 0.3 end)) as weight
+                        when observed >= ? then 0.6 else 0.3 end)) as weight, bool_or(generated) as generated
                     from distinct_events group by lat, lon, user_id
                 )
-                select lat, lon, count(*), sum(weight) from contribution group by lat, lon
+                select lat, lon, count(*), sum(weight), bool_or(generated) from contribution group by lat, lon
                 """, (row, i) -> {
                     double score = row.getDouble(4);
                     Level level = row.getInt(3) < 3 ? Level.UNKNOWN : score >= 8 ? Level.RED :
                             score >= 3 ? Level.YELLOW : Level.GREEN;
                     return new Activity(row.getInt(1), row.getInt(2), level.name(),
-                            level == Level.UNKNOWN ? null : Math.round(score * 10) / 10.0);
+                            level == Level.UNKNOWN ? null : Math.round(score * 10) / 10.0, row.getBoolean(5));
                 }, south, north, west, east,
                 serverNow.minusDays(90), serverNow, serverNow.minusDays(14), serverNow.minusDays(45));
         return new AreaActivity(1, 90, now, now.plusSeconds(300), cells);

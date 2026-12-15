@@ -6,7 +6,6 @@ import SafetySetup from "../../components/SafetySetup";
 import { emergencyNumber } from "../../constants/emergency";
 import LiveLocation from "../../components/LiveLocation";
 import TripCard from "../../components/TripCard";
-import SmsFallbackReminder from "../../components/SmsFallbackReminder";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -447,6 +446,7 @@ export default function Home() {
     }
   }
 
+  const guide = !active && !localSos && !confirming && !listening && user ? <SafetySetup /> : null;
   return <SafetyScreen>
     <PageTitle title="Safety overview" description={user?.fullName ? `Welcome, ${user.fullName.trim().split(/\s+/)[0]}.` : undefined}
       action={user && user.role !== "USER" ? <View style={styles.row}>
@@ -544,6 +544,7 @@ export default function Home() {
         </>}
         {error && !voice ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       </Panel>
+      {!desktop && guide}
       <Panel style={[desktop && home.side, desktop && !!active && { alignSelf: "flex-start" }]}>
         <View style={styles.row}>
           <IconTile icon="mic-none" />
@@ -570,8 +571,7 @@ export default function Home() {
         {error && voice ? <Text accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
       </Panel>
     </View>
-    {!active && !localSos && user && <SafetySetup />}
-    <SmsFallbackReminder owner={user?.userId} />
+    {desktop && guide}
     <TripCard />
     <View style={home.shortcuts}>
       <Text accessibilityRole="header" aria-level={2} style={styles.heading}>Quick actions</Text>

@@ -1,6 +1,6 @@
 # SecureHerAI
 
-[Run the isolated Dhaka simulation](demo/README.md) to practice SOS, report, responder and administrator workflows with fictional data.
+The development database contains [generated Bangladesh data](demo/README.md). Open **All reports** or **Safety map** after signing in. Generated public reports affect density, activity zones and trip warnings. Use the isolated simulation to test all roles without contacting real recipients.
 
 **Start here for testing** · [Test guide for web and Android on Windows](TEST_GUIDE.md)
 
@@ -138,9 +138,10 @@ A scan by itself does not submit a review. A review photo is encrypted for up to
 
 Gemini 3.1 Flash-Lite can extract the name, date of birth and NID. Spring compares all three with the saved details. A full match earns the green **NID checked** badge and removes the review photo. Incomplete comparisons and manual requests go to **Admin dashboard ? Identity reviews**. Reviewers compare the saved fields directly against the submitted document. There is no government lookup. Staff permissions require separate administrator approval.
 
-Keep `GEMINI_API_KEY` on the backend. On an unpaid project, use manual review for personal documents. You can test Gemini with a generated sample by replacing `speech clips.json` in the benchmark command above with `probe synthetic`. This checks the cheaper 2.5 Flash-Lite model first and tries 3.1 Flash-Lite if necessary. The probe prints only model availability and match status.
+Set `GEMINI_API_KEY` on the backend only. The regular ID and responder forms offer Google processing when the key is set, the selected model is supported and `GEMINI_DOCUMENT_DAILY_LIMIT` is positive. Each document needs uploader consent. Previous uploads retain their original consent. Check [Gemini terms](https://aistudio.google.com/docs/terms) before sending any personal data. Use fictional documents when testing with unpaid services.
 
-For real documents on a billing-enabled project eligible under [Gemini terms](https://aistudio.google.com/docs/terms), set `GEMINI_PAID_DOCUMENTS_ENABLED=true` on the backend and restart it. `GEMINI_DOCUMENT_MODEL` defaults to `gemini-3.1-flash-lite`. Change to `gemini-2.5-flash-lite` only if the probe confirms access. `GEMINI_DOCUMENT_DAILY_LIMIT` defaults to 50 attempts per API process per UTC day and resets on restart. It is separate from provider billing controls. Each scan or comparison can consume one request. Old submissions are excluded. New uploads require consent to send the image or PDF to Google. No document model installation is needed.
+`GEMINI_DOCUMENT_MODEL` defaults to `gemini-3.1-flash-lite`. The daily limit defaults to 50 attempts per API process per UTC day and resets on restart. Set it to 0 to disable cloud document processing. Scanning and comparison are separate requests. See the [upload walkthrough](TEST_GUIDE.md#test-gemini-from-the-regular-upload-screens). The command-line benchmark also accepts `probe` to check two synthetic examples.
+
 
 ### Responder enrollment
 

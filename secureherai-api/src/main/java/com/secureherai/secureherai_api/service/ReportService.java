@@ -717,26 +717,8 @@ public class ReportService {
     public ReportResponse.UserReportsResponse getAllReports(String userRole) {
         try {
             logger.debug("Retrieving reports for user role: {}", userRole);
-            List<IncidentReport> reports;
-
-            if ("ADMIN".equals(userRole)) {
-                // Admins can see all reports
-                reports = reportRepository.findAll();
-                logger.debug("Admin access: Retrieved {} total reports", reports.size());
-            } else if ("RESPONDER".equals(userRole)) {
-                // Responders can see public and officials_only reports
-                reports = reportRepository.findPublicReports();
-                logger.debug("Responder access: Retrieved {} public/officials_only reports", reports.size());
-            } else {
-                // Regular users can see only public reports
-                reports = reportRepository.findByVisibility("public");
-                logger.debug("User access: Retrieved {} public reports", reports.size());
-            }
-
-            List<ReportResponse.ReportSummary> reportSummaries = reports.stream()
-                    .map(this::convertToReportSummary)
-                    .collect(Collectors.toList());
-
+            var reportSummaries = visibleReports(userRole);
+            reportSummaries.sort(REPORT_ORDER);
             return new ReportResponse.UserReportsResponse(true, reportSummaries, null);
 
         } catch (Exception e) {
@@ -744,6 +726,19 @@ public class ReportService {
             return new ReportResponse.UserReportsResponse(false, null,
                     "An error occurred while retrieving reports: " + e.getMessage());
         }
+    }
+
+    private static final java.util.Comparator<ReportResponse.ReportSummary> REPORT_ORDER =
+            java.util.Comparator.comparing(ReportResponse.ReportSummary::getCreatedAt).reversed()
+                    .thenComparing(ReportResponse.ReportSummary::getReportId);
+
+    private List<ReportResponse.ReportSummary> visibleReports(String role) {
+        var reports = "ADMIN".equals(role) ? reportRepository.findAll()
+                : "RESPONDER".equals(role) ? reportRepository.findPublicReports()
+                : reportRepository.findByVisibility("public");
+        var summaries = new ArrayList<ReportResponse.ReportSummary>();
+        reports.forEach(row -> summaries.add(convertToReportSummary(row)));
+        return summaries;
     }
 
     /**
@@ -757,9 +752,9 @@ public class ReportService {
         ReportResponse.LocationInfo location = new ReportResponse.LocationInfo(
                 publicCoordinate(report, report.getLatitude()),
                 publicCoordinate(report, report.getLongitude()),
-                "public".equals(report.getVisibility()) ? null : report.getAddress());
+                !report.isGenerated() && "public".equals(report.getVisibility()) ? null : report.getAddress());
 
-        return new ReportResponse.ReportSummary(
+        var summary = new ReportResponse.ReportSummary(
                 report.getId(),
                 report.getIncidentType(),
                 truncatedDescription,
@@ -769,10 +764,12 @@ public class ReportService {
                 report.getVisibility(),
                 report.getAnonymous(),
                 report.getCreatedAt());
+        summary.setGenerated(report.isGenerated());
+        return summary;
     }
 
     private java.math.BigDecimal publicCoordinate(IncidentReport report, java.math.BigDecimal coordinate) {
-        return coordinate == null || !"public".equals(report.getVisibility()) ? coordinate
+        return report.isGenerated() || coordinate == null || !"public".equals(report.getVisibility()) ? coordinate
                 : coordinate.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
@@ -797,6 +794,7 @@ public class ReportService {
             boolean fullAccess, boolean readEvidence) {
         ReportResponse.ReportDetails details = new ReportResponse.ReportDetails();
 
+        details.setGenerated(report.isGenerated());
         details.setReportId(report.getId());
         details.setUserId(owner ? report.getUserId() : null);
         details.setAlertId(fullAccess ? report.getAlertId() : null);
@@ -806,7 +804,7 @@ public class ReportService {
         ReportResponse.LocationInfo location = new ReportResponse.LocationInfo(
                 fullAccess ? report.getLatitude() : publicCoordinate(report, report.getLatitude()),
                 fullAccess ? report.getLongitude() : publicCoordinate(report, report.getLongitude()),
-                fullAccess || !"public".equals(report.getVisibility()) ? report.getAddress() : null);
+                fullAccess || report.isGenerated() || !"public".equals(report.getVisibility()) ? report.getAddress() : null);
         details.setLocation(location);
 
         details.setAddress(location.getAddress());
@@ -962,82 +960,34 @@ public class ReportService {
     public ReportResponse.UserReportsResponse searchAndFilterReports(
             String query, String incidentType, String visibility, String status,
             UUID userId, String userRole, int page, int size) {
+        if (page < 0 || size < 1) return new ReportResponse.UserReportsResponse(false, null, "Invalid page or size");
         try {
-            logger.info(
-                    "Searching and filtering reports for user: {}, query: '{}', type: {}, visibility: {}, status: {}, role: {}",
-                    userId, query, incidentType, visibility, status, userRole);
-
-            List<IncidentReport> reports;
-
-            // Handle special search queries first
-            if (query != null && "public-reports".equalsIgnoreCase(query)) {
-                if ("ADMIN".equals(userRole) || "RESPONDER".equals(userRole)) {
-                    reports = reportRepository.findByVisibilityOrderByCreatedAtDesc("public");
-                } else {
-                    reports = new ArrayList<>();
-                }
-            } else if (query != null && "private-reports".equalsIgnoreCase(query)) {
-                reports = reportRepository.findByUserIdAndVisibilityOrderByCreatedAtDesc(userId, "private");
-            } else {
-                // Start with user's reports or all reports based on role
-                if ("ADMIN".equals(userRole) || "RESPONDER".equals(userRole)) {
-                    reports = reportRepository.findAllByOrderByCreatedAtDesc();
-                } else {
-                    reports = reportRepository.findByUserIdOrderByCreatedAtDesc(userId);
-                }
-
-                // Apply query filter
-                if (query != null && !query.trim().isEmpty()) {
-                    final String searchQuery = query.toLowerCase();
-                    reports = reports.stream()
-                            .filter(report -> report.getDescription().toLowerCase().contains(searchQuery) ||
-                                    report.getIncidentType().toLowerCase().contains(searchQuery) ||
-                                    (report.getAddress() != null
-                                            && report.getAddress().toLowerCase().contains(searchQuery)))
-                            .collect(Collectors.toList());
+            var reports = new java.util.LinkedHashMap<UUID, ReportResponse.ReportSummary>();
+            boolean ownPrivate = "private-reports".equalsIgnoreCase(query);
+            boolean onlyPublic = "public-reports".equalsIgnoreCase(query);
+            if (!ownPrivate) {
+                for (var row : visibleReports(userRole)) reports.put(row.getReportId(), row);
+            }
+            if (!onlyPublic && (ownPrivate || !"ADMIN".equals(userRole))) {
+                for (var row : reportRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
+                    reports.put(row.getId(), convertToReportSummary(row));
                 }
             }
-
-            // Apply additional filters
-            if (incidentType != null) {
-                final String filterType = incidentType.toLowerCase();
-                reports = reports.stream()
-                        .filter(report -> report.getIncidentType().equalsIgnoreCase(filterType))
-                        .collect(Collectors.toList());
-            }
-
-            if (visibility != null) {
-                reports = reports.stream()
-                        .filter(report -> report.getVisibility().equalsIgnoreCase(visibility))
-                        .collect(Collectors.toList());
-            }
-
-            if (status != null) {
-                reports = reports.stream()
-                        .filter(report -> report.getStatus().equalsIgnoreCase(status))
-                        .collect(Collectors.toList());
-            }
-
-            // Apply pagination
-            int startIndex = page * size;
-            int endIndex = Math.min(startIndex + size, reports.size());
-            if (startIndex >= reports.size()) {
-                reports = new ArrayList<>();
-            } else {
-                reports = reports.subList(startIndex, endIndex);
-            }
-
-            List<ReportResponse.ReportSummary> summaries = reports.stream()
-                    .map(this::convertToReportSummary)
-                    .collect(Collectors.toList());
-
-            logger.info("Found {} reports after search and filter", summaries.size());
+            String term = query == null || ownPrivate || onlyPublic ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+            var summaries = reports.values().stream()
+                    .filter(row -> !ownPrivate || "private".equals(row.getVisibility()))
+                    .filter(row -> !onlyPublic || "public".equals(row.getVisibility()))
+                    .filter(row -> visibility == null || visibility.equalsIgnoreCase(row.getVisibility()))
+                    .filter(row -> incidentType == null || incidentType.equalsIgnoreCase(row.getIncidentType()))
+                    .filter(row -> status == null || status.equalsIgnoreCase(row.getStatus()))
+                    .filter(row -> term.isEmpty() || java.util.stream.Stream.of(row.getDescription(), row.getIncidentType(),
+                            row.getLocation() == null ? null : row.getLocation().getAddress())
+                            .anyMatch(value -> value != null && value.toLowerCase(java.util.Locale.ROOT).contains(term)))
+                    .sorted(REPORT_ORDER).skip((long) page * size).limit(size).toList();
             return new ReportResponse.UserReportsResponse(true, summaries, null);
-
         } catch (Exception e) {
-            logger.error("Error searching and filtering reports: {}", e.getMessage(), e);
-            return new ReportResponse.UserReportsResponse(false, null,
-                    "Failed to search and filter reports: " + e.getMessage());
+            logger.error("Error searching and filtering reports", e);
+            return new ReportResponse.UserReportsResponse(false, null, "Failed to search and filter reports");
         }
     }
 
@@ -1081,7 +1031,7 @@ public class ReportService {
         try {
             ReportResponse.Categories categories = new ReportResponse.Categories();
 
-            categories.setIncidentTypes(List.of("harassment", "theft", "assault", "emergency", "other"));
+            categories.setIncidentTypes(List.of("harassment", "theft", "assault", "accident", "emergency", "other"));
             categories.setVisibilityOptions(List.of("public", "officials_only", "private"));
             categories.setStatusOptions(List.of("submitted", "under_review", "resolved", "closed"));
 
@@ -1110,6 +1060,7 @@ public class ReportService {
             reportsByType.put("harassment", 0);
             reportsByType.put("theft", 0);
             reportsByType.put("assault", 0);
+            reportsByType.put("accident", 0);
             reportsByType.put("emergency", 0);
             reportsByType.put("other", 0);
 
@@ -1165,6 +1116,7 @@ public class ReportService {
                 (incidentType.equalsIgnoreCase("harassment") ||
                         incidentType.equalsIgnoreCase("theft") ||
                         incidentType.equalsIgnoreCase("assault") ||
+                        incidentType.equalsIgnoreCase("accident") ||
                         incidentType.equalsIgnoreCase("emergency") ||
                         incidentType.equalsIgnoreCase("other"));
     }

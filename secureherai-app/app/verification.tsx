@@ -1,3 +1,4 @@
+import GeneratedFlag from "../components/GeneratedFlag";
 import { useRefreshOnFocus } from "../components/useRefreshOnFocus";
 import { useCallback, useRef, useState } from "react";
 import { AppState, Image, Text, View } from "react-native";
@@ -7,7 +8,7 @@ import { FieldResults, VerificationBadges, type Fields } from "../components/Ver
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 
-type Applicant = { version: string; fullName: string; email: string; status: string };
+type Applicant = { generated?: boolean; version: string; fullName: string; email: string; status: string };
 type Check = { image: string; number: string; birth: string; fields: Fields; version: string };
 
 export default function VerificationScreen() {
@@ -91,7 +92,8 @@ function ReviewQueue() {
     {!queue.length && !busy && !error && <Text style={styles.body}>No identities to review.</Text>}
     {queue.map(item => <Panel key={item.version} style={{ maxWidth: 820 }}>
       <Text style={styles.heading}>{item.fullName}</Text>
-      <Text style={styles.body}>{item.email}</Text>
+      {item.generated && <GeneratedFlag />}
+        <Text style={styles.body}>{item.email}</Text>
       {item.status === "APPROVED" ? <>
         <VerificationBadges identityVerified />
         <View style={styles.row}><Action title="Revoke verification" disabled={busy} onPress={() => decide(item.version, "REVOKED")} /></View>

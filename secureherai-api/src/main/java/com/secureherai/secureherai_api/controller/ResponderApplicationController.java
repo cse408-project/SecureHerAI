@@ -20,6 +20,12 @@ import java.util.UUID;
 public class ResponderApplicationController {
     private final ResponderApplicationService applications;
 
+    @GetMapping("/responder-application/coverage")
+    public ResponseEntity<ResponderApplicationService.Coverage> coverage(Principal principal) {
+        return applications.coverage(UUID.fromString(principal.getName())).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/responder-application")
     public ResponseEntity<Application> mine(Principal principal) {
         return applications.find(UUID.fromString(principal.getName())).map(ResponseEntity::ok)
@@ -32,8 +38,8 @@ public class ResponderApplicationController {
     }
 
     @GetMapping("/admin/responder-applications")
-    public List<ReviewItem> pending() {
-        return applications.pending();
+    public List<ReviewItem> pending(@RequestParam(defaultValue="0") int page, @RequestParam(required=false) UUID applicant) {
+        return applications.pending(page, applicant);
     }
 
     @GetMapping("/admin/responder-access")

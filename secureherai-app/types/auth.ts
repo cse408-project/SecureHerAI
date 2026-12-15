@@ -2,6 +2,13 @@ export interface User {
   userId: string;
   fullName: string;
   email: string;
+  emailVerified?: boolean;
+  googleLinked?: boolean | null;
+  occupation?: string;
+  suggestedService?: "POLICE" | "MEDICAL" | "FIRE" | "SECURITY";
+  workAddress?: string;
+  workLatitude?: number;
+  workLongitude?: number;
   phoneNumber?: string;
   profilePicture?: string;
   dateOfBirth?: string;
@@ -20,7 +27,8 @@ export interface User {
     badgeNumber: string;
     branchName?: string;
     address?: string;
-    // currentLatitude and currentLongitude removed from responderInfo
+    workLatitude?: number;
+    workLongitude?: number;
     status: "AVAILABLE" | "BUSY" | "OFF_DUTY";
     lastStatusUpdate: string;
     active: boolean;
@@ -72,7 +80,7 @@ export interface AuthContextType {
   login: (email: string, password: string, useEmailCode?: boolean) => Promise<AuthResponse>;
   verifyLoginCode: (email: string, code: string) => Promise<AuthResponse>;
   register: (data: RegisterRequest) => Promise<AuthResponse>;
-  initiateGoogleLogin: (link?: boolean) => Promise<void>; // Added method to initiate Google authentication flow
+  initiateGoogleLogin: (link?: boolean) => Promise<boolean>;
   forgotPassword: (email: string, useEmailCode?: boolean) => Promise<AuthResponse>;
   resetPassword: (token: string, newPassword: string) => Promise<AuthResponse>;
   logout: () => Promise<void>;

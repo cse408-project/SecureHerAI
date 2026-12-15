@@ -3,9 +3,9 @@ import palette from "../constants/palette.json";
 import { useEffect, useRef, useState } from "react";
 import { Text, View, StyleSheet } from "react-native";
 import { Map, Camera, GeoJSONSource, Images, Layer, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
-import { centerOfDhaka, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, specialMarkers, markerColors, type MapProps } from "./SafetyMap.types";
+import { centerOfDhaka, densityPaint, emptyPoints, emptyRoute, mapStyle, pinImage, routeBounds, specialMarkers, markerColors, type MapProps } from "./SafetyMap.types";
 
-export default function SafetyMap({ center, recenter, points, areas, overview, route, density, showIncidentPins, onPick, onPinsPress }: MapProps) {
+export default function SafetyMap({ center, recenter, points, zoom, areas, overview, route, density, showIncidentPins, onPick, onPinsPress }: MapProps) {
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
   const [ready, setReady] = useState(false);
@@ -15,8 +15,8 @@ export default function SafetyMap({ center, recenter, points, areas, overview, r
   useEffect(() => {
     if (!ready) return;
     if (overview) camera.current?.fitBounds([88, 20.5, 92.8, 26.7], { padding: { top: 18, right: 18, bottom: 18, left: 18 }, duration: 250 });
-    else camera.current?.easeTo({ center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: lng != null ? 14 : 12, duration: 250 });
-  }, [ready, lng, lat, overview, recenter]);
+    else camera.current?.easeTo({ center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: zoom ?? (lng != null ? 14 : 12), duration: 250 });
+  }, [ready, lng, lat, overview, recenter, zoom]);
 
   useEffect(() => {
     const bounds = routeBounds(route);
@@ -50,7 +50,7 @@ export default function SafetyMap({ center, recenter, points, areas, overview, r
       </GeoJSONSource>
       <GeoJSONSource id="locations-density" data={points ?? emptyPoints}>
         {density ? <Layer id="density" type="heatmap" filter={["==", ["get", "kind"], "report"]}
-          paint={{ "heatmap-radius": 24, "heatmap-opacity": 0.65 }} /> : null}
+          paint={densityPaint} /> : null}
       </GeoJSONSource>
       <GeoJSONSource id="itinerary" data={route ?? emptyRoute}>
         <Layer id="route" type="line" paint={{ "line-color": palette.accent, "line-width": 5, "line-opacity": 0.92 }} />

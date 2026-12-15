@@ -38,6 +38,19 @@ public class FirebaseIdentityService {
         }
     }
 
+    public boolean hasGoogleProvider(String uid) {
+        if (uid == null) return false;
+        try {
+            for (var provider : auth().getUser(uid).getProviderData()) {
+                if ("google.com".equals(provider.getProviderId())) return true;
+            }
+            return false;
+        } catch (FirebaseAuthException ex) {
+            if (ex.getAuthErrorCode() == AuthErrorCode.USER_NOT_FOUND) return false;
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not check Google sign-in.");
+        }
+    }
+
     public void deleteUser(String uid) {
         try {
             auth().deleteUser(uid);

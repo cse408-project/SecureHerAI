@@ -1,4 +1,3 @@
-import React from "react";
 import { EventEmitter } from "events";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { Platform } from "react-native";
@@ -7,6 +6,7 @@ import { AuthProvider, useAuth } from "../../context/AuthContext";
 import api, { authEvents, AUTH_EVENTS } from "../../services/api";
 import { deleteBearer, readBearer, saveBearer, WEB_SESSION } from "../../services/session";
 import { syncTrustedContacts } from "../../services/deviceSos";
+import { firebaseGoogleIdToken } from "../../services/firebaseGoogle";
 import { emailSignIn } from "../../services/firebaseClient";
 import type { User } from "../../types/auth";
 
@@ -18,7 +18,7 @@ jest.mock("../../services/firebaseClient", () => ({
   emailSignIn: jest.fn(),
   firebaseAuthMessage: (error: Error) => error.message,
 }));
-jest.mock("../../services/firebaseGoogle", () => ({}));
+jest.mock("../../services/firebaseGoogle", () => ({ firebaseGoogleIdToken: jest.fn() }));
 jest.mock("../../services/pushNotificationService", () => ({
   deactivateToken: jest.fn().mockResolvedValue(undefined),
 }));
@@ -170,4 +170,35 @@ test("an unavailable Firebase setup does not activate the local email-code path"
   });
 
   expect(api.login).not.toHaveBeenCalled();
+});
+
+test.each(["web", "android"] as const)("Google linking on %s waits for the API and ignores cancellation", async platform => {
+  Platform.OS = platform;
+  jest.mocked(readBearer).mockResolvedValue("app-session");
+  jest.mocked(api.request).mockResolvedValue({ enabled: true, emailCodeEnabled: false });
+  const result = await session();
+  await waitFor(() => expect(result.current.firebaseEnabled).toBe(true));
+
+  jest.mocked(firebaseGoogleIdToken).mockResolvedValueOnce(null);
+  await act(async () => {
+    await expect(result.current.initiateGoogleLogin(true)).resolves.toBe(false);
+  });
+  expect(api.request).not.toHaveBeenCalledWith("/auth/firebase/link", expect.anything());
+  expect(result.current.user?.googleLinked).toBeFalsy();
+
+  jest.mocked(firebaseGoogleIdToken).mockResolvedValue("provider-token");
+  jest.mocked(api.request).mockRejectedValueOnce(new Error("Account mismatch"));
+  await act(async () => {
+    await expect(result.current.initiateGoogleLogin(true)).rejects.toThrow("Account mismatch");
+  });
+  expect(result.current.user?.googleLinked).toBeFalsy();
+
+  jest.mocked(api.request).mockResolvedValueOnce(undefined);
+  await act(async () => {
+    await expect(result.current.initiateGoogleLogin(true)).resolves.toBe(true);
+  });
+  expect(api.request).toHaveBeenCalledWith("/auth/firebase/link", {
+    method: "POST", body: JSON.stringify({ idToken: "provider-token" }),
+  });
+  expect(result.current.user).toEqual({ ...profile, googleLinked: true });
 });

@@ -2,14 +2,12 @@ import { useRefreshOnFocus } from "../components/useRefreshOnFocus";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, type Href } from "expo-router";
-import { Action, Field, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb, type SafetyIcon } from "../components/SafetyUI";
-import { AccountRole } from "../components/AccountRole";
+import { Action, palette, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb, type SafetyIcon } from "../components/SafetyUI";
 import { useAuth } from "../context/AuthContext";
-import api from "../services/api";
-import type { User } from "../types/auth";
+import api, { ApiRequestError } from "../services/api";
 
 type Stats = Record<"accounts" | "identities" | "applications" | "responders" | "staged" | "published" | "corrections", number>;
-type Account = { fullName?: string; role?: User["role"]; verified?: boolean; enabled?: boolean };
+type Day = { day: string; alerts: number; reports: number; generated: number };
 const queues: { key: keyof Stats; title: string; icon: SafetyIcon; detail: string; href: Href }[] = [
   { key:"identities", title:"Identity reviews", icon:"verified-user", detail:"Pending NID checks", href:{ pathname:"/verification",params:{ review:"1" } } },
   { key:"applications", title:"Responder applications", icon:"badge", detail:"Pending staff credentials", href:"/responder-access" },
@@ -20,12 +18,9 @@ const queues: { key: keyof Stats; title: string; icon: SafetyIcon; detail: strin
 export default function AdminDashboard() {
   const { user } = useAuth();
   const desktop = useDesktopWeb();
-  const [stats,setStats] = useState<Stats>();
+  const [stats,setStats] = useState<Stats & { documentSamples?: boolean }>();
   const [error,setError] = useState("");
-  const [email,setEmail] = useState("");
-  const [busy,setBusy] = useState(false);
-  const [account,setAccount] = useState<Account>();
-  const [lookupError,setLookupError] = useState("");
+  const [activity, setActivity] = useState<Day[]>();
   const refresh = useRefreshOnFocus(useCallback(() => {
     if (user?.role !== "ADMIN") return () => {};
     let active=true;
@@ -34,17 +29,14 @@ export default function AdminDashboard() {
     void api.request<Stats>("/admin/stats").then(data => {
       if (active) setStats(data);
     }).catch(() => { if (active) setError("Could not load review counts. Check your session and refresh."); });
-    return () => { active=false; setAccount(undefined); setEmail(""); };
+    setActivity(undefined);
+    void api.request<Day[]>("/admin/activity").then(days => {
+      if (active) setActivity(days);
+    }).catch(() => { if (active) setActivity([]); });
+    return () => { active=false; };
   },[user?.role]));
-  async function lookup() {
-    setBusy(true);
-    setAccount(undefined);
-    setLookupError("");
-    try {
-      setAccount(await api.request<Account>("/admin/users/lookup", { method:"POST",body:JSON.stringify({email:email.trim()}) }));
-    } catch { setLookupError("Could not look up that address. Check the email and try again."); }
-    finally { setBusy(false); }
-  }
+  const max = Math.max(1, ...(activity ?? []).flatMap(day => [day.alerts, day.reports]));
+  const examples = activity?.reduce((sum, day) => sum + day.generated, 0);
   if (user?.role !== "ADMIN") return null;
   return <SafetyScreen>
     <PageTitle title="Admin dashboard" description="Review documents, manage responder access and publish district summaries."
@@ -65,25 +57,65 @@ export default function AdminDashboard() {
     </View>
     <View style={{flexDirection:desktop?"row":"column",gap:16}}>
       <Panel style={desktop && {flex:1}}>
-        <Text style={styles.heading}>Access and publication</Text>
+        <Text style={styles.heading}>Accounts and access</Text>
+        <Text style={styles.body}>{stats?.accounts ?? "…"} enabled accounts</Text>
+        <Action title="Account directory" primary icon="search" onPress={() => router.push("/directory")} />
         <Text style={styles.body}>{stats?.responders != null ? stats.responders+" responders with access" : "Responder access"}</Text>
         <Action title="Manage responders" icon="groups" onPress={() => router.push({pathname:"/responder-access",params:{view:"active"}})} />
         <Text style={styles.body}>{stats?.published != null ? stats.published+" published summaries" : "Published summaries"}</Text>
         <Action title="View public archive" icon="history" onPress={() => router.push("/archive")} />
       </Panel>
       <Panel style={desktop && {flex:1}}>
-        <Text style={styles.heading}>Account lookup</Text>
-        <Text style={styles.body}>{stats?.accounts != null ? stats.accounts+" enabled accounts. " : ""}Use the complete sign-in email to check access.</Text>
-        <Field label="Account email" value={email} editable={!busy} autoCapitalize="none" keyboardType="email-address"
-          onChangeText={value=>{setEmail(value);setAccount(undefined);setLookupError("");}} />
-        <Action title="Find account" primary icon="search" disabled={busy || !email.trim()} onPress={() => { void lookup(); }} />
-        {!!(lookupError) && <Text style={styles.error}>{lookupError}</Text>}
-        {account && (account.role ? <>
-          <Text style={styles.label}>{account.fullName}</Text>
-          <AccountRole role={account.role} />
-          <Text style={styles.body}>{account.enabled?"Enabled":"Disabled"} / {account.verified?"Email verified":"Email unverified"}</Text>
-        </> : <Text style={styles.body}>No matching account.</Text>)}
+        <Text style={styles.heading}>Last seven days</Text>
+        <View style={styles.row}>
+          <Text style={[styles.label, { color: palette.danger }]}>SOS alerts</Text>
+          <Text style={[styles.label, { color: palette.accent }]}>Reports</Text>
+        </View>
+        {activity?.map(day => <View key={day.day} accessible accessibilityLabel={`${day.day}, ${day.alerts} SOS alerts, ${day.reports} reports`}
+          style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+          <Text style={[styles.body, { width: 54 }]}>{day.day}</Text>
+          <View style={{ flex: 1, gap: 3 }}>
+            {[day.alerts, day.reports].map((count, index) => <View key={index} style={{ height: 7, borderRadius: 4, backgroundColor: palette.pale }}>
+              <View style={{ height: 7, borderRadius: 4, width: `${100 * count / max}%`, backgroundColor: index ? palette.accent : palette.danger }} />
+            </View>)}
+          </View>
+          <Text style={[styles.label, { color: palette.danger, minWidth: 26 }]}>{day.alerts}</Text>
+          <Text style={[styles.label, { color: palette.accent, minWidth: 26 }]}>{day.reports}</Text>
+        </View>)}
+        {examples ? <Text style={styles.body}>Includes {examples} generated entries.</Text> : null}
+        {activity?.length === 0 && <Text style={styles.body}>Activity unavailable. Refresh counts to try again.</Text>}
       </Panel>
     </View>
+    {stats?.documentSamples && <DocumentTests />}
   </SafetyScreen>;
+}
+
+function DocumentTests() {
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<Partial<Record<"NID" | "STAFF", string>>>({});
+  async function run(sample: "NID" | "STAFF") {
+    if (busy) return;
+    setBusy(true);
+    const show = (message: string) => setResults(previous => ({ ...previous, [sample]: message }));
+    show("Checking sample…");
+    try {
+      const fields = await api.request<Record<string, boolean>>("/admin/document-samples/" + sample,
+        { method: "POST", timeoutMs: 24000 });
+      const missing = Object.keys(fields).filter(key => !fields[key]);
+      show(missing.length ? "Check these fields — " + missing.join(", ") : "All fields matched — " + Object.keys(fields).join(", "));
+    } catch (error) {
+      show(error instanceof ApiRequestError && error.status === 429
+        ? "Busy or out of requests. Try again later." : "Could not check the sample. Try again.");
+    } finally { setBusy(false); }
+  }
+  return <Panel>
+    <Text style={styles.heading}>Test document matching</Text>
+    <Text style={styles.body}>Each test sends one fictional document to Gemini. Account data and verification status stay unchanged.</Text>
+    <View style={styles.row}>
+      <Action title="Test sample NID" icon="badge" disabled={busy} onPress={() => void run("NID")} />
+      <Action title="Test staff credential" icon="work" disabled={busy} onPress={() => void run("STAFF")} />
+    </View>
+    {!!results.NID && <Text accessibilityLiveRegion="polite" style={styles.body}>NID · {results.NID}</Text>}
+    {!!results.STAFF && <Text accessibilityLiveRegion="polite" style={styles.body}>Staff · {results.STAFF}</Text>}
+  </Panel>;
 }

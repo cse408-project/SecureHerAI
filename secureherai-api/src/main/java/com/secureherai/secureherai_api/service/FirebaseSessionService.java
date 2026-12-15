@@ -32,12 +32,18 @@ public class FirebaseSessionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is being deleted.");
         }
         var known = users.findByFirebaseUid(identity.getUid());
-        if (known.isPresent()) return enabled(known.get());
+        if (known.isPresent()) {
+            User user = enabled(known.get());
+            if (googleSubject(identity) != null && user.getGoogleSubject() == null) {
+                return bind(locked(user.getId()), identity);
+            }
+            return user;
+        }
 
         var account = users.findByEmail(email);
         if (account.isPresent()) {
             User existing = account.get();
-            if (existing.getGoogleSubject() != null && googleSubjects(identity).contains(existing.getGoogleSubject())) {
+            if (existing.getGoogleSubject() != null && existing.getGoogleSubject().equals(googleSubject(identity))) {
                 return bind(locked(existing.getId()), identity);
             }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -58,6 +64,9 @@ public class FirebaseSessionService {
     @Transactional
     public void link(UUID userId, FirebaseToken identity) {
         String email = verifiedEmail(identity);
+        if (googleSubject(identity) == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a Google account to link.");
+        }
         User user = locked(userId);
         if (!user.getEmail().equalsIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Choose the same email as your SecureHerAI account.");
@@ -77,6 +86,13 @@ public class FirebaseSessionService {
         }
         if (user.getFirebaseUid() != null && !user.getFirebaseUid().equals(identity.getUid())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This account already has a Firebase identity.");
+        }
+        String subject = googleSubject(identity);
+        if (subject != null) {
+            if (user.getGoogleSubject() != null && !user.getGoogleSubject().equals(subject)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "A different Google account is already linked.");
+            }
+            user.setGoogleSubject(subject);
         }
         user.setFirebaseUid(identity.getUid());
         try {
@@ -99,10 +115,16 @@ public class FirebaseSessionService {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    private static List<?> googleSubjects(FirebaseToken identity) {
+    public String firebaseUid(UUID userId) {
+        return enabled(users.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED))).getFirebaseUid();
+    }
+
+    private static String googleSubject(FirebaseToken identity) {
         if (identity.getClaims().get("firebase") instanceof Map<?, ?> firebase
                 && firebase.get("identities") instanceof Map<?, ?> identities
-                && identities.get("google.com") instanceof List<?> subjects) return subjects;
-        return List.of();
+                && identities.get("google.com") instanceof List<?> subjects && subjects.size() == 1
+                && subjects.get(0) instanceof String subject && !subject.isBlank()) return subject;
+        return null;
     }
 }

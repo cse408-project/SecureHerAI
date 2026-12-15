@@ -120,6 +120,17 @@ public class AuthRequest {
     
     // Update Profile Request
     public static class UpdateProfile {
+        @Size(max = 80) @lombok.Getter @lombok.Setter
+        private String occupation;
+        @lombok.Getter @lombok.Setter
+        @Size(max = 255) private String workAddress;
+        @lombok.Getter @lombok.Setter
+        private Double workLatitude;
+        @lombok.Getter @lombok.Setter
+        private Double workLongitude;
+        @lombok.Getter @lombok.Setter
+        private Boolean clearWorkplace;
+
         @Size(max = 100, message = "Full name cannot exceed 100 characters")
         private String fullName;
         

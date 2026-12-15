@@ -68,6 +68,7 @@ public class SettingsService {
         }
         if (sosKeyword != null && !sosKeyword.trim().isEmpty()) {
             settings.setSosKeyword(sosKeyword.trim().toLowerCase());
+            settings.setVoicePhraseSet(!sosKeyword.isBlank());
         }
 
         return settingsRepository.save(settings);
@@ -80,6 +81,7 @@ public class SettingsService {
     public Settings updateSosKeyword(UUID userId, String sosKeyword) {
         Settings settings = getUserSettings(userId);
         settings.setSosKeyword(sosKeyword != null ? sosKeyword.trim().toLowerCase() : "help");
+        settings.setVoicePhraseSet(sosKeyword != null && !sosKeyword.isBlank());
         return settingsRepository.save(settings);
     }
 

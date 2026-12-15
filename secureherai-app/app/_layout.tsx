@@ -21,6 +21,7 @@ function Routes() {
         <Stack.Screen name="(tabs)" />
         <Stack.Protected guard={user?.role === "ADMIN"}>
           <Stack.Screen name="admin" />
+          <Stack.Screen name="directory" />
         </Stack.Protected>
         <Stack.Screen name="reports" />
         <Stack.Screen name="places" />

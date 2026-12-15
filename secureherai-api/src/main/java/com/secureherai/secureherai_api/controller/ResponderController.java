@@ -1094,6 +1094,10 @@ public class ResponderController {
         data.put("phoneNumber", user.getPhone());
         data.put("responderType", responder.getResponderType());
         data.put("badgeNumber", responder.getBadgeNumber());
+        data.put("branchName", responder.getBranchName());
+        data.put("address", responder.getAddress());
+        data.put("workLatitude", responder.getWorkLatitude());
+        data.put("workLongitude", responder.getWorkLongitude());
         data.put("status", responder.getStatus());
         data.put("isActive", responder.getIsActive());
         data.put("lastStatusUpdate", responder.getLastStatusUpdate());

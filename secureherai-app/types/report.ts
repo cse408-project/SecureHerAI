@@ -1,6 +1,6 @@
 export const reportTypes = [
   ["harassment", "Harassment"], ["theft", "Theft"], ["assault", "Assault"],
-  ["emergency", "Emergency"], ["other", "Other"],
+  ["accident", "Accident"], ["emergency", "Emergency"], ["other", "Other"],
 ] as const;
 
 export const reportVisibilities = [
@@ -15,7 +15,7 @@ export interface Location {
 }
 
 export interface SubmitReportRequest {
-  incidentType: "harassment" | "theft" | "assault" | "emergency" | "other";
+  incidentType: "harassment" | "theft" | "assault" | "accident" | "emergency" | "other";
   description: string;
   location?: Location;
   address?: string;
@@ -34,6 +34,7 @@ export interface LocationInfo {
 }
 
 export interface ReportSummary {
+  generated?: boolean;
   reportId: string;
   incidentType: string;
   description: string;
@@ -46,6 +47,7 @@ export interface ReportSummary {
 }
 
 export interface ReportDetails {
+  generated?: boolean;
   reportId: string;
   userId: string | null;
   alertId?: string;
@@ -102,7 +104,7 @@ export interface DeleteEvidenceRequest {
 export interface UpdateReportRequest {
   reportId: string;
   expectedUpdatedAt?: string;
-  incidentType?: "harassment" | "theft" | "assault" | "emergency" | "other";
+  incidentType?: "harassment" | "theft" | "assault" | "accident" | "emergency" | "other";
   description?: string;
   location?: Location;
   address?: string;

@@ -99,7 +99,7 @@ public class ResponderDocumentService {
     }
 
     private void requireApplicant(UUID user) {
-        users.lockById(user).filter(candidate -> candidate.getRole() == User.Role.USER
+        users.lockById(user).filter(candidate -> (candidate.getRole() == User.Role.USER || candidate.getRole() == User.Role.RESPONDER)
                 && candidate.isEnabled() && Boolean.TRUE.equals(candidate.getIsVerified()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }

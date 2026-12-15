@@ -23,7 +23,7 @@ export async function androidSmsRelayStatus() {
   return api.request<RelayStatus>(path, { headers: deviceKey ? { "X-SMS-Device": deviceKey } : undefined });
 }
 
-export async function pairAndroidSmsRelay() {
+export async function pairAndroidSmsRelay(onPushRegistered: () => void) {
   if (!await androidSimReady()) throw new Error("Set up your default SMS SIM first.");
   const bearer = await readBearer();
   if (!bearer) throw new Error("Sign in again to link this phone.");
@@ -32,6 +32,7 @@ export async function pairAndroidSmsRelay() {
   if (!token || bearer !== await readBearer() || !await pushNotifications.registerWithBackend(deviceKey)) {
     throw new Error("Allow Android notifications to link this phone.");
   }
+  onPushRegistered();
   if (!await TaskManager.isTaskRegisteredAsync(task)) await Notifications.registerTaskAsync(task);
   if (bearer !== await readBearer()) throw new Error("Sign in again to finish linking this phone.");
   await SecureStore.setItemAsync(key, deviceKey);

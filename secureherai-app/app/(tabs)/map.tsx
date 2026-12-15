@@ -13,7 +13,7 @@ import { listSavedPlaces, type SavedPlace } from "../../services/savedPlaces";
 import MapReportPreview, { incidentLabel } from "../../components/MapReportPreview";
 import { getIncidentTypeColor } from "../../utils/incidentHelpers";
 
-type Incident = { id: string; latitude: number; longitude: number; incidentType: string };
+type Incident = { id: string; latitude: number; longitude: number; incidentType: string; generated?: boolean };
 type TravelMode = "walking" | "cycling" | "driving";
 type Route = { coordinates: Coordinate[]; kilometers: number; seconds: number };
 const travelModes = [["walking", "Walking", "directions-walk"], ["cycling", "Cycling", "directions-bike"], ["driving", "Driving", "directions-car"]] as const;
@@ -21,6 +21,7 @@ const travelModes = [["walking", "Walking", "directions-walk"], ["cycling", "Cyc
 export default function MapScreen() {
   const desktop = useDesktopWeb();
   const [incidents, setIncidents] = useState<Incident[]>();
+  const [country, setCountry] = useState(false);
   const [layersError, setLayersError] = useState("");
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   const [manualStart, setOrigin] = useState<Place | null>(null);
@@ -46,7 +47,9 @@ export default function MapScreen() {
   const period = periods.includes(selectedPeriod) ? selectedPeriod : periods[0];
   const areas = useMemo(() => history ? historyAreas(summaries.filter(row => row.period === period)) : showZones ? activityAreas(zones) : undefined,
     [history, summaries, period, showZones, zones]);
-  const [showIncidents, setShowIncidents] = useState(true);
+  const [normalPins, setNormalPins] = useState(true);
+  const [densityPins, setDensityPins] = useState(false);
+  const showIncidents = density ? densityPins : normalPins;
   const [showSaved, setShowSaved] = useState(true);
   const [showMyReports, setShowMyReports] = useState(false);
   const [myReports, setMyReports] = useState<Incident[]>([]);
@@ -98,9 +101,12 @@ export default function MapScreen() {
     return () => { focused = false; };
   }, [showMyReports]));
 
+  const types = useMemo(() => [...new Set((incidents ?? []).map(row => row.incidentType).filter(Boolean))], [incidents]);
+  const generatedIds = useMemo(() => new Set(incidents?.filter(row => row.generated).map(row => row.id)), [incidents]);
   const visibleIncidents = useMemo(() => (incidents ?? []).filter((incident) => !incidentType || incident.incidentType === incidentType),
     [incidents, incidentType]);
 
+  const generatedCount = visibleIncidents.filter(incident => incident.generated).length;
   const position = useMemo(() => ({
     type: "FeatureCollection" as const,
     features: location.point ? [pin(coordinateOf(location.point), "current")] : [],
@@ -110,7 +116,7 @@ export default function MapScreen() {
     type: "FeatureCollection" as const,
     features: [
       ...(showSaved ? saved.map((place) => pin([Number(place.longitude), Number(place.latitude)], "saved", place.id)) : []),
-      ...visibleIncidents.map((incident) => pin([incident.longitude, incident.latitude], "report", incident.id, getIncidentTypeColor(incident.incidentType))),
+      ...visibleIncidents.map((incident) => pin([incident.longitude, incident.latitude], "report", incident.id, incident.generated ? palette.accent : getIncidentTypeColor(incident.incidentType))),
       ...(showMyReports ? myReports.map((incident) => pin([incident.longitude, incident.latitude], "own-report", incident.id, palette.ink)) : []),
       ...(origin && (manualStart || destination) ? [pin(coordinateOf(origin), "origin")] : []),
       ...(destination ? [pin(coordinateOf(destination), "destination")] : []),
@@ -126,6 +132,7 @@ export default function MapScreen() {
   }
 
   function startAt(place: Place) {
+    setCountry(false);
     setOrigin(place);
     setCenter(coordinateOf(place));
     setPickOrigin(false);
@@ -133,6 +140,7 @@ export default function MapScreen() {
   }
 
   function select(place: Place) {
+    setCountry(false);
     setDestination(place);
     setCenter(coordinateOf(place));
     setPickOrigin(false);
@@ -140,6 +148,7 @@ export default function MapScreen() {
   }
 
   function locate() {
+    setCountry(false);
     if (!location.point) { location.retry(); return; }
     setCenter(coordinateOf(location.point));
     setRecenter(n => n + 1);
@@ -147,6 +156,7 @@ export default function MapScreen() {
   }
 
   async function directions(nextMode: TravelMode = mode) {
+    setCountry(false);
     if (!origin || !destination) return;
     routeRequest.current?.abort();
     const request = new AbortController();
@@ -190,16 +200,21 @@ export default function MapScreen() {
     void Linking.openURL(url.toString()).catch(() => setMessage("Could not open directions."));
   }
 
-  const matchingReports = [...(showIncidents ? visibleIncidents : []), ...(showMyReports ? myReports : [])]
-    .filter((incident) => selectedReports.includes(incident.id));
-  const matchingPlaces = showSaved ? saved.filter((place) => selectedReports.includes(place.id)) : [];
+  const selectedIds = new Set(selectedReports);
+  const matchingReports = selectedIds.size ? [
+    ...(showIncidents ? visibleIncidents : []), ...(showMyReports ? myReports : []),
+  ].filter(incident => selectedIds.has(incident.id)) : [];
+  const matchingPlaces = showSaved ? saved.filter((place) => selectedIds.has(place.id)) : [];
+  const availableIds = new Set([...matchingReports, ...matchingPlaces].map(item => item.id));
+  const previewIds = selectedReports.filter(id => availableIds.has(id));
+  const previewIndex = previewIds.findIndex(id => id === previewId);
   const previewReport = matchingReports.find((incident) => incident.id === previewId);
   const previewPlace = matchingPlaces.find((place) => place.id === previewId);
   const modeLabel = travelModes.find(([value]) => value === mode)?.[1];
 
   const districtButton = <Action title="District history" icon="history" variant="quiet" onPress={() => {
-            setSelectedReports([]); setLayers(false); setHistory(true);
-          }} />;
+    setSelectedReports([]); setLayers(false); setCountry(false); setHistory(true);
+  }} />;
 
   const endpoints = <View style={{ gap: 8 }}>
     {([true, false] as const).map(start => {
@@ -239,14 +254,25 @@ export default function MapScreen() {
       </View>
       {!!location.error && <Text style={styles.error}>{location.error}</Text>}
       {!desktop && !history && endpoints}
+      {!history && generatedIds.size > 0 ? <View style={[styles.row, layout.summary]}>
+        <View style={layout.dot} />
+        <Text style={[styles.label, { flex: 1 }]} accessibilityLiveRegion="polite">
+          {visibleIncidents.length.toLocaleString()} reports · {generatedCount.toLocaleString()} generated
+        </Text>
+        <Action title="See all" variant="quiet" onPress={() => {
+          setSelectedReports([]); setCountry(true); setRecenter(n => n + 1);
+        }} />
+      </View> : null}
       <View style={[layout.canvas, desktop && layout.largeCanvas]}>
         <SafetyMap center={center} recenter={recenter} points={history ? position : points} route={history ? undefined : routeLayer}
-          areas={areas} overview={history} density={!history && density} showIncidentPins={showIncidents}
+          zoom={generatedIds.size > 0 && !recenter && !manualStart && !destination ? 11 : undefined}
+          areas={areas} overview={history || country} density={!history && density} showIncidentPins={showIncidents}
           onPinsPress={history ? ([id]) => {
             if (id.startsWith("district:")) router.push({ pathname: "/archive", params: { district: id.slice(9), year: period } });
           } : (ids) => {
-            setSelectedReports(ids);
-            setPreviewId(ids[0]);
+            const ordered = [...ids].sort((a, b) => Number(generatedIds.has(a)) - Number(generatedIds.has(b)));
+            setSelectedReports(ordered);
+            setPreviewId(ordered[0]);
           }}
           onPick={history ? undefined : ([longitude, latitude]) => {
             setSelectedReports([]);
@@ -255,18 +281,17 @@ export default function MapScreen() {
         {previewReport || previewPlace ? <View style={layout.preview}>
           <ScrollView style={layout.previewScroll} contentContainerStyle={{ gap: 8, padding: 12 }}>
             <View style={styles.row}>
-              {matchingReports.length + matchingPlaces.length > 1 ? <Text style={styles.label}>
-                {matchingReports.length + matchingPlaces.length} pins here
-              </Text> : null}
+              {previewIds.length > 1 ? <>
+                <Text style={styles.label}>{previewIndex + 1} of {previewIds.length} pins</Text>
+                <Action title="Next pin" variant="quiet" onPress={() => setPreviewId(previewIds[(previewIndex + 1) % previewIds.length])} />
+              </> : null}
               <Action title="Close map preview" icon="close" variant="quiet" onPress={() => setSelectedReports([])} />
             </View>
-            {matchingReports.length + matchingPlaces.length > 1 ? <View style={styles.row}>
-              {matchingReports.map((report, index) => <Action key={report.id} title={`${incidentLabel(report.incidentType)} ${index + 1}`}
-                selected={previewId === report.id} onPress={() => setPreviewId(report.id)} />)}
-              {matchingPlaces.map((place) => <Action key={place.id} title={place.placeName}
-                selected={previewId === place.id} onPress={() => setPreviewId(place.id)} />)}
-            </View> : null}
-            {previewReport ? <MapReportPreview key={previewReport.id} reportId={previewReport.id} type={previewReport.incidentType} /> : null}
+            {previewReport ? <MapReportPreview key={previewReport.id} reportId={previewReport.id}
+              type={previewReport.incidentType} generated={previewReport.generated} onZoom={() => {
+                setCountry(false); setRecenter(n => n + 1);
+                setCenter([previewReport.longitude, previewReport.latitude]); setSelectedReports([]);
+              }} /> : null}
             {previewPlace ? <>
               <Text accessibilityRole="header" style={styles.heading}>{previewPlace.placeName}</Text>
               {previewPlace.address ? <Text style={styles.body} numberOfLines={2}>{previewPlace.address}</Text> : null}
@@ -302,13 +327,15 @@ export default function MapScreen() {
       <View style={styles.row}>
         <Action title="Activity zones" icon="grid-on" selected={showZones} onPress={() => {
           setShowZones(!showZones);
-          if (!showZones) setDensity(false);
+          if (!showZones) { setDensity(false); setSelectedReports([]); }
         }} />
         <Action title="Incident pins" icon="place" selected={showIncidents} onPress={() => {
-          setShowIncidents(!showIncidents);
+          if (density) setDensityPins(!densityPins);
+          else setNormalPins(!normalPins);
           setSelectedReports([]);
         }} />
         <Action title="Report density" icon="layers" selected={density} onPress={() => {
+          setSelectedReports([]);
           setDensity(!density);
           if (!density) setShowZones(false);
         }} />
@@ -318,23 +345,24 @@ export default function MapScreen() {
         }} />
         {saved.length ? <Action title="Saved place pins" icon="bookmark-outline" selected={showSaved} onPress={() => setShowSaved(!showSaved)} /> : null}
       </View>
+      {generatedIds.size > 0 && <Text style={styles.body}>Purple pins are generated reports. They count toward density, activity zones and trip alerts.</Text>}
       {showZones && <Text style={styles.body}>Green means lower, yellow elevated and red high reported activity. Zones use 90 days of public reports from at least three contributors. Unshaded areas are unknown. Start Going outside for trip alerts.</Text>}
       {density && <Text style={styles.body}>Density shows overlapping public reports of the selected types across all dates. Trip alerts use recent activity zones.</Text>}
       {showMyReports && myReportsStatus ? <Text accessibilityLiveRegion="polite" style={styles.body}>{myReportsStatus}</Text> : null}
       {showMyReports && myReports[0] ? <Action title="Zoom to my latest report" onPress={() => {
-        setLayers(false); setCenter([myReports[0].longitude, myReports[0].latitude]);
+        setLayers(false); setCountry(false); setRecenter(n => n + 1); setCenter([myReports[0].longitude, myReports[0].latitude]);
       }} /> : null}
       {incidents ? <Text accessibilityLiveRegion="polite" style={styles.body}>{incidents.length
         ? `${visibleIncidents.length} public report${visibleIncidents.length === 1 ? "" : "s"} with approximate locations.`
         : "No public reports with a location yet."}</Text> : !layersError ? <Text style={styles.body}>Loading public reports...</Text> : null}
-      {incidents?.length ? <View style={styles.row}>
-        {["", ...new Set(incidents.map((incident) => incident.incidentType).filter(Boolean))].map((type) =>
+      {types.length ? <View style={styles.row}>
+        {["", ...types].map((type) =>
           <Action key={type} title={type ? incidentLabel(type) : "All incident types"} selected={incidentType === type} onPress={() => {
             setIncidentType(type);
             setSelectedReports([]);
           }} />)}
         {visibleIncidents[0] && (showIncidents || density) ? <Action title="Zoom to latest report" onPress={() => {
-          setLayers(false); setCenter([visibleIncidents[0].longitude, visibleIncidents[0].latitude]);
+          setLayers(false); setCountry(false); setRecenter(n => n + 1); setCenter([visibleIncidents[0].longitude, visibleIncidents[0].latitude]);
         }} /> : null}
       </View> : null}
       <Action title="Manage saved places" icon="bookmark-outline" onPress={() => { setLayers(false); router.push("/places/manage"); }} />
@@ -395,6 +423,8 @@ function coordinates({ latitude, longitude }: Place) {
 }
 
 const layout = StyleSheet.create({
+  summary: { borderRadius: 9, backgroundColor: palette.pale, paddingHorizontal: 12 },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.accent },
   endpoint: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 10, borderWidth: 1, borderColor: palette.line, padding: 9 },
   letter: { width: 26, lineHeight: 26, borderRadius: 13, textAlign: "center", color: palette.paper, fontWeight: "700", overflow: "hidden" },
   columns: { gap: 16 },

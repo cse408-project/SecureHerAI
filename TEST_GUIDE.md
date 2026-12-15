@@ -1,6 +1,8 @@
 # Test guide
 
-[Run the isolated Dhaka simulation](demo/README.md) to practice SOS, report, responder and administrator workflows with fictional data.
+Open **Reports → All reports**. Search for Mirpur, open a generated report and check its details. On **Safety map**, select a purple pin, then **View full report**. Check that **See all** fits Bangladesh. In **Layers**, enable **Report density**. Re-enable **Incident pins** to inspect individual reports over the heatmap.
+
+Generated public reports affect actual trip alerts. With a test location near 23.765, 90.395, start **Going outside** and check the notification bell. Score colors change as data ages. Do not interpret a generated location as evidence of real danger. For multi-account tests, follow the [simulation guide](demo/README.md).
 
 SecureHerAI on Windows · [Web](#2-test-the-website) · [Android phone](#3-test-on-an-android-phone) · [Feature checks](#4-test-the-main-features) · [Troubleshooting](#5-troubleshooting)
 
@@ -33,6 +35,16 @@ Keep this terminal open. Wait for Spring to finish starting and check the health
 From the repository root, open another terminal and run `.\secureherai-api\speech\start.cmd`. Keep the worker running while testing. A fresh setup needs Python 3.12, internet and time to download model files.
 
 Open [local service readiness](http://localhost:8080/api/isOk?services). With the local Spring profile, expect both `database` and `speech` to show `ready`. The basic `/api/isOk` page only checks that the API is running. If the laptop just woke up, wait for the network to return and recheck. If only speech is unavailable, check the [worker](http://127.0.0.1:8090/health) and the API's `SPEECH_URL`. Use **Practice phrase** to test recognition without dispatching an SOS.
+
+### Test Gemini from the regular upload screens
+
+The local API uses the backend `GEMINI_API_KEY`, `GEMINI_DOCUMENT_MODEL` and `GEMINI_DOCUMENT_DAILY_LIMIT`. A supported model and a positive limit enable the Google processing option. Restart the API after changing these settings. Use fictional test documents and a disposable account. A successful ID review changes that account’s verification status.
+
+1. For a National ID, open **Settings → Edit profile → National ID**. Enable **Allow Google to read and compare this ID photo** before selecting a photo. Choose **Scan ID** and check the number. Select **Request verification** and save to compare the name, birth date and number. If a number is already saved, use **Add ID photo** to submit it for review.
+2. For a staff credential, open **Settings → Responder access**. Turn on Google comparison before **Upload supporting document** or **Replace document**. Submit the application. An administrator opens the approval review to compare the name, badge, service and branch. Approval remains a separate action.
+3. Leave Google processing off to exercise local OCR and private review. Existing uploads keep the original consent choice.
+
+For a quick test without changing an account, sign in as an administrator and open **Settings → Admin dashboard → Test document matching**. Select **Test sample NID** or **Test staff credential**. Each sends one fictional image. This panel is available only on the local API.
 
 ## 2. Test the website
 
@@ -110,6 +122,26 @@ Choose your physical phone when prompted. The first Gradle build downloads depen
 | Voice practice | Start the [speech worker](README.md#optional-speech-worker) and set the API speech URL. Use **Overview → Voice SOS → Practice phrase**. The Gemini key alone does not start voice recognition. **Start listening** can send a real SOS. |
 | Trip | Select **Going outside**, grant location permission, check the notification and stop with **I'm safe**. Unknown means insufficient or stale activity data. |
 | Controlled SOS | Only with isolated recipients, confirm one alert, check location, email, push, responder acceptance and cancellation. Confirm actual receipt separately from the saved status. |
+
+### Guided setup on web and Android
+
+1. Sign in with a new account. Check **Safety readiness** on Overview. Confirm that SOS remains accessible without completing any steps.
+2. Add a callback number and choose Home. Check that **Phone number added** is shown. Only email verification is required at registration.
+3. Add a trusted contact and review your emergency details. Leave the photo, National ID and medical fields empty to check that they are optional.
+4. Select **Skip for now**, restart and open **Settings → Continue setup**. Check that the first missing step opens. A different account should keep its own progress.
+5. Confirm that notifications require an enabled preference and device registration. Texts need an enabled preference, an eligible opted-in contact and a configured Android SIM or paired phone. Save a voice phrase and test it with **Practice phrase**. A complete setup does not guarantee message delivery or recognition.
+
+For a repeatable rehearsal without a phone, choose [Safety setup in the simulation](Mock_Data.md#try-guided-setup).
+
+### Account and workplace checks
+
+Use the [fictional sample PDF and matching application](Mock_Data.md#test-a-responder-application) in the local simulation for the end-to-end review check.
+
+1. In **Settings → Account**, cancel Google linking once and check that the link action remains. Complete it with the same verified email. Look for the green Google tick immediately and after a reload. A verified email alone should show only its own tick.
+2. As a personal account, open **Edit profile**, select a service such as Medical, enter a fictional work address and choose its pin. Save, then check **Responder access** for the workplace count. An invitation appears below three mapped responders within 5 km when there is no prior application.
+3. Apply with a fabricated staff document. While an administrator has the application open, edit its branch and save. The old review must fail until the administrator refreshes.
+4. As a responder, open **Settings → Responder details**. Replace a document, move the work pin and submit changes. Check the approved address and duty status during review. After approval, reopen Settings and confirm the new address. Your GPS position should be unchanged.
+5. As an administrator, open **Account directory**, filter by role, search by staff ID and use **View profile**. Check the work pin, status, activity and latest application. Check that a personal account cannot access the directory. Compare the chart totals with the last seven days of test alerts and reports.
 
 ### Physical SIM and push checks
 

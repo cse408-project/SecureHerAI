@@ -36,15 +36,28 @@ public class NidScanner {
 
     public NidScanner(@Value("${GEMINI_API_KEY:}") String key,
                       @Value("${GEMINI_DOCUMENT_MODEL:gemini-3.1-flash-lite}") String model,
-                      @Value("${GEMINI_PAID_DOCUMENTS_ENABLED:false}") boolean paid,
                       @Value("${GEMINI_DOCUMENT_DAILY_LIMIT:50}") int dailyLimit) {
         this.key = key.strip();
-        this.model = model;
+        this.model = model.strip();
         this.dailyLimit = dailyLimit;
-        enabled = paid && !this.key.isEmpty() && Set.of(CHEAPEST,ALTERNATIVE).contains(model) && dailyLimit>0;
+        enabled = !this.key.isEmpty() && Set.of(CHEAPEST, ALTERNATIVE).contains(this.model) && dailyLimit > 0;
     }
 
     public boolean enabled() { return enabled; }
+
+    public Map<String,Boolean> testSample(DocumentSample sample) {
+        if (!enabled) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        if (!slots.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        try {
+            if (!reserve()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+            return sample.matches(extract(sample.image(), "image/png", sample == DocumentSample.STAFF));
+        } catch (IOException failure) {
+            throw new ResponseStatusException("Gemini HTTP 429".equals(failure.getMessage())
+                    ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_GATEWAY, "Gemini sample check failed.");
+        } finally {
+            slots.release();
+        }
+    }
 
     private synchronized boolean reserve() {
         long today = System.currentTimeMillis()/86400000L;

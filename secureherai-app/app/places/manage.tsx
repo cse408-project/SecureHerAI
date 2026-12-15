@@ -2,11 +2,12 @@ import api from "../../services/api";
 import type { Setup } from "../../components/SafetySetup";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Action, EmptyState, IconTile, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../../components/SafetyUI";
 import { listSavedPlaces, type SavedPlace } from "../../services/savedPlaces";
 
 export default function SavedPlacesScreen() {
+  const { fromSetup } = useLocalSearchParams<{ fromSetup?: string }>();
   const [homeId, setHomeId] = useState<string | null>(null);
   const [loadingHome, setLoadingHome] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,8 +45,9 @@ export default function SavedPlacesScreen() {
   return <SafetyScreen>
     <PageTitle title="Saved places" description="Add a place and choose one as Home. Assigned responders can see saved places during your SOS."
       action={<View style={styles.row}>
-        <Action title="Safety map" icon="map" onPress={() => router.replace("/(tabs)/map")} />
-        <Action title="Add place" icon="add" primary onPress={() => router.push("/places/edit")} />
+        {fromSetup === "1" ? <Action title="Back to setup" icon="arrow-back" onPress={() => router.dismissTo("/(tabs)")} />
+          : <Action title="Safety map" icon="map" onPress={() => router.replace("/(tabs)/map")} />}
+        <Action title="Add place" icon="add" primary onPress={() => router.push({ pathname: "/places/edit", params: { fromSetup } })} />
       </View>} />
     {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
     {!places && !error ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading saved places...</Text> : null}

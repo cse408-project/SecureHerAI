@@ -6,6 +6,7 @@ export type MapProps = {
   center?: Coordinate;
   recenter?: number;
   points?: FeatureCollection<Point>;
+  zoom?: number;
   route?: FeatureCollection<LineString>;
   areas?: import("./mapAreas").Areas;
   overview?: boolean;
@@ -23,6 +24,17 @@ export const emptyRoute: FeatureCollection<LineString> = { type: "FeatureCollect
 export const pinImage = require("../assets/images/map-pin.png");
 
 export const markerColors = { saved: "#d92f73", current: "#1167dc", origin: "#00695c", destination: "#7227a0" };
+function zoomScale(a: number, b: number, c: number, d: number):
+    ["interpolate", ["linear"], ["zoom"], number, number, number, number, number, number, number, number] {
+  return ["interpolate", ["linear"], ["zoom"], 6, a, 9, b, 12, c, 15, d];
+}
+
+export const densityPaint = {
+  "heatmap-radius": zoomScale(7, 12, 20, 26),
+  "heatmap-intensity": zoomScale(0.055, 0.16, 0.45, 0.95),
+  "heatmap-opacity": 0.68,
+};
+
 export const specialMarkers = ["saved", "current", "origin", "destination"];
 
 export function pin(coordinate: Coordinate, kind: string, pinId?: string, color?: string) {

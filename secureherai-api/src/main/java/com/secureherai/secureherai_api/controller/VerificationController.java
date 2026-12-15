@@ -135,7 +135,7 @@ public class VerificationController {
     @GetMapping("/admin/identities")
     public ResponseEntity<?> queue(Principal principal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(db.queryForList("""
-            select i.version,i.status,u.full_name as "fullName",u.email from identity_review i join users u on u.id=i.user_id
+            select i.version,i.status,u.full_name as "fullName",u.email,u.generated from identity_review i join users u on u.id=i.user_id
             where u.is_enabled and u.id<>? and (i.status='APPROVED' or
                 (i.status='PENDING' and i.submitted_at>=now()-interval '7 days'))
             order by i.status desc,i.submitted_at

@@ -146,13 +146,15 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   async function initiateGoogleLogin(link = false) {
     if (!firebaseEnabled) throw new Error("Firebase sign-in is unavailable.");
     const idToken = await firebaseGoogleIdToken();
-    if (!idToken) return;
+    if (!idToken) return false;
     if (link) {
       await api.request<void>("/auth/firebase/link", { method: "POST", body: JSON.stringify({ idToken }) });
-      return;
+      setUser(current => current && current.userId === user?.userId ? { ...current, googleLinked: true } : current);
+      return true;
     }
     await establishFirebaseSession(idToken);
     router.replace("/(tabs)");
+    return true;
   }
 
   const signInUnavailable = { success: false, error: "Sign-in is unavailable. Check the service configuration." };

@@ -1,0 +1,2562 @@
+{
+ "Bagerhat": {
+  "records": 16,
+  "places": [
+   [
+    "Bagerhat",
+    89.79123,
+    22.65657
+   ],
+   [
+    "Bandar Hat",
+    89.78585,
+    22.37442
+   ],
+   [
+    "Chairman Bazar",
+    89.84988,
+    22.39619
+   ],
+   [
+    "Kaliban Bazar",
+    89.79436,
+    22.46807
+   ],
+   [
+    "Muighar Railway Station",
+    89.71217,
+    22.77548
+   ],
+   [
+    "Bahirdia Railway Station",
+    89.67152,
+    22.78908
+   ],
+   [
+    "Shaikpara Bazar",
+    89.82933,
+    22.46213
+   ]
+  ]
+ },
+ "Bandarban": {
+  "records": 0,
+  "places": [
+   [
+    "Bandarban",
+    92.21946,
+    22.19534
+   ],
+   [
+    "Lama",
+    92.21907,
+    21.77439
+   ],
+   [
+    "Dalupara",
+    92.24135,
+    21.97223
+   ],
+   [
+    "Chatuai Aungpara",
+    92.22197,
+    21.74648
+   ],
+   [
+    "Ukachingpara",
+    92.16358,
+    21.71942
+   ],
+   [
+    "Kyamalongpara",
+    92.1829,
+    22.22446
+   ],
+   [
+    "Thuiripara",
+    92.19628,
+    21.64241
+   ]
+  ]
+ },
+ "Barguna": {
+  "records": 6,
+  "places": [
+   [
+    "Burirchar",
+    90.20636,
+    22.13991
+   ],
+   [
+    "Talukdarer Hat",
+    90.29299,
+    22.15565
+   ],
+   [
+    "Shakina Hat",
+    90.05166,
+    21.88775
+   ],
+   [
+    "Taluker Char Doani",
+    89.94137,
+    22.14002
+   ],
+   [
+    "Ayla Patakata",
+    90.20959,
+    22.21726
+   ],
+   [
+    "Natona",
+    90.03197,
+    22.05128
+   ],
+   [
+    "Phuljhuri",
+    90.06667,
+    22.2
+   ]
+  ]
+ },
+ "Barishal": {
+  "records": 15,
+  "places": [
+   [
+    "Barishal",
+    90.37013,
+    22.70497
+   ],
+   [
+    "Gaurnadi",
+    90.22376,
+    22.97372
+   ],
+   [
+    "Mehendiganj",
+    90.52859,
+    22.82257
+   ],
+   [
+    "Charamaddi",
+    90.42598,
+    22.642
+   ],
+   [
+    "Nalua",
+    90.41245,
+    22.49292
+   ],
+   [
+    "Char Lakkhipur",
+    90.37919,
+    22.9007
+   ],
+   [
+    "Kutubpur",
+    90.38115,
+    22.93049
+   ]
+  ]
+ },
+ "Bhola": {
+  "records": 6,
+  "places": [
+   [
+    "Bhola",
+    90.64403,
+    22.68759
+   ],
+   [
+    "Shantir Hat",
+    90.70008,
+    22.49616
+   ],
+   [
+    "Hailr Hat",
+    90.65592,
+    22.16033
+   ],
+   [
+    "Fakirer Hat",
+    90.69527,
+    22.14087
+   ],
+   [
+    "Dular Hat",
+    90.67486,
+    22.19288
+   ],
+   [
+    "Hajir Hat",
+    90.71839,
+    22.44537
+   ],
+   [
+    "Farajir Hat",
+    90.67686,
+    22.08638
+   ]
+  ]
+ },
+ "Bogura": {
+  "records": 12,
+  "places": [
+   [
+    "Bogura",
+    89.37108,
+    24.85098
+   ],
+   [
+    "Raninagar Railway Station",
+    88.96951,
+    24.74149
+   ],
+   [
+    "Shibganj",
+    89.32266,
+    25.00146
+   ],
+   [
+    "Dashtika",
+    89.33714,
+    24.90085
+   ],
+   [
+    "Kaichar",
+    89.31998,
+    24.83387
+   ],
+   [
+    "Mahasthangarh",
+    89.34278,
+    24.96111
+   ],
+   [
+    "Hotilapur",
+    89.3867,
+    24.88287
+   ]
+  ]
+ },
+ "Brahmanbaria": {
+  "records": 14,
+  "places": [
+   [
+    "Brahmanbaria",
+    91.11228,
+    23.97464
+   ],
+   [
+    "Salda Nadi",
+    91.15626,
+    23.67128
+   ],
+   [
+    "Ashuganj City",
+    91.0117,
+    24.04016
+   ],
+   [
+    "Nabinagar",
+    90.96792,
+    23.88791
+   ],
+   [
+    "Shahbazpur Town",
+    91.17193,
+    24.05296
+   ],
+   [
+    "Singarbil",
+    91.21707,
+    23.90704
+   ],
+   [
+    "Qazirgaon",
+    90.87771,
+    23.82
+   ]
+  ]
+ },
+ "Chandpur": {
+  "records": 14,
+  "places": [
+   [
+    "Chandpur",
+    90.65433,
+    23.22714
+   ],
+   [
+    "Mahar Kalibari",
+    90.94223,
+    23.2452
+   ],
+   [
+    "Chitosi Road",
+    91.01667,
+    23.23333
+   ],
+   [
+    "Phatan Bazar",
+    90.64266,
+    23.46468
+   ],
+   [
+    "Hajiganj",
+    90.85508,
+    23.25191
+   ],
+   [
+    "Ramdasdi",
+    90.64914,
+    23.19833
+   ],
+   [
+    "Mamrezkandi",
+    90.68333,
+    23.41667
+   ]
+  ]
+ },
+ "Chapainawabganj": {
+  "records": 0,
+  "places": [
+   [
+    "Nawabganj",
+    88.27444,
+    24.59025
+   ],
+   [
+    "Trimohani Hat",
+    88.21088,
+    24.73161
+   ],
+   [
+    "Janata Hat",
+    88.18015,
+    24.54248
+   ],
+   [
+    "Chhatrajipur Hat",
+    88.1723,
+    24.65198
+   ],
+   [
+    "Mona Kasha Hat",
+    88.08879,
+    24.70442
+   ],
+   [
+    "Tarapur Bazar",
+    88.04153,
+    24.67801
+   ],
+   [
+    "Radhakantapur Hat",
+    88.15145,
+    24.60243
+   ]
+  ]
+ },
+ "Chattogram": {
+  "records": 36,
+  "places": [
+   [
+    "Chattogram",
+    91.83168,
+    22.3384
+   ],
+   [
+    "Sitakunda",
+    91.66142,
+    22.62035
+   ],
+   [
+    "Faujdar Hat Railway Station",
+    91.75735,
+    22.40476
+   ],
+   [
+    "Kumira",
+    91.71639,
+    22.50248
+   ],
+   [
+    "Madhaya Sonaichari",
+    91.71472,
+    22.47694
+   ],
+   [
+    "Nepilai Hat",
+    91.81247,
+    22.61157
+   ],
+   [
+    "Jaliakhali Hat",
+    91.94432,
+    21.98459
+   ]
+  ]
+ },
+ "Chuadanga": {
+  "records": 6,
+  "places": [
+   [
+    "Nowlamary",
+    88.98885,
+    23.67346
+   ],
+   [
+    "Nilmaniganj Railway Station",
+    88.87991,
+    23.68558
+   ],
+   [
+    "Alamdanga Railway Station",
+    88.93645,
+    23.76119
+   ],
+   [
+    "Gaidghat Railway Station",
+    88.82587,
+    23.60976
+   ],
+   [
+    "Munshiganj Railway Station",
+    88.89354,
+    23.71576
+   ],
+   [
+    "Jayrampur Railway Station",
+    88.80973,
+    23.57068
+   ],
+   [
+    "Ansarbaria Railway Station",
+    88.88524,
+    23.49205
+   ]
+  ]
+ },
+ "Cox's Bazar": {
+  "records": 7,
+  "places": [
+   [
+    "Cox's Bazar",
+    92.00955,
+    21.43973
+   ],
+   [
+    "Tetang Bazar",
+    91.96025,
+    21.87179
+   ],
+   [
+    "Bangla Bazar",
+    91.95639,
+    21.77743
+   ],
+   [
+    "Natun Bazar",
+    91.93923,
+    21.53151
+   ],
+   [
+    "Asgar Ali Bazar",
+    91.9332,
+    21.82651
+   ],
+   [
+    "Chaudhri Hat",
+    91.9764,
+    21.79478
+   ],
+   [
+    "Bangla Bazar",
+    92.03247,
+    21.44983
+   ]
+  ]
+ },
+ "Cumilla": {
+  "records": 33,
+  "places": [
+   [
+    "Comilla",
+    91.18503,
+    23.46186
+   ],
+   [
+    "Thanda Kalibari",
+    91.23763,
+    23.13422
+   ],
+   [
+    "Daulatganj",
+    91.12206,
+    23.24322
+   ],
+   [
+    "Lalmai",
+    91.15254,
+    23.36002
+   ],
+   [
+    "Shashidal",
+    91.14703,
+    23.63969
+   ],
+   [
+    "Bishnupur",
+    91.23333,
+    23.48333
+   ],
+   [
+    "Adra",
+    91.05194,
+    23.32194
+   ]
+  ]
+ },
+ "Dhaka": {
+  "records": 66,
+  "places": [
+   [
+    "Dhaka",
+    90.40744,
+    23.7104
+   ],
+   [
+    "Kurmitola",
+    90.4,
+    23.83333
+   ],
+   [
+    "Pallabi",
+    90.37,
+    23.825
+   ],
+   [
+    "Savar",
+    90.25002,
+    23.84858
+   ],
+   [
+    "Kafrul",
+    90.37359,
+    23.78822
+   ],
+   [
+    "Bhatara",
+    90.45,
+    23.8
+   ],
+   [
+    "Demra",
+    90.482,
+    23.71
+   ]
+  ]
+ },
+ "Dinajpur": {
+  "records": 8,
+  "places": [
+   [
+    "Dinajpur",
+    88.63779,
+    25.62745
+   ],
+   [
+    "Baralia Hat",
+    88.60672,
+    25.96238
+   ],
+   [
+    "Battalir Hat",
+    88.57917,
+    25.91337
+   ],
+   [
+    "Pirer Hat",
+    88.53549,
+    25.98782
+   ],
+   [
+    "Amtali Bazar",
+    88.77294,
+    25.54173
+   ],
+   [
+    "Charatdangibazar",
+    88.86757,
+    25.68346
+   ],
+   [
+    "Debir Bazar",
+    88.63087,
+    26.03355
+   ]
+  ]
+ },
+ "Faridpur": {
+  "records": 18,
+  "places": [
+   [
+    "Faridpur",
+    89.84064,
+    23.60612
+   ],
+   [
+    "Ghoshpur",
+    89.66667,
+    23.43333
+   ],
+   [
+    "Bhanga",
+    89.98389,
+    23.39194
+   ],
+   [
+    "Megchami",
+    89.57067,
+    23.60326
+   ],
+   [
+    "Ghopghat",
+    89.57661,
+    23.52734
+   ],
+   [
+    "Nasirpur",
+    90.06667,
+    23.53333
+   ],
+   [
+    "Char Tepurakandi",
+    89.85981,
+    23.65232
+   ]
+  ]
+ },
+ "Feni": {
+  "records": 15,
+  "places": [
+   [
+    "Feni",
+    91.3966,
+    23.0144
+   ],
+   [
+    "Pirbaksh Hat",
+    91.43264,
+    23.11154
+   ],
+   [
+    "Muhariganj",
+    91.52361,
+    22.92295
+   ],
+   [
+    "Chhagalnaiya",
+    91.51091,
+    23.02475
+   ],
+   [
+    "Uttar Sridharpur",
+    91.3,
+    22.95
+   ],
+   [
+    "Dharmapur",
+    91.46667,
+    22.93333
+   ],
+   [
+    "Katalia",
+    91.4,
+    22.98333
+   ]
+  ]
+ },
+ "Gaibandha": {
+  "records": 6,
+  "places": [
+   [
+    "Gaibandha",
+    89.5435,
+    25.3297
+   ],
+   [
+    "Fakir Hat",
+    89.44848,
+    25.25381
+   ],
+   [
+    "Baruahat",
+    89.61189,
+    25.44837
+   ],
+   [
+    "Madar Hat",
+    89.3889,
+    25.32696
+   ],
+   [
+    "Tistamukh Ghat",
+    89.61667,
+    25.18333
+   ],
+   [
+    "Mather Hat",
+    89.46256,
+    25.30862
+   ],
+   [
+    "Mondarier Hat",
+    89.55804,
+    25.45387
+   ]
+  ]
+ },
+ "Gazipur": {
+  "records": 32,
+  "places": [
+   [
+    "Gazipur",
+    90.42234,
+    23.99844
+   ],
+   [
+    "Rajendrapur",
+    90.45,
+    24.1
+   ],
+   [
+    "Tongi",
+    90.4,
+    23.9
+   ],
+   [
+    "Arikhola",
+    90.54927,
+    23.92894
+   ],
+   [
+    "Mogarkhal",
+    90.38333,
+    23.96667
+   ],
+   [
+    "Sripur",
+    90.47314,
+    24.2
+   ],
+   [
+    "Kaliakair",
+    90.22212,
+    24.06956
+   ]
+  ]
+ },
+ "Gopalganj": {
+  "records": 5,
+  "places": [
+   [
+    "Tungipara",
+    89.90326,
+    22.89983
+   ],
+   [
+    "Kasiani Railway Station",
+    89.72561,
+    23.23368
+   ],
+   [
+    "Basuria",
+    89.86505,
+    23.19487
+   ],
+   [
+    "Chak Pukuria",
+    89.97971,
+    23.0949
+   ],
+   [
+    "Digargati",
+    89.82876,
+    23.22539
+   ],
+   [
+    "Ramchandrapur",
+    89.81466,
+    23.27989
+   ],
+   [
+    "Ulpur",
+    89.83454,
+    23.07132
+   ]
+  ]
+ },
+ "Habiganj": {
+  "records": 11,
+  "places": [
+   [
+    "Habiganj",
+    91.41299,
+    24.38044
+   ],
+   [
+    "Asampara Bazar",
+    91.57896,
+    24.09446
+   ],
+   [
+    "Baniachang",
+    91.35787,
+    24.51863
+   ],
+   [
+    "Ajmiriganj",
+    91.24176,
+    24.5573
+   ],
+   [
+    "Sibpasha",
+    91.27652,
+    24.51039
+   ],
+   [
+    "Mirasi",
+    91.54006,
+    24.20306
+   ],
+   [
+    "Gobindapur",
+    91.35408,
+    24.00388
+   ]
+  ]
+ },
+ "Jamalpur": {
+  "records": 0,
+  "places": [
+   [
+    "Jamalpur",
+    89.94812,
+    24.91965
+   ],
+   [
+    "Char Magrihat",
+    89.71244,
+    25.23111
+   ],
+   [
+    "Durmat Railroad Station",
+    89.81861,
+    25.03263
+   ],
+   [
+    "Taratiabazar",
+    89.79313,
+    25.3194
+   ],
+   [
+    "Bahadurabad Ghat",
+    89.72177,
+    25.14142
+   ],
+   [
+    "Beltali Bazar",
+    89.76328,
+    25.15086
+   ],
+   [
+    "Jagannathganj Ghat",
+    89.81667,
+    24.75
+   ]
+  ]
+ },
+ "Jashore": {
+  "records": 15,
+  "places": [
+   [
+    "Jessore",
+    89.21371,
+    23.16971
+   ],
+   [
+    "Singia Railway Station",
+    89.34605,
+    23.12229
+   ],
+   [
+    "Kanyadaha Market",
+    88.95016,
+    23.00462
+   ],
+   [
+    "Taltala Railway Station",
+    89.41324,
+    23.01268
+   ],
+   [
+    "Nabnaran Railway Station",
+    88.99339,
+    23.0556
+   ],
+   [
+    "Jhingergacha Ghat Railway Station",
+    89.10106,
+    23.10015
+   ],
+   [
+    "Noapara Railway Station",
+    89.39689,
+    23.03234
+   ]
+  ]
+ },
+ "Jhalakathi": {
+  "records": 0,
+  "places": [
+   [
+    "Nalchiti",
+    90.27195,
+    22.63696
+   ],
+   [
+    "Maluhar",
+    90.237,
+    22.57747
+   ],
+   [
+    "Rajpasa",
+    90.31802,
+    22.60243
+   ],
+   [
+    "West Kaliandar",
+    90.20539,
+    22.69998
+   ],
+   [
+    "Pitambarganj",
+    90.3374,
+    22.58116
+   ],
+   [
+    "Gopalpur",
+    90.1284,
+    22.5922
+   ],
+   [
+    "Nathullabad",
+    90.24852,
+    22.67082
+   ]
+  ]
+ },
+ "Jhenaidah": {
+  "records": 0,
+  "places": [
+   [
+    "Kaliganj",
+    89.13801,
+    23.40964
+   ],
+   [
+    "Bara Bazar",
+    89.13719,
+    23.30619
+   ],
+   [
+    "Sardarpur Railway Station",
+    88.95855,
+    23.46337
+   ],
+   [
+    "Sundarpur Railway Station",
+    89.08109,
+    23.41627
+   ],
+   [
+    "Samonta Bazar",
+    88.78382,
+    23.24784
+   ],
+   [
+    "Bakua",
+    89.23259,
+    23.51676
+   ],
+   [
+    "Bardi",
+    89.00845,
+    23.56921
+   ]
+  ]
+ },
+ "Joypurhat": {
+  "records": 5,
+  "places": [
+   [
+    "Joypur Hat",
+    89.02734,
+    25.10147
+   ],
+   [
+    "Mangalbari Hat",
+    88.94135,
+    25.11836
+   ],
+   [
+    "Tilakpu Railroad Station",
+    89.00225,
+    24.87907
+   ],
+   [
+    "Baqiana",
+    89.01294,
+    25.2415
+   ],
+   [
+    "Jamalganj",
+    89.0214,
+    25.03107
+   ],
+   [
+    "Nidhi",
+    88.92869,
+    25.15063
+   ],
+   [
+    "Purba Krishnapur",
+    89.14287,
+    25.17784
+   ]
+  ]
+ },
+ "Khagrachhari": {
+  "records": 0,
+  "places": [
+   [
+    "Khagrachhari",
+    91.97007,
+    23.10787
+   ],
+   [
+    "Manikchari",
+    91.84128,
+    22.83957
+   ],
+   [
+    "Kolimahajanpara",
+    91.91607,
+    22.83204
+   ],
+   [
+    "Somiahari",
+    91.81482,
+    22.96885
+   ],
+   [
+    "Mupachari",
+    92.05692,
+    22.95645
+   ],
+   [
+    "Uttar Suknaegari",
+    91.92015,
+    22.74415
+   ],
+   [
+    "Maischari",
+    92.01454,
+    23.01348
+   ]
+  ]
+ },
+ "Khulna": {
+  "records": 19,
+  "places": [
+   [
+    "Khulna",
+    89.56439,
+    22.80979
+   ],
+   [
+    "Bajerdanga",
+    89.44756,
+    22.97819
+   ],
+   [
+    "Karnapur Railway Station",
+    89.60904,
+    22.79988
+   ],
+   [
+    "Samantasena Railway Station",
+    89.64144,
+    22.79782
+   ],
+   [
+    "Shiali",
+    89.66184,
+    22.86771
+   ],
+   [
+    "Daulatpur Railway Station",
+    89.52237,
+    22.87702
+   ],
+   [
+    "Siramani Railway Station",
+    89.50108,
+    22.91296
+   ]
+  ]
+ },
+ "Kishoreganj": {
+  "records": 18,
+  "places": [
+   [
+    "Bhairab Bazar",
+    90.9764,
+    24.0524
+   ],
+   [
+    "Manik Khali",
+    90.8467,
+    24.29729
+   ],
+   [
+    "Nilganj",
+    90.79301,
+    24.49788
+   ],
+   [
+    "Kishorganj",
+    90.78291,
+    24.43944
+   ],
+   [
+    "Bajitpur",
+    90.95002,
+    24.21623
+   ],
+   [
+    "Bairagir Char",
+    90.7643,
+    24.25945
+   ],
+   [
+    "Hogla Kandi",
+    90.61681,
+    24.46034
+   ]
+  ]
+ },
+ "Kurigram": {
+  "records": 7,
+  "places": [
+   [
+    "Chilmari",
+    89.67097,
+    25.55613
+   ],
+   [
+    "Bhurungamari",
+    89.7,
+    26.08333
+   ],
+   [
+    "Kartumari Market",
+    89.81252,
+    25.51926
+   ],
+   [
+    "Jafargonj Market",
+    89.80495,
+    25.65935
+   ],
+   [
+    "Bairagir Hat",
+    89.69531,
+    25.71109
+   ],
+   [
+    "Rajar Hat",
+    89.54881,
+    25.79725
+   ],
+   [
+    "Bagua Anantapur",
+    89.68928,
+    25.6846
+   ]
+  ]
+ },
+ "Kushtia": {
+  "records": 0,
+  "places": [
+   [
+    "Kushtia",
+    89.11943,
+    23.9028
+   ],
+   [
+    "Halsa Railway Station",
+    88.99015,
+    23.81478
+   ],
+   [
+    "Mirpur Railway Station",
+    88.99711,
+    23.94156
+   ],
+   [
+    "Bheramara Railway Station",
+    88.99197,
+    24.02315
+   ],
+   [
+    "Ruahtia Railway Station",
+    89.145,
+    23.90326
+   ],
+   [
+    "Charikole Railway Station",
+    89.2045,
+    23.87789
+   ],
+   [
+    "Kumarkhali Railway Station",
+    89.2418,
+    23.86023
+   ]
+  ]
+ },
+ "Lakshmipur": {
+  "records": 8,
+  "places": [
+   [
+    "Raipur",
+    90.76808,
+    23.0391
+   ],
+   [
+    "Lakshmipur",
+    90.83005,
+    22.9443
+   ],
+   [
+    "Ramganj",
+    90.84989,
+    23.1006
+   ],
+   [
+    "Talhati",
+    90.86225,
+    22.91621
+   ],
+   [
+    "Gopinathpur",
+    90.82368,
+    22.98589
+   ],
+   [
+    "Kasipur",
+    90.92123,
+    22.99858
+   ],
+   [
+    "Jamalpur",
+    90.83333,
+    23.05
+   ]
+  ]
+ },
+ "Lalmonirhat": {
+  "records": 0,
+  "places": [
+   [
+    "Lalmonirhat",
+    89.44595,
+    25.91719
+   ],
+   [
+    "Tista",
+    89.44107,
+    25.81037
+   ],
+   [
+    "Doyani Shedur Bazar",
+    89.06522,
+    26.18267
+   ],
+   [
+    "Kamarer Hat",
+    88.95651,
+    26.36998
+   ],
+   [
+    "Chandrapur Hat",
+    89.29367,
+    26.03064
+   ],
+   [
+    "Mogalhat",
+    89.45679,
+    25.9963
+   ],
+   [
+    "Mahendranagar",
+    89.44817,
+    25.87639
+   ]
+  ]
+ },
+ "Madaripur": {
+  "records": 22,
+  "places": [
+   [
+    "Madaripur",
+    90.20935,
+    23.17097
+   ],
+   [
+    "Gopalganj",
+    90.06041,
+    23.22348
+   ],
+   [
+    "Char Bhadrasan",
+    90.22698,
+    23.30916
+   ],
+   [
+    "Goidi",
+    90.17737,
+    23.15465
+   ],
+   [
+    "Char Kasimpur",
+    90.24063,
+    23.09052
+   ],
+   [
+    "Boalia",
+    90.15368,
+    23.20782
+   ],
+   [
+    "Shashikar",
+    90.12318,
+    23.08529
+   ]
+  ]
+ },
+ "Magura": {
+  "records": 0,
+  "places": [
+   [
+    "Magura",
+    89.41592,
+    23.48702
+   ],
+   [
+    "Bhuiadara",
+    89.3124,
+    23.39497
+   ],
+   [
+    "Uchgram",
+    89.3636,
+    23.38598
+   ],
+   [
+    "Sirijdia",
+    89.50262,
+    23.46712
+   ],
+   [
+    "Jayrampur",
+    89.4845,
+    23.30401
+   ],
+   [
+    "Debila",
+    89.27173,
+    23.40342
+   ],
+   [
+    "Satrujitpur",
+    89.48588,
+    23.42521
+   ]
+  ]
+ },
+ "Manikganj": {
+  "records": 8,
+  "places": [
+   [
+    "Manikganj",
+    90.00957,
+    23.85768
+   ],
+   [
+    "Jamirta Bazar",
+    90.20103,
+    23.76965
+   ],
+   [
+    "Baniara Bazar",
+    90.17922,
+    23.78879
+   ],
+   [
+    "Kashimnagar Nadirpar Bazar",
+    90.11706,
+    23.82012
+   ],
+   [
+    "Fechuadhara",
+    89.91067,
+    23.80027
+   ],
+   [
+    "Dana",
+    89.91667,
+    23.7
+   ],
+   [
+    "Kshudra Tepri",
+    89.91398,
+    23.90148
+   ]
+  ]
+ },
+ "Meherpur": {
+  "records": 0,
+  "places": [
+   [
+    "Ujalpur",
+    88.62444,
+    23.80562
+   ],
+   [
+    "Phalbari",
+    88.73765,
+    23.95782
+   ],
+   [
+    "Baikunthapur",
+    88.67671,
+    23.8299
+   ],
+   [
+    "Terail",
+    88.80261,
+    23.87239
+   ],
+   [
+    "Gopalpur",
+    88.61294,
+    23.67335
+   ],
+   [
+    "Sholmari",
+    88.59848,
+    23.86047
+   ],
+   [
+    "Bholadanga",
+    88.86136,
+    23.84957
+   ]
+  ]
+ },
+ "Moulvibazar": {
+  "records": 8,
+  "places": [
+   [
+    "Maulavi Bazar",
+    91.77075,
+    24.48888
+   ],
+   [
+    "Baramchal",
+    91.98049,
+    24.59133
+   ],
+   [
+    "Rasidpur",
+    91.66667,
+    24.26667
+   ],
+   [
+    "Bhanugach",
+    91.84223,
+    24.35208
+   ],
+   [
+    "Tilagaon Railroad Station",
+    91.95512,
+    24.43956
+   ],
+   [
+    "Juri Railroad Station",
+    92.12333,
+    24.59924
+   ],
+   [
+    "Srimangal",
+    91.72955,
+    24.30652
+   ]
+  ]
+ },
+ "Munshiganj": {
+  "records": 7,
+  "places": [
+   [
+    "Akalmegh",
+    90.5,
+    23.43333
+   ],
+   [
+    "Nijgaon",
+    90.61846,
+    23.57119
+   ],
+   [
+    "Sola Ani",
+    90.60654,
+    23.5116
+   ],
+   [
+    "Ganaisar",
+    90.46212,
+    23.47051
+   ],
+   [
+    "Gholtali",
+    90.36936,
+    23.4795
+   ],
+   [
+    "Patali",
+    90.38333,
+    23.43333
+   ],
+   [
+    "Girinagar",
+    90.24982,
+    23.63195
+   ]
+  ]
+ },
+ "Mymensingh": {
+  "records": 20,
+  "places": [
+   [
+    "Mymensingh",
+    90.40646,
+    24.75636
+   ],
+   [
+    "Gouripur Mymensingh Junction",
+    90.5659,
+    24.76389
+   ],
+   [
+    "Shamganj",
+    90.57961,
+    24.8382
+   ],
+   [
+    "Kalir Bazar",
+    90.4621,
+    24.63353
+   ],
+   [
+    "Sambhuganj",
+    90.48333,
+    24.76667
+   ],
+   [
+    "Senbari",
+    90.5,
+    24.6
+   ],
+   [
+    "Jamirdia",
+    90.39535,
+    24.29429
+   ]
+  ]
+ },
+ "Naogaon": {
+  "records": 8,
+  "places": [
+   [
+    "Mohammadpur",
+    88.52844,
+    24.89843
+   ],
+   [
+    "Damair Hat",
+    88.85206,
+    25.14994
+   ],
+   [
+    "Rampura Hat",
+    88.91851,
+    25.07607
+   ],
+   [
+    "Ranipukur Hat",
+    88.83612,
+    24.85056
+   ],
+   [
+    "Battali Hat",
+    88.60025,
+    24.79327
+   ],
+   [
+    "Seharibazar",
+    88.67097,
+    25.15892
+   ],
+   [
+    "Loudanga Hat",
+    88.65449,
+    24.87962
+   ]
+  ]
+ },
+ "Narail": {
+  "records": 0,
+  "places": [
+   [
+    "Narail",
+    89.49515,
+    23.15509
+   ],
+   [
+    "Magura Hat",
+    89.45045,
+    23.24503
+   ],
+   [
+    "Kalia",
+    89.63094,
+    23.043
+   ],
+   [
+    "Kotakol",
+    89.65741,
+    23.11783
+   ],
+   [
+    "Agdia Char",
+    89.47524,
+    23.09391
+   ],
+   [
+    "Madhabhati",
+    89.60833,
+    23.25318
+   ],
+   [
+    "Raghunathpur",
+    89.54153,
+    23.06899
+   ]
+  ]
+ },
+ "Narayanganj": {
+  "records": 46,
+  "places": [
+   [
+    "Narayanganj",
+    90.50298,
+    23.61352
+   ],
+   [
+    "Sonargaon",
+    90.61667,
+    23.65
+   ],
+   [
+    "Enayetnagar",
+    90.47852,
+    23.62077
+   ],
+   [
+    "Purbachal American City",
+    90.56824,
+    23.82963
+   ],
+   [
+    "Pasi",
+    90.50949,
+    23.83579
+   ],
+   [
+    "Aligadi",
+    90.69481,
+    23.7483
+   ],
+   [
+    "Tatki",
+    90.51758,
+    23.71389
+   ]
+  ]
+ },
+ "Narsingdi": {
+  "records": 7,
+  "places": [
+   [
+    "Narsingdi",
+    90.71768,
+    23.92298
+   ],
+   [
+    "Khanabari",
+    90.79906,
+    23.95409
+   ],
+   [
+    "Amirganj Railway station",
+    90.76889,
+    23.93417
+   ],
+   [
+    "Nagar Naluakot",
+    90.7728,
+    24.15608
+   ],
+   [
+    "Chaugharia",
+    90.65518,
+    23.80186
+   ],
+   [
+    "Bag Duariakandi",
+    90.94261,
+    23.95598
+   ],
+   [
+    "Ghusu",
+    90.74712,
+    24.06138
+   ]
+  ]
+ },
+ "Natore": {
+  "records": 18,
+  "places": [
+   [
+    "Natore",
+    88.98673,
+    24.41112
+   ],
+   [
+    "Lukmanpur Railway Station",
+    88.93286,
+    24.2811
+   ],
+   [
+    "Ishwardi Railway Station",
+    89.05754,
+    24.1551
+   ],
+   [
+    "Kachua Market",
+    88.9427,
+    24.21065
+   ],
+   [
+    "Salampur Market",
+    88.93195,
+    24.23756
+   ],
+   [
+    "Malonchi Railway Station",
+    88.96298,
+    24.30576
+   ],
+   [
+    "Yasinpur Railway Station",
+    88.96341,
+    24.36186
+   ]
+  ]
+ },
+ "Netrokona": {
+  "records": 15,
+  "places": [
+   [
+    "Netrakona",
+    90.72898,
+    24.88352
+   ],
+   [
+    "Jaria Jhanjail",
+    90.64883,
+    25.00974
+   ],
+   [
+    "Mohanganj",
+    90.97244,
+    24.87016
+   ],
+   [
+    "Krishnapur",
+    91.22335,
+    24.69149
+   ],
+   [
+    "Muslimpur",
+    91.20154,
+    24.67542
+   ],
+   [
+    "Ballabhpur",
+    91.14314,
+    24.66957
+   ],
+   [
+    "Muradpur",
+    91.19983,
+    24.64741
+   ]
+  ]
+ },
+ "Nilphamari": {
+  "records": 0,
+  "places": [
+   [
+    "Nilphamari",
+    88.84667,
+    25.94167
+   ],
+   [
+    "Pachar Hat",
+    88.94775,
+    26.1126
+   ],
+   [
+    "Dugdugi Hat",
+    88.97659,
+    26.06206
+   ],
+   [
+    "Shiber Hat",
+    88.93969,
+    25.74631
+   ],
+   [
+    "Bahur Hat",
+    88.92494,
+    26.14938
+   ],
+   [
+    "Azar Hat",
+    88.98853,
+    26.00313
+   ],
+   [
+    "Dhayabari Hat",
+    88.90747,
+    26.03145
+   ]
+  ]
+ },
+ "Noakhali": {
+  "records": 35,
+  "places": [
+   [
+    "Maijdi",
+    91.1,
+    22.86667
+   ],
+   [
+    "Gomatali",
+    90.9535,
+    22.99015
+   ],
+   [
+    "Amarpur",
+    90.98199,
+    22.99898
+   ],
+   [
+    "Uttar Larpur",
+    91.21667,
+    22.95
+   ],
+   [
+    "Alampur",
+    91.06667,
+    22.88333
+   ],
+   [
+    "Sonapur",
+    91.08111,
+    22.9475
+   ],
+   [
+    "Rajapur",
+    91.15,
+    22.98333
+   ]
+  ]
+ },
+ "Pabna": {
+  "records": 14,
+  "places": [
+   [
+    "Pabna",
+    89.2372,
+    24.00644
+   ],
+   [
+    "Paksey Railway Station",
+    89.04091,
+    24.07076
+   ],
+   [
+    "Saratnagar Railroad Station",
+    89.40472,
+    24.22151
+   ],
+   [
+    "Ishurdi Railway Station",
+    89.06266,
+    24.13047
+   ],
+   [
+    "Satbaria Bazar",
+    89.44113,
+    23.88769
+   ],
+   [
+    "Bhangura",
+    89.36667,
+    24.21667
+   ],
+   [
+    "Bera",
+    89.63262,
+    24.07821
+   ]
+  ]
+ },
+ "Panchagarh": {
+  "records": 0,
+  "places": [
+   [
+    "Panchagarh",
+    88.55777,
+    26.33338
+   ],
+   [
+    "Jagannath Hat",
+    88.73946,
+    26.05309
+   ],
+   [
+    "Patsirl",
+    88.43231,
+    26.26752
+   ],
+   [
+    "Haribhasa Hat",
+    88.6474,
+    26.38038
+   ],
+   [
+    "Dangapara Hat",
+    88.47306,
+    26.26934
+   ],
+   [
+    "Shantir Hat",
+    88.71502,
+    26.12629
+   ],
+   [
+    "Naya Hat",
+    88.51348,
+    26.24201
+   ]
+  ]
+ },
+ "Patuakhali": {
+  "records": 15,
+  "places": [
+   [
+    "Patuakhali",
+    90.3458,
+    22.36833
+   ],
+   [
+    "Kapria Kacharir Hat",
+    90.55112,
+    22.26638
+   ],
+   [
+    "Gazir Hat",
+    90.1596,
+    22.30454
+   ],
+   [
+    "Nazirpur Hat",
+    90.57796,
+    22.43011
+   ],
+   [
+    "Uttar Char Lakshmi",
+    90.55137,
+    21.94714
+   ],
+   [
+    "East Hetalia",
+    90.3122,
+    22.34187
+   ],
+   [
+    "Kewabania",
+    90.26038,
+    22.27485
+   ]
+  ]
+ },
+ "Pirojpur": {
+  "records": 12,
+  "places": [
+   [
+    "Pirojpur",
+    89.97521,
+    22.57965
+   ],
+   [
+    "Jamadderer Hat",
+    89.89045,
+    22.40596
+   ],
+   [
+    "Rajapur Bazar",
+    89.90645,
+    22.27991
+   ],
+   [
+    "Bhandaria",
+    90.06273,
+    22.48898
+   ],
+   [
+    "Mathba",
+    89.95883,
+    22.28616
+   ],
+   [
+    "Hatalia",
+    89.99351,
+    22.46839
+   ],
+   [
+    "Indurkani",
+    89.96869,
+    22.4875
+   ]
+  ]
+ },
+ "Rajbari": {
+  "records": 0,
+  "places": [
+   [
+    "Thakur Naopara",
+    89.52491,
+    23.72554
+   ],
+   [
+    "Dadsi",
+    89.68333,
+    23.76667
+   ],
+   [
+    "Belgachi",
+    89.55,
+    23.78333
+   ],
+   [
+    "Naliagram",
+    89.6137,
+    23.6
+   ],
+   [
+    "Pachuria",
+    89.71286,
+    23.74677
+   ],
+   [
+    "Dogachi",
+    89.52244,
+    23.77107
+   ],
+   [
+    "Atdapunia",
+    89.60529,
+    23.68925
+   ]
+  ]
+ },
+ "Rajshahi": {
+  "records": 9,
+  "places": [
+   [
+    "Rajshahi",
+    88.60114,
+    24.374
+   ],
+   [
+    "Kakuphat Railway Station",
+    88.47095,
+    24.50837
+   ],
+   [
+    "Godagari",
+    88.33333,
+    24.45
+   ],
+   [
+    "Lalitnagar Railway Station",
+    88.43555,
+    24.56359
+   ],
+   [
+    "Arani Railway Station",
+    88.88059,
+    24.29129
+   ],
+   [
+    "Digram",
+    88.38333,
+    24.55
+   ],
+   [
+    "Sardah Road",
+    88.75208,
+    24.33614
+   ]
+  ]
+ },
+ "Rangamati": {
+  "records": 0,
+  "places": [
+   [
+    "Karnaphuli",
+    92.23472,
+    22.69056
+   ],
+   [
+    "Rangamati",
+    92.19186,
+    22.64317
+   ],
+   [
+    "Hatinghatchara",
+    92.12745,
+    22.86811
+   ],
+   [
+    "Hatoipara",
+    91.96182,
+    22.57678
+   ],
+   [
+    "Lungipara",
+    92.00156,
+    22.50896
+   ],
+   [
+    "Chakshkarbaripara",
+    92.31701,
+    23.46926
+   ],
+   [
+    "Bara Darjiapara",
+    91.99452,
+    22.71265
+   ]
+  ]
+ },
+ "Rangpur": {
+  "records": 17,
+  "places": [
+   [
+    "Rangpur",
+    89.25166,
+    25.74664
+   ],
+   [
+    "Madhupur Hat",
+    89.44268,
+    25.74095
+   ],
+   [
+    "Salbarihat",
+    88.97626,
+    25.71205
+   ],
+   [
+    "Sherudangar Hat",
+    89.35071,
+    25.55799
+   ],
+   [
+    "Shiber Hat",
+    89.01997,
+    25.62638
+   ],
+   [
+    "Molang Hat",
+    89.23848,
+    25.62724
+   ],
+   [
+    "Mirbag",
+    89.35223,
+    25.76505
+   ]
+  ]
+ },
+ "Satkhira": {
+  "records": 5,
+  "places": [
+   [
+    "Satkhira",
+    89.07185,
+    22.70817
+   ],
+   [
+    "Bharasimla Bazar",
+    89.01235,
+    22.48217
+   ],
+   [
+    "Baliarpur",
+    88.99218,
+    22.88908
+   ],
+   [
+    "Gautamkati",
+    89.2488,
+    22.68003
+   ],
+   [
+    "Hajipur",
+    89.03132,
+    22.33792
+   ],
+   [
+    "Komarpur",
+    88.95999,
+    22.62033
+   ],
+   [
+    "Khorda",
+    89.08663,
+    22.92435
+   ]
+  ]
+ },
+ "Shariatpur": {
+  "records": 0,
+  "places": [
+   [
+    "Palang",
+    90.35076,
+    23.21824
+   ],
+   [
+    "Lakarta",
+    90.41054,
+    23.197
+   ],
+   [
+    "Khoratala",
+    90.27582,
+    23.30835
+   ],
+   [
+    "Gazipur",
+    90.25936,
+    23.28083
+   ],
+   [
+    "Gobinda Mangal",
+    90.42691,
+    23.2299
+   ],
+   [
+    "Saulpara",
+    90.32412,
+    23.28394
+   ],
+   [
+    "Rajabari",
+    90.46667,
+    23.38333
+   ]
+  ]
+ },
+ "Sherpur": {
+  "records": 8,
+  "places": [
+   [
+    "Sherpur",
+    90.01751,
+    25.01881
+   ],
+   [
+    "Alaha Bazar",
+    90.00258,
+    25.0511
+   ],
+   [
+    "Bogar Char",
+    89.9656,
+    25.05433
+   ],
+   [
+    "Nutgosh Bazar",
+    90.06293,
+    25.07595
+   ],
+   [
+    "Kamarer Char Bazar",
+    89.92625,
+    25.01788
+   ],
+   [
+    "Nafzara Bazar",
+    90.11817,
+    25.11367
+   ],
+   [
+    "Gopalkhila Bazar",
+    90.02251,
+    25.10646
+   ]
+  ]
+ },
+ "Sirajganj": {
+  "records": 5,
+  "places": [
+   [
+    "Sirajganj",
+    89.70802,
+    24.45771
+   ],
+   [
+    "Sirajganj Bahirgola",
+    89.7,
+    24.5
+   ],
+   [
+    "Ullapara Railroad Station",
+    89.57242,
+    24.29071
+   ],
+   [
+    "Sirajganj Ghat",
+    89.73333,
+    24.5
+   ],
+   [
+    "Salap Railroad Station",
+    89.61198,
+    24.31528
+   ],
+   [
+    "Lahiri Mohanpur Railroad Station",
+    89.49955,
+    24.26064
+   ],
+   [
+    "Shahzadpur",
+    89.5988,
+    24.17687
+   ]
+  ]
+ },
+ "Sunamganj": {
+  "records": 0,
+  "places": [
+   [
+    "Sunamganj",
+    91.40243,
+    25.06889
+   ],
+   [
+    "Jahedpur",
+    91.65,
+    24.83333
+   ],
+   [
+    "Sitaharan",
+    91.42422,
+    24.80166
+   ],
+   [
+    "Baketala",
+    91.02954,
+    25.17861
+   ],
+   [
+    "Pathariya",
+    91.34833,
+    24.87217
+   ],
+   [
+    "Manoharpur",
+    91.46473,
+    25.03709
+   ],
+   [
+    "Bakharpur",
+    91.05481,
+    25.00405
+   ]
+  ]
+ },
+ "Sylhet": {
+  "records": 11,
+  "places": [
+   [
+    "Sylhet",
+    91.87198,
+    24.89904
+   ],
+   [
+    "Maligram",
+    92.18333,
+    24.83333
+   ],
+   [
+    "Panichara",
+    92.03333,
+    24.95
+   ],
+   [
+    "Bala",
+    92.41667,
+    24.96667
+   ],
+   [
+    "Fatehganj",
+    92.03333,
+    24.88333
+   ],
+   [
+    "Sahidpur",
+    91.67495,
+    24.72336
+   ],
+   [
+    "Alapur",
+    91.83082,
+    24.76148
+   ]
+  ]
+ },
+ "Tangail": {
+  "records": 17,
+  "places": [
+   [
+    "Nagarpur",
+    89.87696,
+    24.05783
+   ],
+   [
+    "Tangail",
+    89.91655,
+    24.24984
+   ],
+   [
+    "Mirzapur",
+    90.09841,
+    24.10287
+   ],
+   [
+    "Sakhipur",
+    90.16943,
+    24.31988
+   ],
+   [
+    "Rajafair",
+    90.03333,
+    24.4
+   ],
+   [
+    "Maminpur",
+    90.00504,
+    24.68749
+   ],
+   [
+    "Kachua",
+    90.19368,
+    24.3425
+   ]
+  ]
+ },
+ "Thakurgaon": {
+  "records": 0,
+  "places": [
+   [
+    "Thakurgaon",
+    88.46989,
+    26.03097
+   ],
+   [
+    "Bairagir Hat",
+    88.51173,
+    26.14931
+   ],
+   [
+    "Bhanagonj Bazar",
+    88.43751,
+    25.89481
+   ],
+   [
+    "Dhangir Hat",
+    88.34383,
+    26.09781
+   ],
+   [
+    "Dahasua Hat",
+    88.26654,
+    26.07212
+   ],
+   [
+    "Dholar Hat",
+    88.42575,
+    26.12799
+   ],
+   [
+    "Mahalia Hat",
+    88.3915,
+    26.13137
+   ]
+  ]
+ }
+}

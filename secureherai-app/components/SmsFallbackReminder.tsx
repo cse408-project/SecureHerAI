@@ -28,7 +28,7 @@ export default function SmsFallbackReminder({ owner }: { owner?: string }) {
     <Text style={styles.heading}>Set up automatic SOS texts</Text>
     <Text style={styles.body}>Let this phone text trusted contacts automatically from your default SIM. Carrier charges may apply.</Text>
     <View style={styles.row}>
-      <Action title="Set up SMS" icon="sms" onPress={() => router.push("/(tabs)/settings")} />
+      <Action title="Set up SMS" icon="sms" onPress={() => router.push({ pathname: "/(tabs)/settings", params: { edit: "delivery" } })} />
       <Action title="Later" onPress={() => {
         setShow(false);
         void SecureStore.setItemAsync(key, String(Date.now() + 24 * 60 * 60 * 1000)).catch(() => {});

@@ -14,7 +14,21 @@ import java.util.UUID;
 @Entity
 @Table(name = "users")
 public class User implements UserDetails {
+    @Column(nullable = false)
+    private boolean generated;
+
+    public boolean isGenerated() { return generated; }
+
     
+    @lombok.Getter @lombok.Setter
+    private String occupation;
+    @lombok.Getter @lombok.Setter
+    private String workAddress;
+    @lombok.Getter @lombok.Setter
+    private Double workLatitude;
+    @lombok.Getter @lombok.Setter
+    private Double workLongitude;
+
     @Id
     @GeneratedValue
     private UUID id;

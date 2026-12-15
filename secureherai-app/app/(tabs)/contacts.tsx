@@ -1,7 +1,7 @@
 import { demo } from "../../services/demo";
 import { useCallback, useState } from "react";
 import { Linking, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import { Action, EmptyState, Field, IconTile, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../../components/SafetyUI";
 import { useAlert } from "../../context/AlertContext";
@@ -21,6 +21,7 @@ const blank = { contactId: "", name: "", phone: "", email: "", relationship: "",
 
 export default function Contacts() {
   const desktop = useDesktopWeb();
+  const { fromSetup } = useLocalSearchParams<{ fromSetup?: string }>();
   const { user } = useAuth();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [draft, setDraft] = useState<Contact | null>(null);
@@ -77,6 +78,12 @@ export default function Contacts() {
   return <SafetyScreen>
     <PageTitle title="Trusted contacts" description="Choose who can receive SOS emails and texts."
       action={!draft ? <Action title="Add contact" icon="person-add" primary onPress={() => setDraft(blank)} /> : undefined} />
+    {fromSetup === "1" && !draft && <View style={styles.row}>
+      <Action title="Back to setup" icon="arrow-back" onPress={() => {
+        router.setParams({ fromSetup: undefined });
+        router.navigate("/(tabs)");
+      }} />
+    </View>}
     {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
     {notice ? <Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text> : null}
     <View style={{ flexDirection: desktop ? "row-reverse" : "column", alignItems: desktop ? "flex-start" : "stretch", gap: 16 }}>

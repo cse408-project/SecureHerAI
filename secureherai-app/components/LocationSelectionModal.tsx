@@ -54,8 +54,9 @@ function LocationPicker({ initialLocation, onClose, onLocationSelect, title = "C
     <PageTitle title={title} />
     <Panel>
       {enableSearch && <PlaceSearch placeholder={searchPlaceholder} onSelect={(place) =>
-        setLocation({ ...place, address: place.label, name: place.label.split(",")[0] })} />}
-      <Text style={styles.body}>Tap the map or choose a search result.</Text>
+        setLocation(place.coordinateOnly ? { latitude: place.latitude, longitude: place.longitude }
+          : { ...place, address: place.label, name: place.label.split(",")[0] })} />}
+      <Text style={styles.body}>{enableSearch ? "Tap the map, search a place or paste latitude, longitude." : "Tap the map to choose a location."}</Text>
       <View style={{ height: 320, borderRadius: 14, overflow: "hidden" }}>
         <SafetyMap center={coordinate}
           onPick={([longitude, latitude]) => setLocation({ longitude, latitude })}

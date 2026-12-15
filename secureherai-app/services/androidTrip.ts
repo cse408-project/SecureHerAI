@@ -6,7 +6,7 @@ import * as TaskManager from "expo-task-manager";
 import * as SecureStore from "expo-secure-store";
 import api from "./api";
 import { rememberDeviceLocation } from "./deviceLocation";
-import { activityLabels, checkArea, coarseFix, shouldNotify, type TripCheck } from "./tripActivity";
+import { activityLabel, checkArea, coarseFix, shouldNotify, type TripCheck } from "./tripActivity";
 
 const task = "secureher-trip-location";
 const storageKey = "secureher.trip";
@@ -141,7 +141,7 @@ async function notifyTrip(trip: TripSession, alert: boolean, paused: boolean) {
     identifier: notificationId,
     content: {
       title: paused ? "SecureHerAI trip paused" :
-        trip.level === "UNKNOWN" ? "SecureHerAI trip active" : activityLabels[trip.level],
+        trip.level === "UNKNOWN" ? "SecureHerAI trip active" : activityLabel(trip.level, trip.generated),
       body: `Public reports from the past 90 days. Trip ends at ${new Date(trip.endsAt).toLocaleTimeString()}.`,
       sticky: true,
       autoDismiss: false,
@@ -153,7 +153,7 @@ async function notifyTrip(trip: TripSession, alert: boolean, paused: boolean) {
   if (alert && !paused) {
     await Notifications.scheduleNotificationAsync({
       identifier: warningId,
-      content: { title: activityLabels[trip.level], body: "Based on nearby public reports from the past 90 days.",
+      content: { title: activityLabel(trip.level, trip.generated), body: "Based on nearby public reports from the past 90 days.",
         categoryIdentifier: category, data: { tripId: trip.id, tripWarning: true } },
       trigger: { channelId: warningChannel },
     });
@@ -161,7 +161,7 @@ async function notifyTrip(trip: TripSession, alert: boolean, paused: boolean) {
 }
 
 export function unsetTripLocation(trip: TripSession): TripSession {
-  return { ...trip, level: "UNKNOWN", lastUpdate: undefined, pendingLevel: undefined, pendingSince: undefined,
+  return { ...trip, level: "UNKNOWN", generated: false, lastUpdate: undefined, pendingLevel: undefined, pendingSince: undefined,
     presence: undefined, lastPresence: undefined, locationPaused: true };
 }
 
@@ -176,7 +176,7 @@ export async function sampleTrip(trip: TripSession, location: Location.LocationO
       // The previous coarse presence expires if connectivity is lost.
     }
   }
-  const status = await checkArea(trip, location).catch(() => ({ ...trip, level: "UNKNOWN" as const,
+  const status = await checkArea(trip, location).catch(() => ({ ...trip, level: "UNKNOWN" as const, generated: false,
     lastUpdate: Math.max(trip.lastUpdate ?? 0, location.timestamp), pendingLevel: undefined, pendingSince: undefined }));
   const alert = shouldNotify(trip, status);
   return { next: { ...trip, ...status, lastPresence, locationPaused: fix ? false : trip.locationPaused,
@@ -202,7 +202,7 @@ if (Platform.OS === "android" && !TaskManager.isTaskDefined(task)) {
     rememberDeviceLocation(point);
     const { next, alert } = await sampleTrip(trip, point);
     const saved = await updateAndroidTrip(trip.id, stored => applyTripSample(stored, trip, next));
-    if (saved && (saved.level !== trip.level || !trip.lastUpdate && saved.lastUpdate)) {
+    if (saved && (saved.level !== trip.level || saved.generated !== trip.generated || !trip.lastUpdate && saved.lastUpdate)) {
       await showAndroidTrip(trip.id, alert && saved.level === next.level).catch(() => {});
     }
   });

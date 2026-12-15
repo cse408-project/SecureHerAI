@@ -7,6 +7,8 @@ import com.secureherai.secureherai_api.service.LocalDocumentOcr;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -46,10 +48,31 @@ public class EmergencyProfileController {
     public Map<String, Object> setup(Principal principal) {
         return db.queryForMap("""
                 select p.home_id as "homeId", f.place_name as "homeName", p.reviewed_at is not null as reviewed,
-                    exists(select 1 from trusted_contacts where user_id=u.id and trim(phone) <> '') as "hasContact"
-                from users u left join emergency_profile p on p.user_id=u.id
+                    u.is_verified as "emailVerified", coalesce(trim(u.phone),'') <> '' as "hasPhone",
+                    coalesce(s.setup_step,1) as step, coalesce(s.voice_phrase_set,false) as "voiceConfigured",
+                    coalesce(s.push_notifications,false) as "pushEnabled", coalesce(s.sms_alerts,false) as "textsEnabled",
+                    exists(select 1 from trusted_contacts where user_id=u.id and trim(phone) <> '') as "hasContact",
+                    exists(select 1 from trusted_contacts where user_id=u.id and sms_enabled and
+                        regexp_replace(phone,'[[:space:]()-]','','g') ~ '^([+]?88)?01[3-9][0-9]{8}$') as "hasTextRecipient"
+                from users u left join settings s on s.user_id=u.id
+                left join emergency_profile p on p.user_id=u.id
                 left join favorite_places f on f.id=p.home_id and f.user_id=u.id where u.id=?
                 """, UUID.fromString(principal.getName()));
+    }
+
+    public record Progress(@NotNull @Min(0) @Max(3) Integer step) {}
+
+    @PutMapping("/user/safety-setup")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void progress(Principal principal, @Valid @RequestBody Progress change) {
+        int saved = db.update("""
+                insert into settings (id, user_id, email_alerts, sms_alerts, push_notifications, sos_keyword,
+                                      setup_step, created_at, updated_at)
+                select gen_random_uuid(), id, coalesce(email_alerts,true), coalesce(sms_alerts,true),
+                       coalesce(push_notifications,true), 'help', ?, now(), now() from users where id=?
+                on conflict (user_id) do update set setup_step=excluded.setup_step, updated_at=now()
+                """, change.step(), UUID.fromString(principal.getName()));
+        if (saved == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account unavailable.");
     }
 
     @PutMapping("/user/safety-setup/home")

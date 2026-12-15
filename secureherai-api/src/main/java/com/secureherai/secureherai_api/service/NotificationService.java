@@ -113,14 +113,20 @@ public class NotificationService {
         List<TrustedContact> trustedContacts = trustedContactRepository.findByUserId(alert.getUserId());
         sms.queue(alert, trustedContacts);
 
+        var type = Notification.NotificationType.EMERGENCY_TRUSTED_CONTACT;
+        var notified = notificationRepository.findByAlertIdAndType(alert.getId(), type).stream()
+                .map(Notification::getUserId).collect(Collectors.toSet());
         for (TrustedContact contact : trustedContacts) {
-            // Send email directly to trusted contact if email is available
-            // Trusted contacts are external people, not app users, so we don't create
-            // in-app notifications
-            if (contact.getEmail() != null && !contact.getEmail().isEmpty()) {
-                delivery.queueEmail(alert, contact);
-            }
-
+            if (contact.getEmail() == null || contact.getEmail().isBlank()) continue;
+            delivery.queueEmail(alert, contact);
+            userRepository.findByEmail(contact.getEmail().strip().toLowerCase(java.util.Locale.ROOT))
+                    .filter(user -> user.isEnabled() && Boolean.TRUE.equals(user.getIsVerified()))
+                    .filter(user -> !user.getId().equals(alert.getUserId()) && notified.add(user.getId()))
+                    .ifPresent(user -> createNotificationWithTTL(user.getId(), type,
+                            Notification.NotificationChannel.IN_APP,
+                            alert.isGenerated() ? "Generated SOS" : "Trusted contact SOS",
+                            "Someone who listed you as a trusted contact sent an SOS.",
+                            Map.of(), 15, alert.getId(), 0));
         }
     }
 

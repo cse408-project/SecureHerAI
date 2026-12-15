@@ -14,8 +14,8 @@ class AreaActivityServiceTest {
     @Test
     void repeatedMapLoadsReuseOnlyScoredZones() {
         var db = mock(JdbcTemplate.class);
-        var known = new AreaActivityService.Activity(2370, 9041, "YELLOW", 4.0);
-        var unknown = new AreaActivityService.Activity(2371, 9041, "UNKNOWN", null);
+        var known = new AreaActivityService.Activity(2370, 9041, "YELLOW", 4.0, false);
+        var unknown = new AreaActivityService.Activity(2371, 9041, "UNKNOWN", null, false);
         when(db.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<AreaActivityService.Activity>>any(),
                 any(Object[].class))).thenReturn(List.of(known, unknown));
         var service = new AreaActivityService(db);

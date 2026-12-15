@@ -32,7 +32,7 @@ public class GeminiFixtureBenchmark {
     private static final class QuotaExhausted extends IOException {}
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 2 || !List.of("speech", "documents", "probe").contains(args[0])) {
+        if (args.length == 0 || !args[0].equals("probe") && (args.length != 2 || !List.of("speech", "documents").contains(args[0]))) {
             throw new IllegalArgumentException("Pass speech or documents and the synthetic fixture manifest.");
         }
         try (var context = new SpringApplicationBuilder(GeminiFixtureBenchmark.class)
@@ -41,30 +41,13 @@ public class GeminiFixtureBenchmark {
             String apiKey = context.getEnvironment().getProperty("GEMINI_API_KEY", "");
             if (apiKey.isBlank()) throw new IllegalStateException("GEMINI_API_KEY is unavailable in the backend environment.");
             if (args[0].equals("probe")) {
-                var image = new java.awt.image.BufferedImage(900,500,java.awt.image.BufferedImage.TYPE_INT_RGB);
-                var g = image.createGraphics();
-                g.setColor(java.awt.Color.WHITE);
-                g.fillRect(0,0,900,500);
-                g.setColor(java.awt.Color.BLACK);
-                g.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,34));
-                g.drawString("Bangladesh National ID - SYNTHETIC SAMPLE",30,80);
-                g.drawString("Name: Fixture Person",30,170);
-                g.drawString("Date of Birth: 26 Mar 1998",30,240);
-                g.drawString("NID: 1234567890",30,320);
-                g.dispose();
-                var png = new java.io.ByteArrayOutputStream();
-                javax.imageio.ImageIO.write(image,"png",png);
-                for (String model : List.of(NidScanner.CHEAPEST,NidScanner.ALTERNATIVE)) {
-                    try {
-                        var result=new NidScanner(apiKey,model,false,0).extract(png.toByteArray(),"image/png",false);
-                        boolean matched=result.nid().equals("1234567890") && result.name().equalsIgnoreCase("Fixture Person")
-                                && result.dateOfBirth().equals("1998-03-26");
-                        System.out.println(model+" synthetic fields matched: "+matched);
-                        if (matched) break;
-                    } catch (IOException failure) {
-                        System.out.println(model+" "+(String.valueOf(failure.getMessage()).matches("Gemini HTTP [0-9]+") ?
-                                failure.getMessage() : failure.getClass().getSimpleName()));
-                    }
+                var env = context.getEnvironment();
+                String configured = env.getProperty("GEMINI_DOCUMENT_MODEL", NidScanner.ALTERNATIVE);
+                var scanner = new NidScanner(apiKey, configured,
+                        env.getProperty("GEMINI_DOCUMENT_DAILY_LIMIT",Integer.class,50));
+                System.out.println("Document comparison enabled: "+scanner.enabled());
+                for (var sample : DocumentSample.values()) {
+                    System.out.println(configured+" "+sample+" sample: "+scanner.testSample(sample));
                 }
                 return;
             }

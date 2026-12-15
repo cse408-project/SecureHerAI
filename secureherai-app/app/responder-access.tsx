@@ -1,3 +1,5 @@
+import WorkplaceFields, { WorkPin, hasWorkPoint, serviceFor, services as categories, type Workplace } from "../components/Workplace";
+import GeneratedFlag from "../components/GeneratedFlag";
 import { FieldResults, type Fields } from "../components/Verification";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
@@ -9,14 +11,13 @@ import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 import { mediaForm } from "../services/media";
 
-const categories = { POLICE: "Police", MEDICAL: "Medical", FIRE: "Fire service", SECURITY: "Security", OTHER: "Other" } as const;
 type Category = keyof typeof categories;
-type Application = {
+type Application = Workplace & {
   userId: string; responderType: Category; badgeNumber: string; branchName: string; address: string;
   status: "PENDING" | "APPROVED" | "DECLINED" | "CHANGES_NEEDED" | "REVOKED"; submittedAt: string; reviewNote?: string;
 };
-type ReviewItem = { fullName: string; email: string; application: Application; documentVersion?: string };
-type ActiveResponder = { userId: string; fullName: string; responderType: Category; badgeNumber: string; branchName?: string; accessVersion: number };
+type ReviewItem = { generated?: boolean; fullName: string; email: string; application: Application; documentVersion?: string };
+type ActiveResponder = { generated?: boolean; userId: string; fullName: string; responderType: Category; badgeNumber: string; branchName?: string; accessVersion: number };
 type Review = { item: ReviewItem; decision: "APPROVED" | "DECLINED" | "CHANGES_NEEDED" }
   | { item: ActiveResponder; decision: "REVOKED" };
 const reviewTitle = {
@@ -36,21 +37,25 @@ type SupportingDocument = { id: string; uploadedAt: string; expiresAt: string };
 export default function ResponderAccess() {
   const { user } = useAuth();
   const desktop = useDesktopWeb();
-  const { view } = useLocalSearchParams<{view?:string}>();
+  const { view, applicant } = useLocalSearchParams<{view?:string; applicant?:string}>();
+  const [staffLimit, setStaffLimit] = useState(12);
   const [staffOnly,setStaffOnly] = useState(view === "active");
   const admin = user?.role === "ADMIN";
   const responder = user?.role === "RESPONDER";
+  const [editing, setEditing] = useState(false);
   const [application, setApplication] = useState<Application>();
   const [cloudScan, setCloudScan] = useState(false);
   const [cloud, setCloud] = useState(false);
   const [document, setDocument] = useState<SupportingDocument>();
   const [viewDocument, setViewDocument] = useState<string>();
+  const [nextPage, setNextPage] = useState<number>();
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [active, setActive] = useState<ActiveResponder[]>([]);
   const [category, setCategory] = useState<Category>();
   const [badgeNumber, setBadgeNumber] = useState("");
   const [branchName, setBranchName] = useState("");
-  const [address, setAddress] = useState("");
+  const [workplace, setWorkplace] = useState<Workplace>({});
+  const address = workplace.workAddress ?? "";
   const [review, setReview] = useState<Review>();
   const [note, setNote] = useState("");
   const [detailsConfirmed, setDetailsConfirmed] = useState(false);
@@ -63,14 +68,16 @@ export default function ResponderAccess() {
     setError("");
     try {
       if (admin) {
-        const [pending, responders] = await Promise.all([
-          api.request<ReviewItem[]>("/admin/responder-applications"),
-          api.request<ActiveResponder[]>("/admin/responder-access"),
-        ]);
-        setItems(pending);
-        setActive(responders);
+        if (staffOnly) {
+          setActive(await api.request<ActiveResponder[]>("/admin/responder-access"));
+        } else {
+          const pending = await api.request<ReviewItem[]>("/admin/responder-applications" +
+            (applicant ? "?applicant=" + encodeURIComponent(applicant) : ""));
+          setItems(pending);
+          setNextPage(pending.length === 50 ? 1 : undefined);
+        }
       }
-      else if (!responder) {
+      else {
         setCloud(false);
         void api.request<{cloudScan: boolean}>("/user/document-processing").then(result => setCloudScan(result.cloudScan))
           .catch(() => setCloudScan(false));
@@ -78,13 +85,21 @@ export default function ResponderAccess() {
           api.request<Application | undefined>("/responder-application"),
           api.request<SupportingDocument | undefined>("/responder-application/document"),
         ]);
+        setEditing(false);
         setApplication(result);
         setDocument(uploaded);
-        if (result && ["DECLINED", "CHANGES_NEEDED", "REVOKED"].includes(result.status)) {
+        if (result) {
           setCategory(result.responderType);
           setBadgeNumber(result.badgeNumber);
           setBranchName(result.branchName);
-          setAddress(result.address);
+          setWorkplace({ workAddress: result.address, workLatitude: result.workLatitude, workLongitude: result.workLongitude });
+        } else {
+          const current = user?.responderInfo;
+          setCategory(current?.responderType ?? user?.suggestedService ?? serviceFor(user?.occupation));
+          setBadgeNumber(current?.badgeNumber ?? "");
+          setBranchName(current?.branchName ?? "");
+          setWorkplace({ workAddress: current?.address ?? user?.workAddress, workLatitude: current?.workLatitude ?? user?.workLatitude,
+            workLongitude: current?.workLongitude ?? user?.workLongitude });
         }
       }
     } catch (cause) {
@@ -92,12 +107,25 @@ export default function ResponderAccess() {
     } finally {
       setLoading(false);
     }
-  }, [admin, responder]);
+  }, [admin, user, staffOnly, applicant]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const [fields, setFields] = useState<Fields>();
   const [checking, setChecking] = useState(false);
+
+  async function loadMore() {
+    if (!nextPage || busy || loading) return;
+    setBusy(true);
+    try {
+      const extra = await api.request<ReviewItem[]>("/admin/responder-applications?page=" + nextPage);
+      setItems(previous => [...previous, ...extra.filter(row =>
+        !previous.some(item => item.application.userId === row.application.userId))]);
+      setNextPage(extra.length === 50 ? nextPage + 1 : undefined);
+    } catch {
+      setError("Could not load more applications. Try again.");
+    } finally { setBusy(false); }
+  }
 
   function openReview(choice: Review) {
     setFields(undefined);
@@ -116,13 +144,16 @@ export default function ResponderAccess() {
   }
 
   async function submit() {
-    if (busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim()) return;
+    if (busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim() || !hasWorkPoint(workplace)) return;
     setBusy(true);
     setError("");
     try {
       setApplication(await api.request<Application>("/responder-application", {
-        method: "POST", body: JSON.stringify({ responderType: category, badgeNumber: badgeNumber.trim(), branchName: branchName.trim(), address: address.trim() }),
+        method: "POST", body: JSON.stringify({ responderType: category, badgeNumber: badgeNumber.trim(), branchName: branchName.trim(), address: address.trim(),
+          workLatitude: workplace.workLatitude, workLongitude: workplace.workLongitude,
+          editingSubmission: editing ? application?.submittedAt : undefined }),
       }));
+      setEditing(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not submit the application.");
     } finally {
@@ -142,7 +173,7 @@ export default function ResponderAccess() {
       } else {
         await api.request(`/admin/responder-applications/${review.item.application.userId}`, {
           method: "PUT", body: JSON.stringify({ decision: review.decision, note: note.trim() || undefined,
-            documentVersion: review.item.documentVersion, reviewedName: review.item.fullName, detailsConfirmed }),
+            submittedAt: review.item.application.submittedAt, documentVersion: review.item.documentVersion, reviewedName: review.item.fullName, detailsConfirmed }),
         });
       }
       setReview(undefined);
@@ -189,14 +220,14 @@ export default function ResponderAccess() {
   }
 
   return <SafetyScreen>
-    <PageTitle title={admin ? staffOnly ? "Manage responders" : "Responder applications" : "Responder access"}
-      description={admin ? "Review staff credentials from email-confirmed accounts." : "Apply to receive and respond to SOS invitations."}
+    <PageTitle title={admin ? staffOnly ? "Manage responders" : "Responder applications" : responder ? "Responder details" : "Responder access"}
+      description={admin ? "Review staff credentials from email-confirmed accounts." : responder ? "Update your workplace and credentials. Approved details stay in use during review." : "Apply to receive and respond to SOS invitations."}
       action={<Action title={admin ? "Admin dashboard" : "Back to settings"} icon="arrow-back" onPress={() => router.dismissTo(admin ? "/admin" : "/(tabs)/settings")} />} />
     {error && !review ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
     {loading ? <Text style={styles.body} accessibilityLiveRegion="polite">Loading responder access...</Text> : null}
     {admin && !loading ? <>
       <View style={styles.row}>
-        <Action title="Applications" selected={!staffOnly} onPress={() => setStaffOnly(false)} />
+        <Action title={applicant ? "All applications" : "Applications"} selected={!staffOnly && !applicant} onPress={() => { if (applicant) router.setParams({applicant: undefined}); setStaffOnly(false); }} />
         <Action title="Approved responders" selected={staffOnly} onPress={() => setStaffOnly(true)} />
       </View>
       {!staffOnly && <>
@@ -205,10 +236,13 @@ export default function ResponderAccess() {
       {!items.length && !error ? <Panel><Text style={styles.body}>No pending applications.</Text></Panel> : null}
       {items.map((item) => <Panel key={item.application.userId}>
         <Text accessibilityRole="header" style={styles.heading}>{item.fullName}</Text>
+        {item.generated && <GeneratedFlag />}
         <Text style={styles.body}>{item.email}</Text>
         <Text style={styles.label}>{categories[item.application.responderType]} · {item.application.badgeNumber}</Text>
         <Text style={styles.body}>{item.application.branchName} · {item.application.address}</Text>
+        <WorkPin latitude={item.application.workLatitude} longitude={item.application.workLongitude} address={item.application.address} />
         <View style={styles.row}>
+          <Action title="View profile" icon="person" onPress={() => router.push({ pathname: "/directory", params: { id: item.application.userId } })} />
           {!!(item.documentVersion) && <Action title="View supporting document" icon="description" onPress={() => {
             setViewDocument(`/admin/responder-applications/${item.application.userId}/document`);
           }} />}
@@ -217,24 +251,30 @@ export default function ResponderAccess() {
           <Action title="Decline application" onPress={() => openReview({ item, decision: "DECLINED" })} />
         </View>
       </Panel>)}
+      {nextPage !== undefined && <Action title="Load more applications" disabled={busy || loading} onPress={() => void loadMore()} />}
       </>}
+      {staffOnly && <>
       <Text accessibilityRole="header" style={styles.heading}>Approved responders</Text>
       {!active.length && !error ? <Panel><Text style={styles.body}>No approved responders.</Text></Panel> : null}
-      {active.map(item => <Panel key={item.userId}>
+      {active.slice(0, staffLimit).map(item => <Panel key={item.userId}>
+        {item.generated && <GeneratedFlag />}
         <Text style={styles.heading}>{item.fullName}</Text>
         <Text style={styles.label}>{categories[item.responderType]} · {item.badgeNumber}</Text>
         {item.branchName ? <Text style={styles.body}>{item.branchName}</Text> : null}
         <View style={styles.row}>
+          <Action title="View profile" icon="person" onPress={() => router.push({ pathname: "/directory", params: { id: item.userId } })} />
           <Action title="Revoke access" icon="person-remove" onPress={() => openReview({ item, decision: "REVOKED" })} />
         </View>
       </Panel>)}
+      {active.length > staffLimit && <Action title="Show more responders" onPress={() => setStaffLimit(staffLimit + 12)} />}
+      </>}
     </> : null}
     {responder ? <Panel>
       <Text style={styles.heading}>Your responder access is active</Text>
-      <Text style={styles.body}>Choose Available in the responder inbox to receive new invitations.</Text>
+      {user?.responderInfo && <Text style={styles.body}>{categories[user.responderInfo.responderType]} · {user.responderInfo.badgeNumber} · {user.responderInfo.branchName} · {user.responderInfo.address}</Text>}
       <View style={styles.row}><Action title="Open responder inbox" primary onPress={() => router.push({ pathname: "/(tabs)/sos", params: { view: "response" } })} /></View>
     </Panel> : null}
-    {!admin && !responder && !loading && <View style={{ gap: 16, flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch" }}>
+    {!admin && !loading && <View style={{ gap: 16, flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch" }}>
     <Panel style={desktop && { flex: 1 }}>
       <Text style={styles.heading}>Supporting document</Text>
       <Text style={styles.body}>Upload a work badge or a letter from your organization showing your name, service, staff ID and branch.</Text>
@@ -253,15 +293,20 @@ export default function ResponderAccess() {
         </>}
       </View>
     </Panel>
-    {application?.status === "PENDING" ? <Panel style={desktop && { flex: 1.3 }}>
+    {application?.status === "PENDING" && !editing ? <Panel style={desktop && { flex: 1.3 }}>
       <Text accessibilityRole="header" style={styles.heading}>Application pending</Text>
       <Text style={styles.body}>{categories[application.responderType]} · {application.branchName}</Text>
-      <Text style={styles.body}>An administrator will verify your organization and badge. Sign in again after approval, then set your availability in the responder inbox.</Text>
-      <View style={styles.row}><Action title="Refresh status" icon="refresh" onPress={() => { void load(); }} /></View>
+      <Text style={styles.body}>{application.address}</Text>
+      <Text style={styles.body}>{responder ? "Your existing credentials stay active during review." : "Sign in again after approval, then set your availability in the responder inbox."}</Text>
+      <WorkPin latitude={application.workLatitude} longitude={application.workLongitude} address={application.address} />
+      <View style={styles.row}>
+        <Action title="Edit application" icon="edit" disabled={busy} onPress={() => setEditing(true)} />
+        <Action title="Refresh status" icon="refresh" disabled={busy} onPress={() => { void load(); }} />
+      </View>
     </Panel> : null}
-    {application?.status !== "PENDING" && application?.status !== "APPROVED" ? <Panel style={desktop && { flex: 1.3 }}>
+    {editing || (application?.status !== "PENDING" && (responder || application?.status !== "APPROVED")) ? <Panel style={desktop && { flex: 1.3 }}>
       <Text accessibilityRole="header" style={styles.heading}>{application?.status === "CHANGES_NEEDED" ? "Replace your supporting document" :
-        application ? "Apply again" : "Apply as a responder"}</Text>
+        editing ? "Edit application" : responder ? "Update responder details" : application ? "Apply again" : "Apply as a responder"}</Text>
       {application?.status === "DECLINED" ? <Text style={styles.body}>{application.reviewNote || "Your last application was declined."}</Text> : null}
       {application?.status === "CHANGES_NEEDED" ? <Text style={styles.body}>{application.reviewNote} Upload a new copy before resubmitting.</Text> : null}
       {application?.status === "REVOKED" ? <Text style={styles.body}>{application.reviewNote || "Your responder access was revoked."}</Text> : null}
@@ -270,9 +315,12 @@ export default function ResponderAccess() {
         selected={category === key} disabled={busy} onPress={() => setCategory(key)} />)}</View>
       <Field label="Badge or staff ID" value={badgeNumber} onChangeText={setBadgeNumber} autoCapitalize="characters" maxLength={80} editable={!busy} />
       <Field label="Station or branch" value={branchName} onChangeText={setBranchName} maxLength={120} editable={!busy} />
-      <Field label="Work address" value={address} onChangeText={setAddress} maxLength={255} editable={!busy} />
-      <View style={styles.row}><Action title={application?.status === "CHANGES_NEEDED" ? "Resubmit application" : "Submit application"} primary
-        disabled={busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim()} onPress={() => { void submit(); }} /></View>
+      <WorkplaceFields value={workplace} onChange={setWorkplace} busy={busy} />
+      <Text style={styles.body}>Choose the station or branch where you work. This pin stays separate from your live location.</Text>
+      <View style={styles.row}><Action title={editing ? "Save application changes" : application?.status === "CHANGES_NEEDED" ? "Resubmit application" : responder ? "Submit changes for review" : "Submit application"} primary
+        disabled={busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim() || !hasWorkPoint(workplace)} onPress={() => { void submit(); }} />
+        {editing && <Action title="Cancel" disabled={busy} onPress={() => void load()} />}
+      </View>
     </Panel> : null}
     </View>}
     <Dialog visible={Boolean(review)} onClose={() => { if (!busy) setReview(undefined); }}

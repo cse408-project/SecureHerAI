@@ -57,7 +57,7 @@ export default function DemoPanel({ children }: React.PropsWithChildren) {
     </Pressable>
     {(!user || open) && <ScrollView style={local.overlay} contentContainerStyle={local.content}>
       <View style={local.panel}>
-        <Text style={local.kicker}>SECUREHERAI   /   DHAKA</Text>
+        <Text style={local.kicker}>SECUREHERAI   /   BANGLADESH</Text>
         <Text style={local.title}>{user ? "Scenario controls" : "Choose a role"}</Text>
         <Text style={styles.body}>All incidents, routes and people are simulated. Calls and external delivery are disabled. Use sample files only.</Text>
         {!user ? <>
@@ -69,7 +69,7 @@ export default function DemoPanel({ children }: React.PropsWithChildren) {
           <Text style={styles.body}>Start as the student. Open Police in a second tab to accept an SOS, or Admin to review training credentials.</Text>
         </> : <>
           <Text style={styles.label}>{user.fullName} · Simulated GPS</Text>
-          <Text style={styles.body}>Start Going outside, then select a stop. The map uses the activity score calculated from the reports.</Text>
+          <Text style={styles.body}>Start Going outside, then select a stop. These stops demonstrate Dhaka. Select See all on the safety map to explore all 64 districts.</Text>
           <View style={styles.row}>
             {stops.map((name,index) => <Action key={name} selected={index===stop} title={name}
               onPress={() => { moveTo(index); setStop(index); setOpen(false); }} />)}

@@ -191,9 +191,19 @@ Other limitations include:
 - No verified locked-screen voice activation.
 - Android Assistant currently opens the emergency interface for confirmation.
 
-This is the area I would prioritize for your research project.
+#### Fixture checks on 15 December 2026
+
+| Test | Result |
+|---|---|
+| Gemini 3.5 Transcribe | Matched a synthetic “help me” in 1.24 seconds and rejected one unrelated sentence in 0.76 seconds. These timings exclude alert creation and delivery. |
+| Local Whisper small on CPU | Matched one English phrase at its original level and two quieter copies at −18 and −30 dB. Missed all four recorded Bangla targets and two quieter copies, including a repeat with language hints. |
+| Negative examples for local Whisper | No matches in nine trials, including repeated audio at different levels. |
+
+Reducing volume preserves the original speech sounds. Genuine whispered speech still needs separate recordings and tests on phones. These clips are too few to estimate reliability. Use **Practice phrase** for testing and keep manual SOS accessible.
 
 ### B. Gemini document verification
+
+On 15 December 2026, the configured Gemini 3.1 Flash-Lite service matched the name, birth date and ID number on one fabricated image. A separate request to 2.5 Flash-Lite returned HTTP 404. The successful test checks extraction only. It cannot establish whether a document was issued by an authority.
 
 **Update after the original audit.** The API now supports an optional English and Bengali CPU OCR backup for draft NID numbers and reviewer hints. It runs on the API host and requires no GPU. It checks the first PDF page only. OCR cannot approve an identity or responder. See [setup](README.md#identity-verification).
 
@@ -202,7 +212,7 @@ The application implements document extraction, field matching, identity badges 
 However:
 
 - Real personal documents default to private manual review.
-- Gemini processing of personal documents requires the appropriate billing-enabled configuration and consent.
+- A configured backend Gemini key, supported model and positive request limit enable optional cloud processing for new uploads. The uploader must opt in for each document. Use fictional data on unpaid services.
 - Matching a document does not establish its authenticity through a government database.
 - Responders still require administrator approval.
 

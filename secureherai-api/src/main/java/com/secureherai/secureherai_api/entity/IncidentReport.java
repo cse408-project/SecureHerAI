@@ -14,6 +14,11 @@ import java.util.UUID;
            @UniqueConstraint(columnNames = {"user_id", "incident_time", "incident_type"})
        })
 public class IncidentReport {
+    @Column(nullable = false)
+    private boolean generated;
+
+    public boolean isGenerated() { return generated; }
+
     
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)

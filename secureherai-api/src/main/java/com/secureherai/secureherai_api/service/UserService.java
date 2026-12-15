@@ -62,7 +62,21 @@ public class UserService {
             userSettings.getSosKeyword()
         );
         userProfile.setSettings(settingsDto);
+        userProfile.setOccupation(user.getOccupation());
+        if (user.getRole() == User.Role.USER) {
+            userProfile.setSuggestedService(ResponderApplicationService.suggestedService(user.getOccupation()));
+        }
+        userProfile.setWorkAddress(user.getWorkAddress());
+        userProfile.setWorkLatitude(user.getWorkLatitude());
+        userProfile.setWorkLongitude(user.getWorkLongitude());
         userProfile.setDeletionRequiresPassword(user.requiresPasswordForDeletion());
+        userProfile.setEmailVerified(Boolean.TRUE.equals(user.getIsVerified()));
+        if (user.getGoogleSubject() != null || "GOOGLE".equalsIgnoreCase(user.getOauthProvider())) {
+            userProfile.setGoogleLinked(true);
+        } else if (user.getFirebaseUid() == null) {
+            userProfile.setGoogleLinked(false);
+        }
+        // Older Firebase bindings need a provider lookup only when opening Settings.
 
         // If user is a responder, include responder-specific information
         if (user.getRole() == User.Role.RESPONDER) {
@@ -81,6 +95,8 @@ public class UserService {
                         responder.getIsActive(),
                         responder.getLastStatusUpdate()
                     );
+                responderInfo.setWorkLatitude(responder.getWorkLatitude());
+                responderInfo.setWorkLongitude(responder.getWorkLongitude());
                 userProfile.setResponderInfo(responderInfo);
             }
         }
@@ -104,11 +120,28 @@ public class UserService {
                     || changed(request.getBadgeNumber(), responder.getBadgeNumber())
                     || changed(request.getBranchName(), responder.getBranchName())
                     || changed(request.getAddress(), responder.getAddress())) {
-                return new AuthResponse.Error("Ask an administrator to update verified responder credentials.");
+                return new AuthResponse.Error("Submit changes from Responder details in Settings.");
             }
         }
         
-        // Update user fields if they are provided
+        if (request.getOccupation() != null) {
+            user.setOccupation(request.getOccupation().isBlank() ? null : request.getOccupation().strip());
+        }
+        if (Boolean.TRUE.equals(request.getClearWorkplace())) {
+            user.setWorkLatitude(null);
+            user.setWorkLongitude(null);
+            user.setWorkAddress(null);
+        } else if (request.getWorkLatitude() != null || request.getWorkLongitude() != null || request.getWorkAddress() != null) {
+            if (request.getWorkAddress() == null || request.getWorkAddress().isBlank()
+                    || request.getWorkLatitude() == null || request.getWorkLongitude() == null
+                    || !(Math.abs(request.getWorkLatitude()) <= 90 && Math.abs(request.getWorkLongitude()) <= 180)) {
+                return new AuthResponse.Error("Choose your workplace on the map and enter an address.");
+            }
+            user.setWorkLatitude(request.getWorkLatitude());
+            user.setWorkLongitude(request.getWorkLongitude());
+            user.setWorkAddress(request.getWorkAddress().strip());
+        }
+
         if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
             user.setFullName(request.getFullName().trim());
         }

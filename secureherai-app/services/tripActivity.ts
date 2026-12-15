@@ -2,10 +2,11 @@ import type { LocationObject } from "expo-location";
 import api from "./api";
 
 export type ActivityLevel = "UNKNOWN" | "GREEN" | "YELLOW" | "RED";
-type AreaCell = { latitudeCell: number; longitudeCell: number; level: ActivityLevel; score?: number };
+type AreaCell = { latitudeCell: number; longitudeCell: number; level: ActivityLevel; generated?: boolean; score?: number };
 type AreaActivity = { days: number; version: number; expiresAt: string; cells: AreaCell[] };
 export type TripCheck = {
   level: ActivityLevel;
+  generated?: boolean;
   lastUpdate?: number;
   pendingLevel?: ActivityLevel;
   pendingSince?: number;
@@ -18,6 +19,10 @@ export const activityLabels: Record<ActivityLevel, string> = {
   YELLOW: "Elevated reported activity",
   RED: "High reported activity",
 };
+
+export function activityLabel(level: ActivityLevel, generated?: boolean) {
+  return generated && level !== "UNKNOWN" ? "Includes generated reports · " + activityLabels[level] : activityLabels[level];
+}
 
 let cache: { latitudeCell: number; longitudeCell: number; report: AreaActivity } | undefined;
 
@@ -34,7 +39,7 @@ export function coarseFix(location: LocationObject) {
 
 export async function checkArea(current: TripCheck, location: LocationObject): Promise<TripCheck> {
   const area = coarseFix(location);
-  if (!area) return { ...current, level: "UNKNOWN", pendingLevel: undefined, pendingSince: undefined };
+  if (!area) return { ...current, level: "UNKNOWN", generated: false, pendingLevel: undefined, pendingSince: undefined };
   if (current.lastUpdate != null && location.timestamp <= current.lastUpdate) return current;
   const { latitudeCell, longitudeCell } = area;
   const now = Date.now();
@@ -45,15 +50,16 @@ export async function checkArea(current: TripCheck, location: LocationObject): P
   }
   const cell = cache.report.cells.find(item => item.latitudeCell === latitudeCell && item.longitudeCell === longitudeCell);
   const next = adjustedLevel(current.level, cell);
+  const generated = next !== "UNKNOWN" && cell?.generated === true;
   const lastUpdate = location.timestamp;
   if (next === current.level || next === "UNKNOWN" || current.level === "UNKNOWN") {
-    return { ...current, lastUpdate, level: next, pendingLevel: undefined, pendingSince: undefined };
+    return { ...current, lastUpdate, level: next, generated, pendingLevel: undefined, pendingSince: undefined };
   }
   if (next !== current.pendingLevel || current.pendingSince == null) {
     return { ...current, lastUpdate, pendingLevel: next, pendingSince: now };
   }
   if (now - current.pendingSince < 15000) return { ...current, lastUpdate };
-  return { ...current, lastUpdate, level: next, pendingLevel: undefined, pendingSince: undefined };
+  return { ...current, lastUpdate, level: next, generated, pendingLevel: undefined, pendingSince: undefined };
 }
 
 function adjustedLevel(current: ActivityLevel, cell?: AreaCell): ActivityLevel {

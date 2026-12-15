@@ -13,6 +13,11 @@ import java.util.UUID;
 @Entity
 @Table(name = "alerts", uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "client_request_id"}))
 public class Alert {
+    @Column(nullable = false)
+    private boolean generated;
+
+    public boolean isGenerated() { return generated; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private UUID id;

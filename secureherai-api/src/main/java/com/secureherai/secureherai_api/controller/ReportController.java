@@ -415,7 +415,7 @@ public class ReportController {
             if (incidentType != null && !isValidIncidentType(incidentType)) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ReportResponse.UserReportsResponse(false, null, 
-                        "Invalid incident type. Must be one of: harassment, theft, assault, emergency, other"));
+                        "Invalid incident type. Must be one of: harassment, theft, assault, accident, emergency, other"));
             }
             
             if (visibility != null && !isValidVisibility(visibility)) {
@@ -558,7 +558,7 @@ public class ReportController {
     private boolean isValidIncidentType(String incidentType) {
         return incidentType != null && 
                (incidentType.equals("harassment") || incidentType.equals("theft") || 
-                incidentType.equals("assault") || incidentType.equals("emergency") ||
+                incidentType.equals("assault") || incidentType.equals("accident") || incidentType.equals("emergency") ||
                 incidentType.equals("other"));
     }
     

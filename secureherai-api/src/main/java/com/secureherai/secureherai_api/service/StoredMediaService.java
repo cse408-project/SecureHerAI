@@ -199,6 +199,12 @@ public class StoredMediaService {
     private record ReportAccess(String visibility, UUID owner, UUID alertId) {}
     public boolean mayRead(Media media, UUID user, String role) {
         if (media.owner().equals(user)) return true;
+        if ("ADMIN".equals(role) && media.scope() == Scope.EVIDENCE && media.type().startsWith("image/")
+                && Boolean.TRUE.equals(db.queryForObject("""
+                    select exists(select 1 from users owner, users viewer
+                        where owner.id=? and owner.profile_picture=? and viewer.id=?
+                        and viewer.is_enabled and viewer.role='ADMIN')
+                    """, Boolean.class, media.owner(), media.reference(), user))) return true;
         if ("RESPONDER".equals(role) && media.type().startsWith("image/") && Boolean.TRUE.equals(db.queryForObject("""
                 select exists(select 1 from users owner join alerts a on a.user_id=owner.id
                     join alert_responders ar on ar.alert_id=a.id join responders r on r.user_id=ar.responder_id
@@ -266,6 +272,9 @@ public class StoredMediaService {
     }
 
     public byte[] read(Media media) throws IOException {
+        if ("seed".equals(media.backend())) {
+            return db.queryForObject("select content from generated_image where media_id=?", byte[].class, media.id());
+        }
         if (!useS3(media.backend())) return Files.readAllBytes(directory.resolve(media.key()));
         return s3.getObjectAsBytes(request -> request.bucket(bucket(media.scope())).key(media.key())).asByteArray();
     }
@@ -285,6 +294,10 @@ public class StoredMediaService {
     }
 
     public MediaStream open(Media media, long offset, long count, long total) throws IOException {
+        if ("seed".equals(media.backend())) {
+            var bytes = read(media);
+            return new MediaStream(new java.io.ByteArrayInputStream(bytes, Math.toIntExact(offset), Math.toIntExact(count)), count);
+        }
         try {
             if (!useS3(media.backend())) {
                 var input = Files.newInputStream(directory.resolve(media.key()));
@@ -373,6 +386,7 @@ public class StoredMediaService {
     }
 
     private void deleteBytes(String key, String backend, Scope scope) throws IOException {
+        if ("seed".equals(backend)) return;
         if (useS3(backend)) s3.deleteObject(request -> request.bucket(bucket(scope)).key(key));
         else Files.deleteIfExists(directory.resolve(key));
     }

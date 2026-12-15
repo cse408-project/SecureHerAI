@@ -10,7 +10,7 @@ import { useNotifications } from "../context/NotificationContext";
 import { useTrip } from "../context/TripContext";
 import api from "../services/api";
 import type { NearbyNotice } from "../services/nearby";
-import { activityLabels } from "../services/tripActivity";
+import { activityLabel } from "../services/tripActivity";
 import { websocketService } from "../services/websocketService";
 import type { Notification } from "../types/notification";
 import { Action, palette, styles, useDesktopWeb } from "./SafetyUI";
@@ -34,7 +34,7 @@ function useLiveNotices() {
     ? "trip:" + trip.id + ":" + level + ":" + trip.lastNotification : null;
   const keys = active.map(n => n.id);
   if (warning) keys.push(warning);
-  return { active, warning, keys, level, count: unreadCount + keys.filter(k => !seen.includes(k)).length };
+  return { active, warning, keys, level, generated: trip?.generated, count: unreadCount + keys.filter(k => !seen.includes(k)).length };
 }
 
 export function MobileHeader() {
@@ -87,7 +87,7 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
 }) {
   const inbox = useNotifications();
   const { user } = useAuth();
-  const { active, warning, level, keys, count } = useLiveNotices();
+  const { active, warning, level, generated, keys, count } = useLiveNotices();
   const [filter, setFilter] = useState<Filter>(nearbyOnly ? "Nearby" : "All");
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<Notification[] | null>(null);
@@ -186,7 +186,7 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
     </View>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!!showTrip && !!warning && <View style={[local.item, { backgroundColor: level === "RED" ? palette.dangerPale : "#fff5d8" }]}>
-      <Text style={styles.label}>{activityLabels[level]} near you</Text>
+      <Text style={styles.label}>{activityLabel(level, generated)} near you</Text>
       <Action title="Open safety map" icon="map" onPress={() => {
         inbox.acknowledge([warning]);
         onClose?.();

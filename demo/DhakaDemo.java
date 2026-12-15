@@ -80,10 +80,16 @@ public class DhakaDemo {
                         || !c.getMetaData().getURL().startsWith("jdbc:postgresql://127.0.0.1:55439/secureher_demo")
                         || db.queryForObject("select count(*) from users",Integer.class)!=0)
                         throw new IllegalStateException("Requires fresh demo database");
+                    db.execute("create temporary table national(data jsonb) on commit drop");
+                    try {
+                        db.update("insert into national values (?::jsonb)",Files.readString(Path.of("national.json")));
+                    } catch (java.io.IOException e) { throw new IllegalStateException(e); }
                     ScriptUtils.executeSqlScript(c,new FileSystemResource("../../seed.sql"));
                     return null;
                 });
-                try { images(); } catch (Exception e) { throw new IllegalStateException(e); }
+                try {
+                    images();
+                } catch (Exception e) { throw new IllegalStateException(e); }
             });
             var cells=areas.activity(2375,9039).cells();
             for (int i=0;i<4;i++) {
@@ -92,8 +98,41 @@ public class DhakaDemo {
                 if (cells.stream().noneMatch(c->c.latitudeCell()==lat && c.longitudeCell()==9039 && c.level().equals(expected)))
                     throw new IllegalStateException("Unexpected "+expected+" training cell");
             }
+            snapshot();
             ready=true;
         };
+    }
+
+    private void snapshot() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var bundle = mapper.createObjectNode();
+        for (String table : List.of("users", "settings", "responders", "responder_applications", "favorite_places",
+                "emergency_profile", "identity_review", "trusted_contacts", "nearby_preferences", "nearby_presence",
+                "alerts", "alert_responders", "alert_location", "nearby_broadcast", "nearby_notice",
+                "incident_reports", "report_claims", "stored_media", "report_evidence", "responder_documents",
+                "notifications")) {
+            String json = db.queryForObject("select coalesce(jsonb_agg(to_jsonb(r)), '[]')::text from " + table + " r", String.class);
+            bundle.set(table, mapper.readTree(json));
+        }
+        var images = bundle.putArray("generated_image");
+        for (var item : bundle.path("stored_media")) {
+            String id = item.path("id").asText();
+            var file = Path.of("media", "DOCUMENT".equals(item.path("storage_scope").asText()) ? "documents" : "",
+                    item.path("owner").asText(), id + ".png");
+            images.addObject().put("media_id", id).put("content", "\\x" + HexFormat.of().formatHex(Files.readAllBytes(file)));
+        }
+        // Only fictional ID values are exported. The destination uses its own encryption key.
+        for (String table : List.of("emergency_profile", "identity_review")) {
+            boolean profile = table.equals("emergency_profile");
+            String field = profile ? "nid_ciphertext" : "photo";
+            for (var item : bundle.path(table)) {
+                if (!item.hasNonNull(field)) continue;
+                UUID owner = UUID.fromString(item.get(profile ? "user_id" : "version").asText());
+                ((com.fasterxml.jackson.databind.node.ObjectNode)item).put(field, identity.open(owner,
+                        HexFormat.of().parseHex(item.get(field).asText().substring(2))));
+            }
+        }
+        mapper.writeValue(Path.of("snapshot.json").toFile(), bundle);
     }
 
     @GetMapping("/api/demo/ready")
@@ -108,7 +147,7 @@ public class DhakaDemo {
 
     @PostMapping("/api/demo/login/{id}")
     Map<String,String> login(@PathVariable("id") int id) {
-        if (!ready || id<1 || id>182) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!ready || id<1 || id>938) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var person=people.findByEmail("person"+id+"@example.test").orElseThrow();
         return Map.of("token",tokens.generateToken(person),"name",person.getFullName());
     }
@@ -122,16 +161,6 @@ public class DhakaDemo {
     @Scheduled(fixedDelay=4000)
     synchronized void simulate() {
         if (!ready) return;
-        db.queryForList("""
-            insert into notifications(user_id,priority,created_at,sent_at,channel,status,type,title,message,alert_id)
-            select u.id,1,now(),now(),'IN_APP','SENT','EMERGENCY_TRUSTED_CONTACT','Practice SOS',
-                   s.full_name || ' requested help in the Dhaka simulation.',a.id
-            from alerts a join users s on s.id=a.user_id join trusted_contacts c on c.user_id=a.user_id
-            join users u on u.email=c.email
-            where a.status in ('WAITING','ACTIVE') and a.client_request_id is not null
-            and not exists(select 1 from notifications n where n.alert_id=a.id and n.user_id=u.id
-                          and n.type='EMERGENCY_TRUSTED_CONTACT') returning user_id
-            """, UUID.class).forEach(inbox::refreshInboxAfterCommit);
         var now=LocalDateTime.now();
         for (UUID owner:auto) {
             var jobs=db.queryForList("""
@@ -226,14 +255,14 @@ public class DhakaDemo {
             String ref=draw(owner,"avatar",name,"");
             db.update("update users set profile_picture=? where id=?",ref,owner);
             if(i<=3) identitySample(i,owner,name);
-            if(i>=4 && i<=18) {
+            if((i>=4 && i<=18) || (i>182 && i==(int)row.get("base")+3)) {
                 String badge=i==5?"SIM-999":"SIM-"+i;
                 draw(owner,"document",name,badge+"|"+row.get("kind")+"|"+row.get("area")+" Training Unit");
             }
         }
-        for (var row:db.queryForList("select * from incidents where n<=80 order by n")) {
+        for (var row:db.queryForList("select * from incidents where n<=80 or (base>1 and ordinal<2) order by n")) {
             UUID owner=(UUID)row.get("owner");
-            String ref=draw(owner,"incident","Observation "+row.get("n"),row.get("area")+" · Dhaka");
+            String ref=draw(owner,"incident","Observation "+row.get("n"),row.get("area")+" · "+row.get("district"));
             db.update("""
                 insert into report_evidence(id,report_id,uploader_id,file_url,file_type,file_size,description,uploaded_at)
                 select id,?,?,?,'image',size_bytes,'Simulated scene',? from stored_media where id=?::uuid
@@ -288,7 +317,7 @@ public class DhakaDemo {
         } else {
             g.setColor(purple);g.fillRect(0,0,800,76);
             g.setColor(Color.WHITE);g.setFont(new Font("SansSerif",Font.BOLD,25));
-            g.drawString(doc?"TRAINING CREDENTIAL   /   FICTIONAL":"SIMULATED EVIDENCE   /   DHAKA",35,48);
+            g.drawString(doc?"TRAINING CREDENTIAL   /   FICTIONAL":"GENERATED EVIDENCE   /   BANGLADESH",35,48);
             g.setColor(purple);g.setFont(new Font("SansSerif",Font.BOLD,36));g.drawString(doc?"Name: "+title:title,35,146);
             g.setFont(new Font("SansSerif",Font.PLAIN,24));if(doc){
                 var lines=text.split("[|]");

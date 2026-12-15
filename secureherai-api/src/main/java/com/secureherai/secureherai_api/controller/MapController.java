@@ -55,16 +55,18 @@ public class MapController {
     public record Directions(Point origin, Point destination, String mode) {}
     public record Route(List<List<Double>> coordinates, double kilometers, int seconds) {}
 
-    public record Incident(String id, double longitude, double latitude, String incidentType) {}
+    public record Incident(String id, double longitude, double latitude, String incidentType, boolean generated) {}
 
     @GetMapping("/incidents")
     public List<Incident> incidents() {
         return reports.query("""
-            select id::text,round(longitude,2),round(latitude,2),incident_type,created_at as recorded
+            select id::text, case when generated then longitude else round(longitude,2) end,
+                   case when generated then latitude else round(latitude,2) end, incident_type, generated, created_at as recorded
             from incident_reports where lower(visibility)='public'
                 and latitude between -90 and 90 and longitude between -180 and 180
-            order by recorded desc,1
-            """, (r,i) -> new Incident(r.getString(1),r.getDouble(2),r.getDouble(3),r.getString(4)));
+            order by recorded desc, 1
+            """,
+            (r,i) -> new Incident(r.getString(1), r.getDouble(2), r.getDouble(3), r.getString(4), r.getBoolean(5)));
     }
 
     @GetMapping("/search")
