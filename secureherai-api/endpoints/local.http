@@ -1,0 +1,26 @@
+@api = http://localhost:8080/api
+@speech = http://127.0.0.1:8090
+
+### Spring API
+GET {{api}}/isOk
+
+### Database and speech readiness (local Spring profile)
+GET {{api}}/isOk?services
+
+### Optional local speech worker
+GET {{speech}}/health
+
+### Transcribe a sample locally without dispatching an SOS
+POST {{speech}}/transcribe
+Content-Type: multipart/form-data; boundary=SecureHerAISample
+
+--SecureHerAISample
+Content-Disposition: form-data; name="language"
+
+en
+--SecureHerAISample
+Content-Disposition: form-data; name="audio"; filename="help.wav"
+Content-Type: audio/wav
+
+< ./fixtures/help.wav
+--SecureHerAISample--

@@ -32,9 +32,5 @@ build/
 ### Mac OS ###
 .DS_Store
 
-data/received/**
-!data/received/.gitkeep
-data/sos/**
-!data/sos/.gitkeep
-data/temp/**
-!data/temp/.gitkeep
+# Runtime media stays local. Test audio belongs in endpoints/fixtures.
+/data/

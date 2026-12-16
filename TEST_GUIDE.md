@@ -1,12 +1,8 @@
 # Test guide
 
-Open **Reports → All reports**. Search for Mirpur, open a generated report and check its details. On **Safety map**, select a purple pin, then **View full report**. Check that **See all** fits Bangladesh. In **Layers**, enable **Report density**. Re-enable **Incident pins** to inspect individual reports over the heatmap.
-
-Generated public reports affect actual trip alerts. With a test location near 23.765, 90.395, start **Going outside** and check the notification bell. Score colors change as data ages. Do not interpret a generated location as evidence of real danger. For multi-account tests, follow the [simulation guide](demo/README.md).
-
 SecureHerAI on Windows · [Web](#2-test-the-website) · [Android phone](#3-test-on-an-android-phone) · [Feature checks](#4-test-the-main-features) · [Troubleshooting](#5-troubleshooting)
 
-Start with the website. Once it works, keep those servers running and connect your phone. Both clients use the same Spring API and database. You do not need Docker, a public deployment, or a second database server.
+For web, start the API and Metro in steps 1 and 2. For Android only, start the API in step 1 and go straight to [step 3](#3-test-on-an-android-phone). Both clients use the same Spring API and database. You do not need Docker, a public deployment, or a second database server.
 
 **Before testing SOS** — The local API can be connected to your real Supabase database and real delivery services. Use disposable accounts and consenting test recipients. A test account alone does not isolate nearby users or responders. Use an isolated test environment for actual dispatch. For a first walkthrough, stop at confirmation and use **Practice phrase** for voice.
 
@@ -71,6 +67,21 @@ Keep this terminal open. The first bundle can take a few minutes. The API URL ab
 
 Use a native Android build. Expo Go cannot exercise the custom SIM module. You can test basic navigation without a SIM.
 
+### Prepare the laptop
+
+Start the [Spring API](#1-start-the-shared-api) in Terminal 1. Install Node.js 24, a JDK and the Android SDK with Platform Tools if missing. The Windows commands below use JDK 25 and the default Android Studio SDK location. The phone needs internet for Google sign-in and push. USB forwarding handles the local API and Metro.
+
+If Metro is already running from step 2, reuse it. For USB-only testing, start Metro in Terminal 2 from the repository root.
+
+```powershell
+Set-Location .\secureherai-app
+if (!(Test-Path .\node_modules)) { npm.cmd ci }
+$env:EXPO_PUBLIC_API_BASE_URL = 'http://localhost:8080'
+npx.cmd expo start --dev-client --localhost --port 8081
+```
+
+Keep this terminal open. Set the API URL here because Metro embeds it in the JavaScript bundle. If you change it, restart Metro.
+
 ### Prepare the phone once
 
 1. Open **Settings → About phone**. Find **Build number** (sometimes under **Software information**) and tap it seven times. Enter your device PIN on the phone if asked.
@@ -101,7 +112,7 @@ The first rule connects the phone to Spring. The second connects it to Metro. **
 
 ### Install and launch
 
-With Metro running from step 2, run the following in Terminal 3.
+With Metro running, run the following in Terminal 3.
 
 ```powershell
 $env:EXPO_PUBLIC_API_BASE_URL = 'http://localhost:8080'
@@ -114,7 +125,7 @@ Choose your physical phone when prompted. The first Gradle build downloads depen
 
 ### Display preferences
 
-Use **বাংলা** or **EN** in the header to switch language and the moon or sun to change the theme. Check that both choices persist after reloading or reopening the app on the same device. Repeat on a narrow screen with large text. Verify that names, saved addresses, SOS phrases and user-written reports retain their original spelling. Use **Practice phrase** to check the original voice phrase. Changing the display language does not change speech recognition.
+Use **বাং** or **EN** in the header to switch language and the moon or sun to change the theme. Check that both choices persist after reloading or reopening the app on the same device. Repeat on a narrow screen with large text. Verify that names, saved addresses, SOS phrases and user-written reports retain their original spelling. Use **Practice phrase** to check the original voice phrase. Changing the display language does not change speech recognition.
 
 ## 4. Test the main features
 
@@ -126,6 +137,12 @@ Use **বাংলা** or **EN** in the header to switch language and the moon 
 | Voice practice | Start the [speech worker](README.md#optional-speech-worker) and set the API speech URL. Use **Overview → Voice SOS → Practice phrase**. The Gemini key alone does not start voice recognition. **Start listening** can send a real SOS. |
 | Trip | Select **Going outside**, grant location permission, check the notification and stop with **I'm safe**. Unknown means insufficient or stale activity data. |
 | Controlled SOS | Only with isolated recipients, confirm one alert, check location, email, push, responder acceptance and cancellation. Confirm actual receipt separately from the saved status. |
+
+### Generated reports and safety map
+
+Open **Reports → All reports**. Search for Mirpur, open a generated report and check its details. On **Safety map**, select a purple pin, then **View full report**. Check that **See all** fits Bangladesh. In **Layers**, enable **Report density**. Re-enable **Incident pins** to inspect individual reports over the heatmap.
+
+Generated public reports affect actual trip alerts. With a test location near 23.765, 90.395, start **Going outside** and check the notification bell. Score colors change as data ages. Do not interpret a generated location as evidence of real danger. For multi-account tests, follow the [simulation guide](demo/README.md).
 
 ### Guided setup on web and Android
 
@@ -148,6 +165,8 @@ Use the [fictional sample PDF and matching application](Mock_Data.md#test-a-resp
 5. As an administrator, open **Account directory**, filter by role, search by staff ID and use **View profile**. Check the work pin, status, activity and latest application. Check that a personal account cannot access the directory. Compare the chart totals with the last seven days of test alerts and reports.
 
 ### Physical SIM and push checks
+
+For direct SMS, set `SOS_SMS_ANDROID_RELAY_ENABLED=true` on the API and build the development app with `ANDROID_DIRECT_SMS_ENABLED=true` in the client environment. This controls a native permission. After changing it, sync the Android project with `npx.cmd expo prebuild --platform android` and reinstall the build.
 
 1. On Android select a default SMS SIM with credit. Grant SMS and notification permissions. Enable **Text trusted contacts during SOS** and enable texts for each consenting recipient with a valid Bangladeshi mobile number.
 2. In app Settings select **Enable SMS from this phone**, **Sync offline contacts** and link the phone. Check that the saved recipient count is correct. See [required feature settings](README.md#contact-sms-nearby-notices-and-trips).

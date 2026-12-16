@@ -2,11 +2,13 @@
 
 14 December 2026
 
+> Historical snapshot. Use the [current setup](../README.md) and [test guide](../TEST_GUIDE.md) for today’s build.
+
 ## Final project status
 
 The core rebuild is complete and committed in `c7f9a90`. The project is ready for **real-device testing and a controlled pilot**, but I would not consider it production-ready for emergency use yet.
 
-I rechecked [PLAN.md](PLAN.md), the implementation and the recorded verification results.
+I rechecked [PLAN.md](../PLAN.md), the implementation and the recorded verification results.
 
 **465 automated application tests passed**, along with three dataset tests, TypeScript, ESLint, Android and web exports.
 
@@ -205,7 +207,7 @@ Reducing volume preserves the original speech sounds. Genuine whispered speech s
 
 On 15 December 2026, the configured Gemini 3.1 Flash-Lite service matched the name, birth date and ID number on one fabricated image. A separate request to 2.5 Flash-Lite returned HTTP 404. The successful test checks extraction only. It cannot establish whether a document was issued by an authority.
 
-**Update after the original audit.** The API now supports an optional English and Bengali CPU OCR backup for draft NID numbers and reviewer hints. It runs on the API host and requires no GPU. It checks the first PDF page only. OCR cannot approve an identity or responder. See [setup](README.md#identity-verification).
+**Update after the original audit.** The API now supports an optional English and Bengali CPU OCR backup for draft NID numbers and reviewer hints. It runs on the API host and requires no GPU. It checks the first PDF page only. OCR cannot approve an identity or responder. See [setup](../README.md#identity-verification).
 
 The application implements document extraction, field matching, identity badges and administrator review.
 
@@ -296,7 +298,7 @@ The following sections extend the voice SOS assessment in section 3A. The propos
 | No internet, cellular SMS available | A configured Android device can attempt a manual SOS text from its synced list. Carrier delivery still needs a physical test. | A cloud transcriber cannot recognize an offline command. Offline voice requires recognition on the phone. |
 | Browser tab hidden or closed | Web Push can deliver notices when configured. | Keep web voice controls foreground-only. Never present a closed browser as an active microphone monitor. |
 
-**Evidence in this repository.** [Overview](secureherai-app/app/(tabs)/index.tsx) cancels listening when the app becomes inactive. [VoiceArmingService](secureherai-api/src/main/java/com/secureherai/secureherai_api/service/VoiceArmingService.java) gives the server attempt 35 seconds. [SpeechRecognitionService](secureherai-api/src/main/java/com/secureherai/secureherai_api/service/SpeechRecognitionService.java) calls the configured speech worker. [GeminiFixtureBenchmark](secureherai-api/src/main/java/com/secureherai/secureherai_api/service/GeminiFixtureBenchmark.java) still tests the older `gemini-3.5-transcribe`. Adding a Gemini key does not switch the live recognition engine.
+**Evidence in this repository.** [Overview](../secureherai-app/app/(tabs)/index.tsx) cancels listening when the app becomes inactive. [VoiceArmingService](../secureherai-api/src/main/java/com/secureherai/secureherai_api/service/VoiceArmingService.java) gives the server attempt 35 seconds. [SpeechRecognitionService](../secureherai-api/src/main/java/com/secureherai/secureherai_api/service/SpeechRecognitionService.java) calls the configured speech worker. [GeminiFixtureBenchmark](../secureherai-api/src/main/java/com/secureherai/secureherai_api/service/GeminiFixtureBenchmark.java) still tests the older `gemini-3.5-transcribe`. Adding a Gemini key does not switch the live recognition engine.
 
 ## 7. Gemini transcription costs and capabilities
 
@@ -327,7 +329,7 @@ Before any real-data pilot, review the applicable service terms, consent, storag
 
 1. Install the native build, sign in, and set a distinctive phrase. Start with **Practice phrase**, which cannot create an SOS.
 2. With the app in the background, try “Hey Google, open SecureHerAI.” Test the unlocked and locked states separately. Record any unlock prompt.
-3. Try the SOS shortcut and the [configured App Action](secureherai-app/plugins/withEmergencyShortcut.js). The [emergency route](secureherai-app/app/emergency.tsx) opens confirmation or login. The direct Assistant invocation remains a prototype.
+3. Try the SOS shortcut and the [configured App Action](../secureherai-app/plugins/withEmergencyShortcut.js). The [emergency route](../secureherai-app/app/emergency.tsx) opens confirmation or login. The direct Assistant invocation remains a prototype.
 4. For an accessibility trial, use [Android Voice Access](https://support.google.com/accessibility/android/answer/6151854?hl=en) to operate visible controls by name. Try “Tap Practice phrase” on Overview. Check whether the microphone transfers successfully before attempting any controlled live test.
 
 This can reduce tapping for someone who can speak openly. It still opens the app and depends on system settings. [Gemini Device assistance](https://support.google.com/gemini/answer/15235441?hl=en) and [Android App Actions](https://developer.android.com/reference/app-actions/built-in-intents/common/open-app-feature) are independent of the backend transcription API.

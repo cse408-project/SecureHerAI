@@ -57,24 +57,21 @@ Thumbs.db
 
 # Logs
 logs/
-*.log
 
 # secrets
 client_secret*.json
 *firebase-adminsdk*.json
 /secureherai-api/supabase-root.crt
 
-
-### VS Code ###
-.vscode/
-
-Expo_Doc/
-
-### Expo Doc ###
-Expo_Doc/
-!Expo_Doc.zip
+# Local Expo state and downloaded docs
+/.expo/
+/Expo_Doc/
 /secureherai-app/dist-android/
 /secureherai-app/dist-web-verify/
+
+# Python
 __pycache__/
+.venv/
+
 # Local certificates and provider settings generated during setup.
 /secureherai-api/.local/
