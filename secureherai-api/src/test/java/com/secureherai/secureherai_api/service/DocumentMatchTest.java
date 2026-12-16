@@ -28,6 +28,13 @@ class DocumentMatchTest {
 
     private NidScanner fixtureScanner() {
         return new NidScanner("test", NidScanner.ALTERNATIVE, 2) {
+            @Override java.util.Map<String, Boolean> checkStaff(byte[] png, String mime, StaffDecision.Expected expected)
+                    throws java.io.IOException {
+                assertArrayEquals(DocumentSample.STAFF.image(), png);
+                assertEquals("image/png", mime);
+                assertEquals(new StaffDecision.Expected("Fixture Person", "DEMO-82", "Medical", "Sample Branch"), expected);
+                return java.util.Map.of("Name", true, "Badge", true, "Service", true, "Branch", true);
+            }
             @Override Fields extract(byte[] png, String mime, boolean staff) throws java.io.IOException {
                 assertEquals("image/png",mime);
                 assertArrayEquals((staff ? DocumentSample.STAFF : DocumentSample.NID).image(), png);

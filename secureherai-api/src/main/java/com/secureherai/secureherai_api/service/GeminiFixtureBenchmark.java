@@ -47,7 +47,8 @@ public class GeminiFixtureBenchmark {
                         env.getProperty("GEMINI_DOCUMENT_DAILY_LIMIT",Integer.class,50));
                 System.out.println("Document comparison enabled: "+scanner.enabled());
                 for (var sample : DocumentSample.values()) {
-                    System.out.println(configured+" "+sample+" sample: "+scanner.testSample(sample));
+                    String model = sample == DocumentSample.STAFF ? StaffDecision.MODEL : configured;
+                    System.out.println(model+" "+sample+" sample: "+scanner.testSample(sample));
                 }
                 return;
             }

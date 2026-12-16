@@ -31,8 +31,10 @@ public class ResponderDocumentController {
     }
 
     @PostMapping(value = "/responder-application/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponderDocumentService.Document upload(Principal principal, @RequestPart MultipartFile file, @RequestParam(defaultValue="false") boolean consent) throws IOException {
-        return documents.replace(owner(principal), file, consent);
+    public ResponderDocumentService.Document upload(Principal principal, @RequestPart MultipartFile file,
+            @RequestParam(defaultValue="false") boolean consent,
+            @RequestParam(defaultValue="false") boolean compareFields) throws IOException {
+        return documents.replace(owner(principal), file, consent, compareFields);
     }
 
     @DeleteMapping("/responder-application/document")

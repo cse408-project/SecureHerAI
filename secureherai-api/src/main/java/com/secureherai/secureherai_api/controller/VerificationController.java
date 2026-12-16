@@ -204,14 +204,27 @@ public class VerificationController {
         var doc=documents.find(id).filter(d->version.equals(d.id())).orElseThrow(VerificationController::stale);
         String name=db.queryForObject("select full_name from users where id=?",String.class,id);
         var content=documents.read(id,actor(principal),true);
-        boolean consent = Boolean.TRUE.equals(db.queryForObject("""
-                select cloud_consent from responder_documents where user_id=? and media_id=? and expires_at>now()
-                """,Boolean.class,id,version));
-        var fields=scanner.compare(content.bytes(),doc.type(),true,consent);
-        if (!fields.available()) fields=ocr.read(content.bytes(),doc.type());
-        if (documents.find(id).filter(d->version.equals(d.id())).isEmpty()) throw stale();
+        if (!version.equals(content.id())) throw stale();
+        record Consent(boolean cloud, boolean fields) {}
+        var consent = db.query("""
+                select cloud_consent, field_comparison_consent from responder_documents
+                where user_id=? and media_id=? and expires_at>now()
+                """, (row, index) -> new Consent(row.getBoolean(1), row.getBoolean(2)), id, version)
+                .stream().findFirst().orElseThrow(VerificationController::stale);
+
+        var checks = scanner.compareStaff(content.bytes(), doc.type(), app, name, consent.cloud() && consent.fields());
+        if (checks.isEmpty()) {
+            // Older uploads only authorized sending the document itself.
+            var fields = consent.cloud() && !consent.fields()
+                    ? scanner.compare(content.bytes(), doc.type(), true, true) : NidScanner.Fields.EMPTY;
+            if (!fields.available()) fields = ocr.read(content.bytes(), doc.type());
+            checks = DocumentMatch.credential(fields, app, name);
+        }
+        if (documents.find(id).filter(d->version.equals(d.id())).isEmpty()
+                || applications.find(id).filter(app::equals).isEmpty()
+                || !Objects.equals(name, db.queryForObject("select full_name from users where id=?", String.class, id))) throw stale();
         audit(id,actor(principal),version,"FIELDS_CHECKED");
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(DocumentMatch.credential(fields,app,name));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(checks);
     }
 
     private void audit(UUID user,UUID reviewer,UUID version,String action) {

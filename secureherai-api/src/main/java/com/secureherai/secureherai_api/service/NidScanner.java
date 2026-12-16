@@ -50,7 +50,10 @@ public class NidScanner {
         if (!slots.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         try {
             if (!reserve()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-            return sample.matches(extract(sample.image(), "image/png", sample == DocumentSample.STAFF));
+            if (sample == DocumentSample.STAFF)
+                return checkStaff(sample.image(), "image/png",
+                        new StaffDecision.Expected("Fixture Person", "DEMO-82", "Medical", "Sample Branch"));
+            return sample.matches(extract(sample.image(), "image/png", false));
         } catch (IOException failure) {
             throw new ResponseStatusException("Gemini HTTP 429".equals(failure.getMessage())
                     ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_GATEWAY, "Gemini sample check failed.");
@@ -68,8 +71,24 @@ public class NidScanner {
     }
 
     public record Fields(String name,String dateOfBirth,String nid,String badgeNumber,String service,String branch) {
-        static final Fields EMPTY = new Fields("","","","","","");
+        public static final Fields EMPTY = new Fields("","","","","","");
         public boolean available() { return !equals(EMPTY); }
+    }
+
+    Map<String, Boolean> checkStaff(byte[] bytes, String mime, StaffDecision.Expected expected) throws IOException {
+        return StaffDecision.check(http, json, key, bytes, mime, expected);
+    }
+
+    public Map<String, Boolean> compareStaff(byte[] bytes, String mime, ResponderApplicationService.Application app,
+                                             String name, boolean consent) {
+        if (!enabled || !consent || !slots.tryAcquire()) return Map.of();
+        try {
+            return reserve() ? checkStaff(bytes, mime, StaffDecision.Expected.from(name, app)) : Map.of();
+        } catch (IOException | IllegalArgumentException failure) {
+            return Map.of();
+        } finally {
+            slots.release();
+        }
     }
 
     public Fields compare(byte[] bytes, String mime, boolean staff, boolean consent) {

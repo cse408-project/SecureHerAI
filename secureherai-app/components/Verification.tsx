@@ -28,7 +28,7 @@ export function FieldResults({ fields }: { fields: Fields }) {
   return <View style={{ gap: 5 }}>
     <Text copy style={styles.label}>Document comparison</Text>
     {Object.entries(fields).map(([name, found]) => <Text copy key={name} style={styles.body}>
-      {name} · {found ? "Matches" : "Check manually"}
+      {name} · {found ? "Likely match" : "Check manually"}
     </Text>)}
     <Text copy style={styles.body}>Confirm each detail against the original document before approving.</Text>
   </View>;

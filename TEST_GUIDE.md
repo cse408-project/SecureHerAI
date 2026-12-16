@@ -41,10 +41,10 @@ Open [local service readiness](http://localhost:8080/api/isOk?services). With th
 The local API uses the backend `GEMINI_API_KEY`, `GEMINI_DOCUMENT_MODEL` and `GEMINI_DOCUMENT_DAILY_LIMIT`. A supported model and a positive limit enable the Google processing option. Restart the API after changing these settings. Use fictional test documents and a disposable account. A successful ID review changes that account’s verification status.
 
 1. For a National ID, open **Settings → Edit profile → National ID**. Enable **Allow Google to read and compare this ID photo** before selecting a photo. Choose **Scan ID** and check the number. Select **Request verification** and save to compare the name, birth date and number. If a number is already saved, use **Add ID photo** to submit it for review.
-2. For a staff credential, open **Settings → Responder access**. Turn on Google comparison before **Upload supporting document** or **Replace document**. Submit the application. An administrator opens the approval review to compare the name, badge, service and branch. Approval remains a separate action.
+2. For a staff credential, open **Settings → Responder access**. Use a fictional document and account. Opt in to sharing the document, name, badge number, service and branch before **Upload supporting document** or **Replace document**. Confirm the switch resets after upload. Submit the application. An administrator opens the approval review to compare the name, badge, service and branch. Approval remains a separate action.
 3. Leave Google processing off to exercise local OCR and private review. Existing uploads keep the original consent choice.
 
-For a quick test without changing an account, sign in as an administrator and open **Settings → Admin dashboard → Test document matching**. Select **Test sample NID** or **Test staff credential**. Each sends one fictional image. This panel is available only on the local API.
+For a quick test without changing an account, sign in as an administrator and open **Settings → Admin dashboard → Test document matching**. Select **Test sample NID** or **Test staff credential**. Each sends one fictional image. The staff check uses Decision 2 and should show four likely matches. NID uses Flash-Lite and should show three. No application is approved by this test. This panel is available only on the local API.
 
 ## 2. Test the website
 

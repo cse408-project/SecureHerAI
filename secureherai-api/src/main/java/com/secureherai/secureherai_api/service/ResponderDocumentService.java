@@ -20,7 +20,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ResponderDocumentService {
     public record Document(UUID id, String type, OffsetDateTime uploadedAt, OffsetDateTime expiresAt) {}
-    public record Content(String type, byte[] bytes) {}
+    public record Content(UUID id, String type, byte[] bytes) {}
     private final JdbcTemplate db;
     private final UserRepository users;
     private final StoredMediaService media;
@@ -36,11 +36,15 @@ public class ResponderDocumentService {
     }
 
     @Transactional(rollbackFor = IOException.class)
-    public Document replace(UUID user, MultipartFile upload, boolean consent) throws IOException {
+    public Document replace(UUID user, MultipartFile upload, boolean consent, boolean compareFields) throws IOException {
         requireApplicant(user);
         var next = media.uploadDocument(user, upload);
         var previous = removeReference(user);
-        db.update("insert into responder_documents(user_id, media_id, cloud_consent) values (?, ?, ?)", user, next.id(), consent && scanner.enabled());
+        boolean cloud = consent && scanner.enabled();
+        db.update("""
+                insert into responder_documents(user_id, media_id, cloud_consent, field_comparison_consent)
+                values (?, ?, ?, ?)
+                """, user, next.id(), cloud, cloud && compareFields);
         if (previous != null) {
             audit(user, user, previous, "REPLACED");
             removeBytes(previous);
@@ -71,7 +75,7 @@ public class ResponderDocumentService {
         }
         var selected = find(user).flatMap(document -> media.findById(document.id(), StoredMediaService.Scope.DOCUMENT, true))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var content = new Content(selected.type(), media.read(selected));
+        var content = new Content(selected.id(), selected.type(), media.read(selected));
         if (reviewer) audit(user, actor, selected.id(), "REVIEWER_OPENED");
         return content;
     }
