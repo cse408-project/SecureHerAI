@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 async function session() {
-  const rendered = renderHook(useAuth, { wrapper: AuthProvider });
+  const rendered = await renderHook(useAuth, { wrapper: AuthProvider });
   await waitFor(() => expect(rendered.result.current.isLoading).toBe(false));
   return rendered.result;
 }
@@ -104,7 +104,7 @@ test("an expired session clears the user and stored bearer", async () => {
   jest.mocked(readBearer).mockResolvedValue("bearer");
   const result = await session();
   expect(result.current.user).toEqual(profile);
-  act(() => { (authEvents as EventEmitter).emit(AUTH_EVENTS.UNAUTHORIZED); });
+  await act(() => { (authEvents as EventEmitter).emit(AUTH_EVENTS.UNAUTHORIZED); });
   expect(deleteBearer).toHaveBeenCalled();
   expect(result.current.user).toBeNull();
 });

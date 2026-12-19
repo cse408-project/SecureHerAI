@@ -9,19 +9,19 @@ import { Action, palette, useDesktopWeb } from "../../components/SafetyUI";
 
 const steps = [
   { icon: "people-outline", title: "Choose your contacts", body: "Add the people you want to reach in an emergency and save important places like home." },
-  { icon: "map", title: "Plan your trip", body: "Check recent incident reports on the map. Start Going outside to get area updates along the way." },
+  { icon: "map", title: "Plan your trip", body: "Check recent incident reports on the map. Start Safety Mode to get area updates along the way." },
   { icon: "notifications-active", title: "Send an SOS", body: "Alert your trusted contacts and nearby responders. With permission, your location goes with the alert." },
 ] as const;
 
 const guide = [
-  ["How do I prepare for an emergency?", "Save Home and at least one trusted contact. Allow location access if you want SOS to include your position. In Overview, use Practice to test your voice phrase without sending an alert."],
-  ["When does Voice SOS listen?", "Choose Start listening on Overview to arm it for up to 30 seconds on that screen. Noise or a quiet voice can prevent a match. You can always use the manual SOS button."],
+  ["How do I prepare for an emergency?", "Save Home and at least one trusted contact. Allow location access if you want SOS to include your position. Train and test your phrase during setup or in Settings without sending an alert."],
+  ["When does Voice SOS listen?", "Enable Voice SOS in Settings and start Safety Mode. A match sends SOS and saves a short voice clip. Android can also detect phone tilts while locked. Stop monitoring to turn off both detectors."],
   ["How do I know someone is helping?", "Recorded means the app saved your alert. Check delivery updates in Alerts. A responder has accepted only when you see an assignment. SOS does not call emergency services."],
   ["What do the map colors mean?", "Pins show approximate locations from public community reports. Density shows where pins overlap. Green, yellow and red show lower, elevated and high reported activity over 90 days. Unshaded areas have too little data. Green is no guarantee of safety."],
-  ["How do I get trip alerts?", "On the safety map, open Trip alerts and choose Going outside. You can also start from Overview. Allow location access. Keep the page visible on web. Choose I’m safe to end the trip. An active SOS stays open until you end it separately."],
+  ["How does Safety Mode work?", "Start Safety Mode from Overview or Safety map. Choose a duration and allow location access for zone warnings. Keep the page visible on web. Choose I’m safe to stop monitoring. An active SOS stays open."],
   ["Where are my notifications?", "Open the bell at the top of any signed-in screen. Nearby SOS notices show an approximate area and disappear when they expire. Open Alerts for your own SOS history."],
   ["Where does district history come from?", "District history uses external news and research only. The 2020–2024 summaries come from Mendeley Data. From 2025, we check The Daily Star monthly for articles naming each district. These counts describe coverage and never affect live warnings."],
-  ["Who sees my reports?", "Administrators can review all reports. Private limits access to you, administrators and responders who accepted your linked SOS. You can expand access to all approved responders or everyone signed in. Avoid identifying details in public descriptions and attachments."],
+  ["Who sees my reports?", "Private reports are visible to you, admins and responders who accepted your linked SOS. You can share the report with all responders or everyone signed in. Files stay private unless their uploader publishes each one on a public report."],
 ];
 
 const team = [

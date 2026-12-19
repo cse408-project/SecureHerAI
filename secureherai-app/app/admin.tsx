@@ -1,3 +1,4 @@
+import CaseSummary, { type CaseInfo } from "../components/CaseSummary";
 import { Text, View } from "../display/Primitives";
 import { useRefreshOnFocus } from "../components/useRefreshOnFocus";
 import { useCallback, useState } from "react";
@@ -86,6 +87,7 @@ export default function AdminDashboard() {
         {activity?.length === 0 && <Text copy style={styles.body}>Activity unavailable. Refresh counts to try again.</Text>}
       </Panel>
     </View>
+    <EvidenceQueue />
     {stats?.documentSamples && <DocumentTests />}
   </SafetyScreen>;
 }
@@ -117,5 +119,51 @@ function DocumentTests() {
     </View>
     {!!results.NID && <Text copy accessibilityLiveRegion="polite" style={styles.body}>NID · {results.NID}</Text>}
     {!!results.STAFF && <Text copy accessibilityLiveRegion="polite" style={styles.body}>Staff · {results.STAFF}</Text>}
+  </Panel>;
+}
+
+type EvidenceCase = CaseInfo & { victimName?: string; status?: string; id: string; kind: "SOS" | "Report"; files: number; recent: string };
+
+function EvidenceQueue() {
+  const [rows, setRows] = useState<EvidenceCase[]>();
+  const [page, setPage] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function open(index: number) {
+    if (busy) return;
+    setBusy(true);
+    setError(false);
+    try {
+      setRows(await api.request<EvidenceCase[]>(`/admin/evidence?page=${index}`));
+      setPage(index);
+    } catch { setError(true); }
+    finally { setBusy(false); }
+  }
+  return <Panel>
+    <View style={styles.pageTitle}>
+      <Text copy style={styles.heading}>Case evidence</Text>
+      <Action title={rows ? "Close" : "Review files"} icon="folder" loading={busy} disabled={busy}
+        onPress={() => rows ? setRows(undefined) : void open(0)} />
+    </View>
+    {error && <Text copy style={styles.error}>Could not load case evidence.</Text>}
+    {rows?.length === 0 && <Text copy style={styles.body}>No more files.</Text>}
+    {rows?.map(item => <View key={item.kind + item.id} style={styles.pageTitle}>
+      <View style={{ flex: 1, minWidth: 190, gap: 6 }}>
+        <CaseSummary item={item} name={item.victimName} status={item.kind} />
+        <View style={styles.row}>
+          {!!item.status && <Text copy style={styles.label}>{item.status === "DELETED" ? "Cancelled" :
+            item.status.charAt(0).toUpperCase() + item.status.slice(1).toLowerCase().replaceAll("_", " ")}</Text>}
+          <Text copy style={styles.label}>Files</Text>
+          <Text style={styles.body}>{item.files}</Text>
+        </View>
+      </View>
+      <Action title={item.kind === "SOS" ? "SOS evidence" : "View report"} onPress={() => router.push(item.kind === "SOS"
+        ? { pathname: "/sos-evidence", params: { id: item.id, access: "admin" } }
+        : { pathname: "/reports/details", params: { id: item.id } })} />
+    </View>)}
+    {rows && <View style={styles.row}>
+      {page > 0 && <Action title="Previous" disabled={busy} onPress={() => void open(page - 1)} />}
+      {rows.length === 12 && <Action title="Next" disabled={busy} onPress={() => void open(page + 1)} />}
+    </View>}
   </Panel>;
 }

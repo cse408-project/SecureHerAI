@@ -112,12 +112,16 @@ public class TrustedContactAlertAccess {
         if (candidates.isEmpty()) return null;
         Alert alert = activeAlert(candidates.getFirst());
         if (alert == null) return null;
+        return new View(latest(alert));
+    }
+
+    Location latest(Alert alert) {
         var live = locations.current(alert.getId(), alert.getUserId()).orElse(null);
-        if (live != null) return new View(new Location(live.latitude(), live.longitude(), live.lastUpdate().toInstant()));
-        if (alert.getLatitude() == null || alert.getLongitude() == null) return new View(null);
+        if (live != null) return new Location(live.latitude(), live.longitude(), live.lastUpdate().toInstant());
+        if (alert.getLatitude() == null || alert.getLongitude() == null) return null;
         Instant observed = alert.getLocationObservedAt() == null
                 ? alert.getTriggeredAt().atZone(ZoneId.systemDefault()).toInstant() : alert.getLocationObservedAt();
-        return new View(new Location(alert.getLatitude(), alert.getLongitude(), observed));
+        return new Location(alert.getLatitude(), alert.getLongitude(), observed);
     }
 
     @Scheduled(fixedDelay = 60000)

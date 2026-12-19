@@ -1,6 +1,7 @@
+import palette from "../constants/palette.json";
 import { View, Text } from "../display/Primitives";
 import React from "react";
-import { Modal, TouchableOpacity, Platform } from "react-native";
+import { Modal, TouchableOpacity } from "react-native";
 
 interface WebAlertButton {
   text: string;
@@ -33,24 +34,17 @@ export function WebAlert({
       onRequestClose={onClose}
     >
       <View
-        className="flex-1 bg-black/50 items-center justify-center p-4"
-        style={{ backdropFilter: Platform.OS === "web" ? "blur(3px)" : "none" }}
+        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 16 }}
       >
-        <View className="bg-white rounded-lg p-6 w-full max-w-sm">
-          <Text copy className="text-lg font-bold mb-2">{title}</Text>
-          <Text copy className="text-gray-600 mb-6">{message}</Text>
+        <View style={{ backgroundColor: palette.paper, borderRadius: 8, padding: 24, width: "100%", maxWidth: 384 }}>
+          <Text copy style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>{title}</Text>
+          <Text copy style={{ color: palette.muted, marginBottom: 24 }}>{message}</Text>
 
-          <View className="flex-row space-x-2">
+          <View style={{ flexDirection: "row", gap: 8 }}>
             {buttons.map((button, index) => (
               <TouchableOpacity
                 key={index}
-                className={`flex-1 p-3 rounded-lg ${
-                  button.style === "destructive"
-                    ? "bg-red-500"
-                    : button.style === "cancel"
-                    ? "bg-gray-200"
-                    : "bg-primary"
-                }`}
+                style={{ flex: 1, padding: 12, borderRadius: 8, backgroundColor: button.style === "destructive" ? palette.danger : button.style === "cancel" ? palette.background : palette.accent }}
                 onPress={() => {
                   if (button.onPress) {
                     button.onPress();
@@ -59,11 +53,7 @@ export function WebAlert({
                 }}
               >
                 <Text
-                  className={`text-center ${
-                    button.style === "destructive" || button.style === "default"
-                      ? "text-white"
-                      : "text-gray-700"
-                  }`}
+                  style={{ textAlign: "center", color: button.style === "cancel" ? palette.ink : "white" }}
                 >
                   {button.text}
                 </Text>

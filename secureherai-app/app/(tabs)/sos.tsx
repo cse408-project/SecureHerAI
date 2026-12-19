@@ -1,3 +1,9 @@
+import SafetyMap from "../../components/SafetyMap";
+import { activityAreas } from "../../components/mapAreas";
+import { useDisplay } from "../../display/Preferences";
+import CaseSummary, { type CaseInfo } from "../../components/CaseSummary";
+import AlertReportAction from "../../components/AlertReportAction";
+import { useAlert } from "../../context/AlertContext";
 import { Text, TextInput, View } from "../../display/Primitives";
 import CancelSos from "../../components/CancelSos";
 import { NotificationFeed } from "../../components/NotificationCenter";
@@ -6,21 +12,26 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { Action, EmptyState, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
-import LiveLocation from "../../components/LiveLocation";
+import { Action, Dialog, EmptyState, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
+import SosPath from "../../components/SosPath";
+import LiveLocation, { refreshLiveAlerts } from "../../components/LiveLocation";
 import { websocketService } from "../../services/websocketService";
-type Alert = { id: string; status: string; triggeredAt: string; severity?: string; canceledAt?: string;
-  responderStatus?: string; victimName?: string; alertMessage?: string; timeline?: AlertTimeline; forwardedFrom?: string };
+type InvitationPreview = { initials?: string; ageBand?: string; latitudeCell?: number; longitudeCell?: number;
+  distanceKm?: number; fromWork: boolean };
+type Alert = CaseInfo & { preview?: InvitationPreview; id: string; reportId?: string; status: string; triggeredAt: string; severity?: string; canceledAt?: string;
+  responderStatus?: string; victimName?: string; victim?: { fullName?: string; profilePicture?: string; ageBand?: string }; timeline?: AlertTimeline; forwardedFrom?: string };
 type Responder = { id: string; fullName: string; badgeNumber?: string; branchName?: string };
 type AlertTimeline = { recordedAt: string; firstProviderAcceptedAt?: string | null; firstResponderAcceptedAt?: string | null };
 type Delivery = { channel: string; state: string; count: number };
 type ResponderAlerts = { success: boolean; data: Alert[] };
 
-const readable = (value: string) => value.toLowerCase().replaceAll("_", " ");
+const readable = (value = "") => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase().replaceAll("_", " ");
 const ongoing = (status: string) => ["ACTIVE", "WAITING"].includes(status);
 
 export default function Alerts() {
   const { user, checkAuthState } = useAuth();
+  const { showConfirmAlert } = useAlert();
+  const [deleting, setDeleting] = useState<string>();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -77,6 +88,30 @@ export default function Alerts() {
     return () => { clearInterval(timer); clearTimeout(refreshTimer); unsubscribe(); };
   }, [load, view]));
 
+  function askDelete(alert: Alert) {
+    if (alert.reportId) {
+      const id = alert.reportId;
+      showConfirmAlert("Linked report", "Delete the linked report first. Open it now?",
+        () => router.push({pathname:"/reports/details",params:{id}}));
+      return;
+    }
+    showConfirmAlert("Delete cancelled alert?",
+      "This permanently removes the SOS, its location history and files used only by this alert. Messages already sent cannot be recalled.",
+      () => { void deleteCancelled(alert.id); }, undefined, "error");
+  }
+
+  async function deleteCancelled(id: string) {
+    if (deleting) return;
+    setDeleting(id);
+    try {
+      await api.request<void>("/sos/alerts/" + id, {method:"DELETE"});
+      setOwn(previous => previous.filter(item => item.id !== id));
+      await load();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not delete the alert.");
+    } finally { setDeleting(undefined); }
+  }
+
   async function changeDuty(status: string) {
     setChangingDuty(true);
     setDutyError("");
@@ -91,20 +126,10 @@ export default function Alerts() {
   async function change(path: string, data: object, method = "PUT") {
     try {
       await api.request(path, { method, body: JSON.stringify(data) });
+      refreshLiveAlerts();
       await load();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update this alert.");
-    }
-  }
-
-  async function openReport(alert: Alert) {
-    const result = await api.getReportByAlertId(alert.id);
-    if (result.success && result.report) {
-      router.push({ pathname: "/reports/details", params: { id: result.report.reportId } });
-    } else if (result.error?.includes("No report found")) {
-      router.push({ pathname: "/reports/submit", params: { alertId: alert.id, triggeredAt: alert.triggeredAt } });
-    } else {
-      setNotice(result.error ?? "Could not open the incident report.");
     }
   }
 
@@ -132,7 +157,10 @@ export default function Alerts() {
         <Text copy style={styles.label}>{pending.length} {pending.length === 1 ? "invitation" : "invitations"} · {accepted.length} {accepted.length === 1 ? "assignment" : "assignments"}</Text>
         {!pending.length && !accepted.length ? <Text copy style={styles.body}>No pending or accepted alerts.</Text> : null}
         {pending.map((alert) => <Panel key={alert.id}>
-          <Text copy style={styles.body}>SOS invitation · {alert.severity ? readable(alert.severity) : "priority unknown"}</Text>
+          <CaseSummary item={{ generated: alert.generated, triggeredAt: alert.triggeredAt, incidentType: alert.incidentType,
+            triggerMethod: alert.triggerMethod, severity: alert.severity }} status="SOS invitation"
+            name={alert.preview?.initials} ageBand={alert.preview?.ageBand} />
+          {alert.preview && <InvitationArea preview={alert.preview} />}
           {alert.forwardedFrom ? <Text copy style={styles.body}>Forwarded by {alert.forwardedFrom}</Text> : null}
           {alert.responderStatus === "FORWARDED" ? <Text copy style={styles.body}>Forwarded</Text> : <View style={styles.row}>
             <Action title="Accept" primary onPress={() => { void change("/responder/accept-alert", { alertId: alert.id }); }} />
@@ -141,8 +169,8 @@ export default function Alerts() {
           <ForwardInvitation alertId={alert.id} onForwarded={load} />
         </Panel>)}
         {accepted.map((alert) => <Panel key={alert.id}>
-          <Text copy style={styles.heading}>{alert.victimName || "Accepted SOS"}</Text>
-          <Text style={styles.body}>{readable(alert.responderStatus ?? alert.status)}</Text>
+          <CaseSummary item={alert} name={alert.victim?.fullName || alert.victimName} photo={alert.victim?.profilePicture} ageBand={alert.victim?.ageBand}
+            status={readable(alert.responderStatus) || "Accepted SOS"} />
           <View style={styles.row}>
             {(alert.responderStatus === "ACCEPTED" || !alert.responderStatus) && <Action title="En route"
               onPress={() => { void change("/responder/update-status", { alertId: alert.id, status: "EN_ROUTE" }); }} />}
@@ -151,28 +179,33 @@ export default function Alerts() {
             <Action title="Resolve" onPress={() => { void change("/responder/update-status", { alertId: alert.id, status: "RESOLVED" }); }} />
             <Action title="Emergency profile" icon="person" onPress={() => router.push({ pathname: "/emergency-profile", params: { alertId: alert.id } })} />
             <Action title="Directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />
+            <AlertReportAction alert={alert} responder />
             <Action title="Shared evidence" icon="attach-file"
               onPress={() => router.push({ pathname: "/sos-evidence", params: { id: alert.id, access: "responder" } })} />
           </View>
           <LiveLocation alertId={alert.id} />
+          <SosPath id={alert.id} active />
         </Panel>)}
+        <ResolvedCases key={accepted.map(item => item.id).join(",")} />
       </Panel> : <>
       {loading && !own.length ? <Text copy style={styles.body}>Loading SOS history...</Text> :
         !own.length && !notice ? <EmptyState icon="history" title="No SOS alerts yet" message="After you send an SOS, you can check delivery and responder updates here." /> : null}
       {own.map((alert) => <Panel key={alert.id}>
-        <Text copy style={styles.heading}>{alert.status === "WAITING" ? "Waiting for a responder" : alert.status === "ACTIVE" ? "Responder accepted" : alert.canceledAt ? "Cancelled" : readable(alert.status)}</Text>
+        <CaseSummary item={alert} name={user?.fullName}
+          status={alert.status === "WAITING" ? "Waiting for a responder" : alert.status === "ACTIVE" ? "Responder accepted" :
+            alert.canceledAt ? "Cancelled" : readable(alert.status)} />
+        <SosPath id={alert.id} active={ongoing(alert.status)} />
         {alert.status === "ACTIVE" && <AssignedTeam alertId={alert.id} />}
-        <Text copy style={styles.body}>Recorded {new Date(alert.timeline?.recordedAt ?? alert.triggeredAt).toLocaleString()}</Text>
         {!!(alert.timeline?.firstProviderAcceptedAt) && <Text copy style={styles.body}>
           First notification accepted by a provider {new Date(alert.timeline.firstProviderAcceptedAt).toLocaleString()}
         </Text>}
         {!!(alert.timeline?.firstResponderAcceptedAt) && <Text copy style={styles.body}>
           First responder acknowledged {new Date(alert.timeline.firstResponderAcceptedAt).toLocaleString()}
         </Text>}
-        {alert.alertMessage ? <Text style={styles.body}>{alert.alertMessage}</Text> : null}
         <View style={styles.row}><Action title="SOS evidence" icon="attach-file"
           onPress={() => router.push({ pathname: "/sos-evidence", params: { id: alert.id } })} /></View>
         {ongoing(alert.status) && <View style={{ gap: 8 }}>
+          <LiveLocation alertId={alert.id} />
           {deliveries?.alertId === alert.id && (deliveries.counts.length ? deliveries.counts.map((item) => <Text copy key={`${item.channel}${item.state}`} style={styles.body}>
             {item.count} {item.channel === "SMS_DEVICE" ? "phone SMS" : readable(item.channel)}, {
               item.state === "UNCONFIRMED" ? "delivery unconfirmed" :
@@ -185,11 +218,67 @@ export default function Alerts() {
             {alert.status === "ACTIVE" && <Action title="Directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />}
           </View>
         </View>}
-        <View style={styles.row}><Action title="Incident report" icon="description" onPress={() => { void openReport(alert); }} /></View>
+        <View style={styles.row}>
+          <AlertReportAction alert={alert} />
+          {!!alert.canceledAt && alert.status === "DELETED" &&
+            <Action title="Delete alert" icon="delete-outline" variant="quiet" loading={deleting === alert.id}
+              disabled={!!deleting} onPress={() => askDelete(alert)} />}
+        </View>
       </Panel>)}
       </>}
     </>}
   </SafetyScreen>;
+}
+
+function InvitationArea({ preview }: { preview: InvitationPreview }) {
+  const [show, setShow] = useState(false);
+  const { bn, t } = useDisplay();
+  const { latitudeCell, longitudeCell, distanceKm, fromWork } = preview;
+  if (latitudeCell == null || longitudeCell == null) return <Text copy style={styles.body}>Location unavailable</Text>;
+  const distance = distanceKm == null ? null : distanceKm < 1 ? t("Under 1 km")
+    : t("About") + " " + distanceKm.toLocaleString(bn ? "bn-BD" : "en-GB") + " " + t("km");
+  return <View style={styles.row}>
+    {distance ? <Text style={styles.label}>{distance} {t(fromWork ? "from work" : "from you")}</Text> : null}
+    <Action title="View area" icon="map" onPress={() => setShow(true)} />
+    {show && <Dialog visible title="Approximate area" onClose={() => setShow(false)}>
+      <View style={{ height: 280, borderRadius: 12, overflow: "hidden" }}>
+        <SafetyMap center={[(longitudeCell + 0.5) / 100, (latitudeCell + 0.5) / 100]} zoom={13}
+          areas={activityAreas([{ latitudeCell, longitudeCell, level: "YELLOW" }])} />
+      </View>
+      <Text copy style={styles.body}>The shaded area is approximate. Accept the SOS to see the available location.</Text>
+      <Action title="Close" onPress={() => setShow(false)} />
+    </Dialog>}
+  </View>;
+}
+
+function ResolvedCases() {
+  const [open, setOpen] = useState(false);
+  const [cases, setCases] = useState<(CaseInfo & Pick<Alert,"id"|"reportId"|"triggeredAt">)[]>([]);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  useFocusEffect(useCallback(() => {
+    if (!open) return;
+    let current = true;
+    setLoading(true);
+    setError(false);
+    void api.request<typeof cases>("/responder/resolved-cases")
+      .then(data => { if (current) setCases(data); })
+      .catch(() => { if (current) setError(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [open]));
+  return <>
+    <Action title="Resolved alerts" icon={open ? "expand-less" : "expand-more"} selected={open} onPress={() => setOpen(!open)} />
+    {open && (loading ? <Text copy style={styles.body}>Loading SOS history...</Text> :
+      error ? <Text copy style={styles.error}>Could not load alerts.</Text> :
+      !cases.length ? <Text copy style={styles.body}>No resolved alerts yet.</Text> :
+      cases.map(item => <View key={item.id} style={styles.pageTitle}>
+        <CaseSummary item={item} status="Resolved" />
+        <Action title="Shared evidence" icon="attach-file"
+          onPress={() => router.push({ pathname: "/sos-evidence", params: { id: item.id, access: "responder" } })} />
+        <AlertReportAction alert={item} responder />
+      </View>))}
+  </>;
 }
 
 function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwarded: () => Promise<void> }) {

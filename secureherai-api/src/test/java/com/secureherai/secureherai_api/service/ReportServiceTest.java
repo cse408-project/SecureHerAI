@@ -28,6 +28,47 @@ import com.secureherai.secureherai_api.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ReportServiceTest {
+    @Mock
+    private com.secureherai.secureherai_api.repository.AlertResponderRepository assignments;
+
+    @Test
+    void acceptedResponderCreatesPrivateReportForOwnerAndPendingInviteCannot() {
+        var id = UUID.randomUUID();
+        var owner = UUID.randomUUID();
+        testUser.setRole(User.Role.RESPONDER);
+        var alert = new Alert();
+        alert.setUserId(owner);
+        submitReportRequest.setAlertId(id);
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
+        when(alertRepository.lockById(id)).thenReturn(Optional.of(alert));
+        var assignment = new com.secureherai.secureherai_api.entity.AlertResponder(id, testUserId,
+                com.secureherai.secureherai_api.enums.AlertStatus.PENDING);
+        when(assignments.findByAlertIdAndResponderId(id, testUserId)).thenReturn(Optional.of(assignment));
+        assertFalse(reportService.submitReport(testUserId, submitReportRequest).isSuccess());
+        verify(reportRepository, never()).save(any());
+        assignment.setStatus(com.secureherai.secureherai_api.enums.AlertStatus.ACCEPTED);
+        when(reportRepository.save(any())).thenReturn(testReport);
+        assertTrue(reportService.submitReport(testUserId, submitReportRequest).isSuccess());
+        verify(reportRepository).save(argThat(r -> owner.equals(r.getUserId()) &&
+                id.equals(r.getAlertId()) && "private".equals(r.getVisibility())));
+    }
+
+    @Test
+    void ownerSeesLinkedPrivateVoiceClipAndCanManageIt() {
+        var id = UUID.randomUUID();
+        testReport.setAlertId(id);
+        testReport.setVisibility("private");
+        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(storedMedia.linkedSosFiles(testReportId, testUserId, true, false))
+                .thenReturn(List.of(new StoredMediaService.LinkedFile("clip", true, false, true)));
+        var details = reportService.getReportDetails(testReportId, testUserId, "USER").getReport();
+        assertEquals(List.of("clip"), details.getEvidence());
+        assertEquals(details.getEvidence(), details.getSosEvidence());
+        assertEquals(details.getEvidence(), details.getVoiceEvidence());
+        assertEquals(details.getEvidence(), details.getPublishableEvidence());
+        assertTrue(details.getPublicEvidence().isEmpty());
+        assertFalse(reportService.getReportDetails(testReportId, UUID.randomUUID(), "USER").isSuccess());
+    }
 
     @Mock
     private IncidentReportRepository reportRepository;
@@ -96,9 +137,27 @@ class ReportServiceTest {
     }
 
     @Test
+    void rejectsThirdAttachmentBeforeCreatingReport() {
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
+        submitReportRequest.setEvidence(List.of("a", "b", "c"));
+        assertFalse(reportService.submitReport(testUserId, submitReportRequest).isSuccess());
+        verify(reportRepository, never()).save(any());
+        verifyNoInteractions(evidenceRepository);
+    }
+
+    @Test
+    void weeklyQuotaBlocksStandaloneReportBeforeSaving() {
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
+        when(reportRepository.countByUserIdAndAlertIdIsNullAndGeneratedFalseAndCreatedAtAfter(eq(testUserId), any()))
+                .thenReturn(3L);
+        assertFalse(reportService.submitReport(testUserId, submitReportRequest).isSuccess());
+        verify(reportRepository, never()).save(any());
+    }
+
+    @Test
     void testSubmitReport_Success() {
         // Arrange
-        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
         when(reportRepository.findByUserIdAndIncidentTimeBetween(any(), any(), any())).thenReturn(new ArrayList<>());
         when(reportRepository.save(any(IncidentReport.class))).thenReturn(testReport);
 
@@ -115,7 +174,7 @@ class ReportServiceTest {
     @Test
     void testSubmitReport_UserNotFound() {
         // Arrange
-        when(userRepository.findById(testUserId)).thenReturn(Optional.empty());
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.empty());
 
         // Act
         ReportResponse.GenericResponse response = reportService.submitReport(testUserId, submitReportRequest);
@@ -129,10 +188,10 @@ class ReportServiceTest {
     void testSubmitReport_WithEvidenceUrls() {
         // Arrange
         List<String> evidenceUrls = Arrays.asList("/api/media/image.jpg", "/api/media/video.mp4");
-        when(storedMedia.ownedBy(eq(testUserId), anyString())).thenReturn(true);
+        when(storedMedia.canAttach(eq(testUserId), anyString())).thenReturn(true);
         submitReportRequest.setEvidence(evidenceUrls);
         
-        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
         when(reportRepository.findByUserIdAndIncidentTimeBetween(any(), any(), any())).thenReturn(new ArrayList<>());
         when(reportRepository.save(any(IncidentReport.class))).thenReturn(testReport);
 
@@ -151,7 +210,7 @@ class ReportServiceTest {
         UUID alertId = UUID.randomUUID();
         submitReportRequest.setAlertId(alertId);
         
-        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
         var alert = new Alert();
         alert.setUserId(testUserId);
         when(alertRepository.lockById(alertId)).thenReturn(Optional.of(alert));
@@ -171,7 +230,7 @@ class ReportServiceTest {
         submitReportRequest.setAlertId(alertId);
         var alert = new Alert();
         alert.setUserId(UUID.randomUUID());
-        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
         when(alertRepository.lockById(alertId)).thenReturn(Optional.of(alert));
 
         assertFalse(reportService.submitReport(testUserId, submitReportRequest).isSuccess());
@@ -183,7 +242,7 @@ class ReportServiceTest {
         // Arrange
         submitReportRequest.setLocation(null);
         
-        when(userRepository.findById(testUserId)).thenReturn(Optional.of(testUser));
+        when(userRepository.lockById(testUserId)).thenReturn(Optional.of(testUser));
         when(reportRepository.save(any(IncidentReport.class))).thenReturn(testReport);
 
         // Act
@@ -237,7 +296,7 @@ class ReportServiceTest {
         
         when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
 
-        when(storedMedia.ownedBy(testUserId, "/api/media/image.jpg")).thenReturn(true);
+        when(storedMedia.canAttach(testUserId, "/api/media/image.jpg")).thenReturn(true);
 
         // Act
         ReportResponse.GenericResponse response = reportService.uploadEvidence(testUserId, uploadRequest);
@@ -515,5 +574,43 @@ class ReportServiceTest {
         // Assert
         assertTrue(response.isSuccess());
         assertEquals(1, response.getReports().size());
+    }
+
+    @Test
+    void publicReportDoesNotPublishPrivateFilesToReadersOrUnassignedResponders() {
+        testReport.setVisibility("public");
+        var restricted = new ReportEvidence();
+        restricted.setFileUrl("restricted");
+        restricted.setUploaderId(testUserId);
+        var published = new ReportEvidence();
+        published.setFileUrl("approved");
+        published.setUploaderId(testUserId);
+        published.setPublicAllowed(true);
+        when(reportRepository.findById(testReportId)).thenReturn(Optional.of(testReport));
+        when(evidenceRepository.findByReportIdOrderByUploadedAt(testReportId)).thenReturn(List.of(restricted, published));
+        for (var role : List.of("USER", "RESPONDER")) {
+            var response = reportService.getReportDetails(testReportId, UUID.randomUUID(), role).getReport();
+            assertEquals(List.of("approved"), response.getEvidence());
+            assertTrue(response.getPublishableEvidence().isEmpty());
+        }
+        var admin = reportService.getReportDetails(testReportId, UUID.randomUUID(), "ADMIN").getReport();
+        assertEquals(List.of("restricted", "approved"), admin.getEvidence());
+        assertTrue(admin.getPublishableEvidence().isEmpty());
+        var owner = reportService.getReportDetails(testReportId, testUserId, "USER").getReport();
+        assertEquals(List.of("restricted", "approved"), owner.getPublishableEvidence());
+        testReport.setVisibility("officials_only");
+        assertEquals(List.of("approved"), reportService.getReportDetails(testReportId, testUserId, "USER")
+                .getReport().getPublicEvidence());
+        assertTrue(reportService.getReportDetails(testReportId, UUID.randomUUID(), "RESPONDER")
+                .getReport().getEvidence().isEmpty());
+    }
+
+    @Test
+    void aReplacementReportCannotInheritSosPublication() {
+        var id = UUID.randomUUID();
+        testReport.setAlertId(id);
+        when(reportRepository.lockById(testReportId)).thenReturn(Optional.of(testReport));
+        reportService.deleteReport(testReportId, UUID.randomUUID(), "ADMIN");
+        verify(storedMedia).resetSosPublication(id, testReport.getUserId());
     }
 }

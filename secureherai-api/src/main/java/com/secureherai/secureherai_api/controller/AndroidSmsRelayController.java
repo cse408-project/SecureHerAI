@@ -24,7 +24,7 @@ public class AndroidSmsRelayController {
     }
 
     public record Pair(@NotNull UUID deviceKey, @NotBlank @Size(max = 500) String token) {}
-    public record Claim(@NotNull UUID deviceKey) {}
+    public record Claim(@NotNull UUID deviceKey, boolean includeLocation) {}
     public record Receipt(@NotNull UUID deviceKey, @NotNull @Pattern(regexp = "\\+8801[3-9]\\d{8}") String phone,
                           @NotNull DeviceResult result) {}
 
@@ -46,8 +46,9 @@ public class AndroidSmsRelayController {
     }
 
     @PostMapping("/{alertId}/claim")
-    public List<String> claim(Principal principal, @PathVariable UUID alertId, @Valid @RequestBody Claim request) {
-        return relay.claim(owner(principal), alertId, request.deviceKey());
+    public List<?> claim(Principal principal, @PathVariable UUID alertId, @Valid @RequestBody Claim request) {
+        var recipients = relay.claim(owner(principal), alertId, request.deviceKey());
+        return request.includeLocation() ? recipients : recipients.stream().map(AndroidSmsRelay.Recipient::phone).toList();
     }
 
     @PostMapping("/{alertId}/result")

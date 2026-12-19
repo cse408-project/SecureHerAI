@@ -16,6 +16,11 @@ public class Alert {
     @Column(nullable = false)
     private boolean generated;
 
+    @Transient
+    private UUID reportId;
+    public UUID getReportId() { return reportId; }
+    public void setReportId(UUID value) { reportId = value; }
+
     public boolean isGenerated() { return generated; }
 
     @Id

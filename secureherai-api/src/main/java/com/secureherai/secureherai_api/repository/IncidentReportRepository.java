@@ -36,6 +36,8 @@ public interface IncidentReportRepository extends JpaRepository<IncidentReport, 
        List<IncidentReport> findByUserId(UUID userId);
 
        // Find reports by user ID ordered by creation date
+       long countByUserIdAndAlertIdIsNullAndGeneratedFalseAndCreatedAtAfter(UUID userId, java.time.LocalDateTime since);
+
        List<IncidentReport> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
        // Find report by ID and user ID (for authorization)

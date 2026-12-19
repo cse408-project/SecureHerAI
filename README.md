@@ -6,6 +6,224 @@ The development database contains [generated Bangladesh data](demo/README.md). O
 
 SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and maps. The repository contains an Expo client, a Spring Boot API, and an optional local speech worker.
 
+## Features
+
+### App and account
+
+- Android and responsive web
+- Public landing page
+  - Quick guide, FAQs and contributor links
+- English and Bangla
+- Light and dark themes
+- Reduced motion and screen reader labels
+- Registration and sign-in
+  - Email and password
+  - Email verification and login codes
+  - Google Sign-In and account linking
+  - Linked-account status
+  - Password recovery and reset
+  - Sign-out and account deletion
+- Personal, responder and administrator workspaces
+
+### Safety setup and profile
+
+- Three-step onboarding
+  - Personal details
+  - Emergency contacts and profile
+  - Safety features
+  - Skip, resume and readiness checklist
+- Profile photo, name, phone number and date of birth
+- Occupation, workplace address and map pin
+- Home and other saved places
+  - Add, view, edit and remove
+- Blood group, medical conditions and allergies
+- Optional National ID review
+  - Manual entry and image scanning
+  - Document and profile matching
+  - Review requests, withdrawal and verification status
+
+### Trusted contacts and nearby users
+
+- Trusted contact management
+  - Add, edit and remove
+  - Relationship, phone number and email
+  - Per-contact SMS preferences
+  - Per-contact map links in SMS and email
+  - Offline contact synchronization
+- Trusted alert access
+  - Verification codes
+  - Authorized location viewing
+- Nearby emergency notices
+  - Separate sharing and receiving preferences
+  - Temporary coarse location presence
+  - Read-only area notices and emergency dialing
+
+### Emergency SOS
+
+- Manual SOS with confirmation
+- Voice and motion triggers through Safety Mode
+- Send SOS and record audio
+- Emergency calling and SOS message copying
+- Automatic location attachment
+  - Recent location and delayed GPS updates
+  - Trigger location, five-minute SOS path points and latest location
+  - Automatic live participant locations
+- Alert history and details
+  - Severity and status
+  - Assigned responder team
+  - Delivery and acknowledgment tracking
+  - Additional responder requests
+  - SOS cancellation and resolution
+- Offline queue, reconnection retries and duplicate prevention
+
+### Safety Mode
+
+- Start from Overview or Safety map
+- 30 minutes, 1 hour, 2 hours or until stopped
+- Independent device preferences for voice and motion
+- On-device voice SOS
+  - Personal phrase training in any language
+  - Practice, matching, retraining and pattern removal
+  - Automatic SOS and 20-second rolling audio evidence
+- Android motion SOS
+  - Alternating phone tilts
+  - Motion-only operation and practice mode
+- Android foreground monitoring
+  - Background and locked-screen detection
+  - Ongoing notification with zone, detectors, SOS and SIM status
+  - Notification stop action
+- Web monitoring
+  - Open-tab voice detection
+  - Visible-page location updates and desktop warnings
+- Activity zones
+  - Green, yellow, red and unknown states
+  - Recent public reports and generated-data labels
+  - Location freshness checks, zone stabilization and warning cooldowns
+- Automatic detector pause during SOS and resumption after cancellation or resolution
+- **I'm safe** and independent SOS cancellation
+
+### Notifications and delivery
+
+- In-app notification center
+  - Unread count, filters and alert links
+  - Mark one or all as read
+- Real-time WebSocket updates
+- Android push and Web Push
+- Email alerts
+- Personal Android SIM messaging
+  - Direct emergency SMS with or without internet
+  - Paired-phone relay for online alerts from other devices
+  - Phone linking, replacement and unlinking
+  - SIM readiness and send status
+- Notification and delivery preferences
+
+### Safety map and navigation
+
+- OpenStreetMap, current location and recentering
+- Bangladesh place search and map selection
+- Map layers
+  - Public incident pins and personal report pins
+  - Report density and activity zones
+  - Saved places and district history
+- Pin summaries, overlapping pin navigation and report links
+- Directions
+  - Start and destination selection
+  - Current location and favorite place suggestions
+  - Shortest and lower-activity route comparison
+  - Swap, reset and route preview
+  - Walking, cycling and driving
+  - Public transit directions in Google Maps
+  - Alert directions and external map links
+
+### Incident reports and collaboration
+
+- Report creation, editing and deletion
+  - Standalone reports (three in seven days) and SOS-linked reports
+  - Create or edit from Overview, accepted assignments and resolved alerts
+  - Shared SOS and report attachments
+  - Incident category, date, time, location and description
+  - Involved parties and actions taken
+  - Anonymous reporting
+  - Public, officials-only and private visibility
+- All reports and personal reports
+  - Search, filters, categories and statistics
+  - Report details and map links
+- Shared authorship
+  - Ownership claims and claim review
+  - Approval, rejection, withdrawal and flagging
+  - Co-author attribution, editing, removal and departure
+  - Primary authorship offers, acceptance and cancellation
+
+### Evidence and media
+
+- Quick capture during an active SOS
+- SOS and report evidence management
+  - Silent in-app photo capture and 20-second audio and video clips
+  - Two SOS files and two report files, up to 5 MiB each
+  - Recording timer and microphone level
+  - File selection, draft preview and removal
+  - Automatic saving on existing cases
+  - Upload progress, retry and resumable uploads
+- Image viewing, audio and video playback, PDF preview
+- Private storage and authorized media access
+  - Case owner, uploader, assigned responder and administrator access
+  - Individual file publication and revocation on public reports
+  - Linked SOS evidence and voice trigger labels
+
+### Responders
+
+- Invitation preview with age band, approximate area and distance
+- Assigned case cards with profile photo preview, location and time
+
+- Occupation and workplace coverage recommendations
+- Responder applications
+  - Police, medical, fire service, security and other services
+  - Badge or staff ID, station, branch and work location
+  - Credential upload, preview, replacement and removal
+  - Application editing, review status and corrections
+- Responder search, profile and availability
+  - Available, busy and off duty
+- Emergency inbox
+  - Pending invitations and accepted assignments
+  - Accept, decline, forward and cancel forwarding
+  - En route, arrived and resolved statuses
+  - Alert details, navigation and location updates
+- Assigned-case access
+  - Emergency profile, photo and verification status
+  - Trusted contacts, saved places and medical information
+  - Authorized National ID reveal
+  - Evidence and linked reports
+
+### Administration and verification
+
+- Dashboard counts, activity charts and review queues
+- Account directory, search, filters and profile details
+- Identity and professional credential reviews
+  - Gemini document checks and CPU OCR fallback
+  - Field matching and sample document tests
+  - Approval, correction requests and rejection
+- Responder access management and revocation
+- SOS and report evidence review
+- Report claim moderation
+
+### Bangladesh district history
+
+- Scheduled source collection and dataset imports
+- District summaries, historical counts and map overlays
+- Source references and dataset attribution
+- Archive review and publication
+- Correction feedback and review
+- District history links on incident reports
+
+### Simulation and testing
+
+- Generated Bangladesh profiles, responders, alerts and reports
+- All 64 districts and generated-data indicators
+- Isolated multi-role simulation
+- Simulated locations and zone transitions
+- API health and service readiness checks
+- Voice recognition benchmarks and detector tests
+
 ## Welcome and sign-in
 
 Open [the local home page](http://localhost:8081/) in a signed-out browser to see the public introduction. Sign in at [`/login`](http://localhost:8081/login) or create an account at [`/register`](http://localhost:8081/register). Select the SecureHerAI logo on an account form to return home. Signed-in users go straight to Overview.
@@ -23,6 +241,8 @@ Overview and Settings show the role assigned by the API. Desktop navigation also
 After a role change, sign out and sign back in to refresh your session. The API checks permissions independently of the navigation.
 
 ## Run locally
+
+On a configured Windows laptop, double-click [run.cmd](run.cmd) to choose a platform or run `.\run.cmd web`, `.\run.cmd android` or `.\run.cmd both` from the repository root. See the [launcher guide](TEST_GUIDE.md#windows-quick-start) for USB setup and options.
 
 Use JDK 21 or later, Node.js 24, npm, and the Supabase project. Spring Boot runs directly on your computer and connects to Supabase for PostgreSQL. The API does not need a local database server.
 
@@ -65,11 +285,17 @@ Choose a starting point and destination, then select a travel mode to calculate 
 
 On Windows, run `.\secureherai-api\speech\start.cmd` from the repository root. It reuses an installed worker or creates a Python 3.12 environment. Keep the terminal open. On other platforms, install `speech/requirements.txt` in a virtual environment and run `python -m uvicorn app:app --host 127.0.0.1 --port 8090` from `secureherai-api/speech`.
 
-With the local Spring profile, a missing or blank `SPEECH_URL` defaults to `http://127.0.0.1:8090`. Set `SPEECH_ENABLED=false` to disable voice processing. Other profiles require an explicit worker URL. Restart the API after changing its environment. [Local service readiness](http://localhost:8080/api/isOk?services) checks the database and speech worker without sending audio.
+With the local Spring profile, a missing or blank `SPEECH_URL` defaults to `http://127.0.0.1:8090`. Set `SPEECH_ENABLED=false` to disable the optional server transcription service. Other profiles require an explicit worker URL. Restart the API after changing its environment. [Local service readiness](http://localhost:8080/api/isOk?services) checks the database and speech worker without sending audio.
 
 The first startup downloads the multilingual Whisper Small weights. The CPU worker detects speech language automatically. Set `WHISPER_MODEL` in the worker environment to compare another multilingual checkpoint, including the previous `sha1779/Faster_BengaliRegionalASR` model. Emergency audio stays within your app infrastructure. [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
 
-Use **Overview → Voice SOS → Practice phrase** to check your normal or quiet voice without creating an alert. **Start listening** arms voice SOS on the dashboard for up to 30 seconds, with short recordings separated by a check. Say the phrase when the status reads **Listening now**. Cancelling or leaving the dashboard ends the listening session. A request already accepted by the API can still create an alert. Whispered speech has yet to be validated across microphones and background noise. Manual SOS remains available while speech is disabled or the worker is starting.
+**Safety Mode** combines nearby report warnings with optional automatic SOS. Open **Settings → Safety Mode → Set up detectors** or use the final setup step. Teach a phrase to each device, or test the tilt sequence on Android. Turn on the detectors you want. Only starting Safety Mode arms them. Voice and motion both work independently. No transcription worker or Gemini key is needed for these triggers.
+
+Start from Overview or Safety map. Choose 30 minutes, one hour, two hours or **Until stopped**. Android runs one foreground service with an ongoing notification, even when you leave the screen. Force-stop, reboot, microphone conflicts and power-saving restrictions can interrupt it. Web location requires a visible page. A suspended tab may stop detecting speech. **I'm safe** stops monitoring without cancelling any SOS or its queued delivery. See [device checks](TEST_GUIDE.md#safety-mode).
+
+A match attempts SOS immediately and pauses both detectors. Once the last active SOS closes and pending delivery finishes, the selected detectors resume if Safety Mode is still running. With Voice SOS armed, manual, tilt and voice triggers save up to 20 seconds of preceding audio. Voice matches carry a Voice trigger label. Training and practice never save recordings. The device-specific detector can miss whispers or respond to playback. Test under realistic conditions and keep manual SOS available.
+
+**Case evidence** can be captured directly on Overview during an SOS. Completed captures on an existing case save automatically for the case owner, uploader, assigned responders and admins. Selected files and new report drafts can be reviewed before submission. Publishing a report leaves its files private until the uploader explicitly publishes each one. SOS files can be published only through a linked public report. Existing opt-outs from responder access are retained.
 
 ### Optional Docker API check
 
@@ -78,8 +304,8 @@ The image runs the Spring Boot API using the existing Supabase database. Build t
 ### Contact SMS, nearby notices and trips
 
 - After signing in, choose Home in Saved places, add a trusted contact, and review your emergency profile. Enter your NID manually or check the digits after scanning your card. For optional NID storage, set a stable server-only `EMERGENCY_NID_KEY` generated with `openssl rand -base64 32`. Keep a private backup. The local Spring profile reads `secureherai-api/.local/safety.env` before `.env` and `.env.local`. Existing environment variables take precedence.
-- Enable **Text trusted contacts during SOS** and select eligible contacts. Set `ANDROID_DIRECT_SMS_ENABLED=true` before Android prebuild and `SOS_SMS_ANDROID_RELAY_ENABLED=true` on the API. On Android, choose a default SMS SIM, grant SMS and notification permissions, sync contacts and link this phone in Settings. Online SOS from either platform uses Firebase push to wake the paired phone. Offline Android uses its synced numbers. Carrier charges apply. [Android SEND_SMS](https://developer.android.com/reference/android/Manifest.permission#SEND_SMS)
-- To test nearby notices, enable `NEARBY_NOTICES_ENABLED=true` and opt in separately as a sender and recipient. The recipient enters **Going outside** to establish coarse presence. Enable the PostGIS extension before applying V11 to activate its spatial index. The service can also use the indexed coordinate grid. [Supabase PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)
+- Enable **Text trusted contacts during SOS** and select eligible contacts. Set `ANDROID_DIRECT_SMS_ENABLED=true` before Android prebuild and `SOS_SMS_ANDROID_RELAY_ENABLED=true` on the API. On Android, choose a default SMS SIM, grant SMS and notification permissions, sync contacts and link this phone in Settings. Android uses the configured SIM online and offline. Web uses Firebase push to wake the paired phone. With location sharing enabled for a contact, texts and email can include a map link to the recorded position. The email also includes a protected link for live updates. A recipient can keep a map link after cancellation. Carrier charges apply. [Android SEND_SMS](https://developer.android.com/reference/android/Manifest.permission#SEND_SMS)
+- To test nearby notices, enable `NEARBY_NOTICES_ENABLED=true` and opt in separately as a sender and recipient. The recipient enters **Safety Mode** to establish coarse presence. Enable the PostGIS extension before applying V11 to activate its spatial index. The service can also use the indexed coordinate grid. [Supabase PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)
 - Create a separate private Supabase bucket for `MEDIA_S3_DOCUMENT_BUCKET` when using S3. Responder applicants upload a supporting document and administrators review it in the app. Application decisions remain with administrators. [Supabase private buckets](https://supabase.com/docs/guides/storage/buckets/fundamentals)
 
 ## Bangladesh historical data
@@ -90,11 +316,13 @@ V27 retires the individual news queue. Spring checks ten minutes after startup a
 
 ## Windows development server
 
-Run one Metro server on port 8081 for both web and Android. On Windows the app limits Metro to two workers and 32 simultaneous cache operations. After changing Metro configuration, stop the old server and run `npm run web -- --clear` once in `secureherai-app`.
+Run one Metro server on port 8081 for both web and Android. On Windows the app limits Metro to two workers and 32 simultaneous cache operations. Stop Metro before updating Expo or running npm installs. After changing dependencies, restart Metro with `npx expo start --dev-client --localhost --port 8081 --clear` from `secureherai-app`. For native dependency changes, also rebuild with `.\run.cmd android --build` from the repository root.
 
 If Windows still reports `EMFILE` during Fast Refresh, use `cmd.exe /c "set CI=1&& npm run web"` in PowerShell for a session without file watching. Restart that session after source edits. The normal `npm run web` command restores Fast Refresh.
 
 ## Verify
+
+The client pins patched versions of the CSS selector parser and test tooling through npm overrides. Recheck these pins after upgrading Expo, Jest or React Native SVG. Use Node 24, run `npm ci` from `secureherai-app` and verify `npm ls --all`, `npm audit`, `npx expo install --check` and `npx expo-doctor` before testing both bundles.
 
 ```sh
 cd secureherai-api
@@ -108,7 +336,7 @@ npm run build:android:bundle
 
 On Windows use `mvnw.cmd test`. The Android bundle command verifies JS bundling. Use `npm run android` with the Android toolchain for native compilation and device testing.
 
-If Ninja reports a long filename or fails to create a CMake directory on Windows, use a short checkout path such as `D:\SecureHerAI` and set `GRADLE_USER_HOME` to a short path such as `D:\gradle-cache`. Install the Expo dependencies within that checkout so the native build also gets a short `node_modules` path.
+On Windows the Expo plugin in `plugins/withWindowsCmake.js` puts native build files under `GRADLE_USER_HOME/shai-cxx`, shortens object paths and limits simultaneous C++ compiles to two. If you already have a generated Android project from before the plugin was added, run `npx expo prebuild --platform android` once from `secureherai-app` before rebuilding.
 
 Use disposable accounts and a local mail inbox for test alerts. Register a user, add a trusted contact, send a manual SOS, retry the same request, then confirm that the alert appears once and that its delivery status reports provider acceptance independently of a human response. Test voice with English and Bangla clips, location permission denied, an unrelated phrase, and an unavailable speech worker. Check that a different account cannot open private reports or attachments.
 
@@ -130,15 +358,15 @@ Mark generated audio entries with `"synthetic": true`. For fabricated PDFs, use 
 
 **Optional CPU OCR backup.** With Node.js 24 on the API host, run `npm ci --prefix secureherai-api/ocr` from the repository root, then restart Spring from `secureherai-api`. The install prepares English and Bengali data locally. Use `LOCAL_OCR_DIRECTORY` for a different worker directory or `LOCAL_OCR_ENABLED=false` to disable it. The Java-only Docker image requires Node and this directory added separately. Run `./mvnw "-Docr.integration=true" test` from the API folder to include the synthetic card check.
 
-Open **Settings ? Edit profile**. Use **Personal** for your name, birth date, phone and photo, **Medical** for optional information for assigned responders, and **National ID** for your number and review status. All sections share one save action.
+Open **Settings → Edit profile**. Use **Personal** for your name, birth date, phone and photo, **Medical** for optional information for assigned responders, and **National ID** for your number and review status. All sections share one save action.
 
-Under **National ID**, type the number or use **Scan ID**. Check the digits. To verify your details, select **Request verification** before saving. One photo works for both steps. With a saved number, choose **Add ID photo** to request review. Sharing with Google is optional and requires explicit consent. Without it, the API can use CPU recognition. If cloud comparison returns no fields, the reviewer can receive local suggestions. OCR reads the first PDF page only. Check all pages manually. OCR alone cannot approve a user or responder.
+Under **National ID**, enter the number or choose **Scan ID**. Check the digits and choose **Save and verify**. A typed number alone is saved without a photo check. If the check fails, try another photo, correct the details or choose **Send for review**.
 
 A scan by itself does not submit a review. A review photo is encrypted for up to seven days and removed on a decision, withdrawal or a change to name, birth date or NID. Protect database backups and keep the encryption key separate.
 
-Gemini 3.1 Flash-Lite can extract the name, date of birth and NID. Spring compares all three with the saved details. A full match earns the green **NID checked** badge and removes the review photo. Incomplete comparisons and manual requests go to **Admin dashboard ? Identity reviews**. Reviewers compare the saved fields directly against the submitted document. There is no government lookup. Staff permissions require separate administrator approval.
+Gemini 3.1 Flash-Lite can extract the name, date of birth and NID. Spring compares all three with the saved details. A full match earns the green **NID checked** badge and removes the review photo. Only explicit escalations go to **Admin dashboard → Identity reviews**. Reviewers compare the saved fields directly against the submitted document. There is no government lookup. Staff permissions require separate administrator approval.
 
-Set `GEMINI_API_KEY` on the backend only. The regular ID and responder forms offer Google processing when the key is set, the selected model is supported and `GEMINI_DOCUMENT_DAILY_LIMIT` is positive. Each document needs uploader consent. Previous uploads retain their original consent. Check [Gemini terms](https://aistudio.google.com/docs/terms) before sending any personal data. Use fictional documents when testing with unpaid services.
+Set `GEMINI_API_KEY` on the backend only. The regular ID and responder forms offer Google processing when the key is set, the selected model is supported and `GEMINI_DOCUMENT_DAILY_LIMIT` is positive. The scan and upload actions explain Google processing before selection. The app records consent with the submitted document. Previous uploads retain their original consent. Check [Gemini terms](https://aistudio.google.com/docs/terms) before sending any personal data. Use fictional documents when testing with unpaid services.
 
 `GEMINI_DOCUMENT_MODEL` defaults to `gemini-3.1-flash-lite` for extraction. Leave it unchanged. New staff comparisons use `gemini-decision-2` with the same backend key and budget. The daily limit defaults to 50 attempts per API process per UTC day and resets on restart. Set it to 0 to disable cloud document processing. Scanning and comparison are separate requests. See the [upload walkthrough](TEST_GUIDE.md#test-gemini-from-the-regular-upload-screens). The command-line benchmark also accepts `probe` to check two synthetic examples.
 

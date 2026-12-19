@@ -37,6 +37,31 @@ public class AdminController {
         return scanner.testSample(sample);
     }
 
+    @GetMapping("/evidence")
+    public ResponseEntity<?> evidence(@RequestParam(defaultValue = "0") int page) {
+        if (page < 0 || page > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(db.queryForList("""
+                with cases as (
+                    select alert_id as id, 'SOS' as kind, count(*) as files, max(created_at) as recent
+                        from sos_evidence group by alert_id
+                    union all
+                    select report_id, 'Report', count(*), max(uploaded_at)
+                        from report_evidence group by report_id
+                    order by recent desc, id, kind limit 12 offset ?
+                )
+                select c.*, coalesce(a.incident_type,r.incident_type) as "incidentType",
+                    coalesce(a.triggered_at,r.incident_time) as "triggeredAt", a.trigger_method as "triggerMethod",
+                    coalesce(a.generated,r.generated) as generated, coalesce(a.status::text,r.status::text) as status,
+                    coalesce(a.address,r.address) as address, a.severity,
+                    case when r.anonymous is not true then u.full_name end as "victimName"
+                from cases c
+                left join alerts a on c.kind='SOS' and a.id=c.id
+                left join incident_reports r on c.kind='Report' and r.id=c.id
+                left join users u on u.id=coalesce(a.user_id,r.user_id)
+                order by c.recent desc, c.id, c.kind
+                """,page * 12));
+    }
+
     @GetMapping("/stats")
     public ResponseEntity<?> overview(Principal principal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(db.queryForMap("""

@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(SOSController.class)
 @Import(TestSecurityConfig.class)
 class SOSControllerTest {
+    @MockitoBean com.secureherai.secureherai_api.service.SosEvidenceService evidence;
 
     @Autowired
     private MockMvc mockMvc;
@@ -164,6 +165,7 @@ class SOSControllerTest {
                 .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUserId.toString()))
                 .param("requestId", requestId.toString()))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.success").value(true));
+        verify(evidence).trigger(testAlert.getId(), testUserId, requestId, recording.getBytes());
     }
 
     @Test
@@ -175,6 +177,7 @@ class SOSControllerTest {
                 .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUserId.toString())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.recognized").value(true));
         verify(sosService, never()).processVoiceTranscript(any(), any(), any(), any());
+        org.mockito.Mockito.verifyNoInteractions(evidence);
     }
 
     @Test

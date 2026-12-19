@@ -1,3 +1,4 @@
+import { SearchField } from "../../components/PageControlBar";
 import { Text, View } from "../../display/Primitives";
 import { demo } from "../../services/demo";
 import { useCallback, useState } from "react";
@@ -25,6 +26,12 @@ export default function Contacts() {
   const { fromSetup } = useLocalSearchParams<{ fromSetup?: string }>();
   const { user } = useAuth();
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const digits = needle.replace(/[\s()+-]/g, "");
+  const matches = contacts.filter(item => !needle ||
+    [item.name, item.email, item.relationship].some(value => value?.toLowerCase().includes(needle)) ||
+    (digits && item.phone?.replace(/\D/g, "").includes(digits)));
   const [draft, setDraft] = useState<Contact | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,7 +68,7 @@ export default function Contacts() {
     }
     const email = draft.email?.trim() || undefined;
     const contact = { name: draft.name.trim(), phone, relationship: draft.relationship.trim(),
-      email, shareLocation: Boolean(email && draft.shareLocation), smsEnabled: draft.smsEnabled !== false };
+      email, shareLocation: Boolean(draft.shareLocation), smsEnabled: draft.smsEnabled !== false };
     setBusy(true);
     try {
       const response = draft.contactId ? await api.updateTrustedContact(draft.contactId, contact) : await api.addTrustedContact(contact);
@@ -95,11 +102,12 @@ export default function Contacts() {
             keyboardType={key === "phone" ? "phone-pad" : key === "email" ? "email-address" : "default"}
             autoCapitalize={key === "email" ? "none" : "sentences"} onChangeText={(text) => setDraft({ ...draft, [key]: text })} />)}
       <View style={styles.row}>
-        <SafetySwitch accessibilityLabel="Allow verified SOS location access" value={Boolean(draft.shareLocation && draft.email?.trim())}
-          disabled={busy || !draft.email?.trim()}
+        <SafetySwitch accessibilityLabel="Include SOS location in messages" value={Boolean(draft.shareLocation)}
+          disabled={busy}
           onValueChange={(shareLocation) => setDraft({ ...draft, shareLocation })} />
-        <Text copy style={[styles.body, { flex: 1 }]}>Allow this contact to see SOS location after verification</Text>
+        <Text copy style={[styles.body, { flex: 1 }]}>Include SOS location in messages</Text>
       </View>
+      {draft.shareLocation && <Text copy style={styles.body}>Anyone with the SMS or email can open its map link, even after the SOS ends. Live updates require email verification.</Text>}
       <View style={styles.row}>
         <SafetySwitch accessibilityLabel="Send automatic SOS texts" value={draft.smsEnabled !== false}
           disabled={busy} onValueChange={(smsEnabled) => setDraft({ ...draft, smsEnabled })} />
@@ -107,7 +115,7 @@ export default function Contacts() {
       </View>
       <View style={styles.row}>
         <Action title="Cancel" disabled={busy} onPress={() => setDraft(null)} />
-        <Action title={busy ? "Saving..." : "Save contact"} primary onPress={() => { void save(); }}
+        <Action loading={Boolean(busy)} title={busy ? "Saving..." : "Save contact"} primary onPress={() => { void save(); }}
           disabled={busy || !draft.name.trim() || !draft.phone.trim() || !draft.relationship.trim()} />
       </View>
     </Panel> : null}
@@ -115,11 +123,14 @@ export default function Contacts() {
     {loading ? <Text copy style={styles.body}>Loading contacts...</Text> : !contacts.length && !error && !draft ?
       <EmptyState icon="people-outline" title="No trusted contacts yet"
         message="Add someone you trust to receive SOS updates. You can choose how to contact each person." /> : null}
-    {contacts.map((contact) => <Panel key={contact.contactId}>
+    {contacts.length > 0 && <SearchField value={query} onChange={setQuery} placeholder="Search contacts" />}
+    {contacts.length > 0 && !matches.length && <Text copy style={styles.body}>No matching contacts.</Text>}
+    {matches.map((contact) => <Panel key={contact.contactId}>
       <View style={styles.row}><IconTile icon="person-outline" /><View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.heading}>{contact.name}</Text>
         <Text style={styles.body}>{contact.relationship} · {contact.phone}</Text>
         {contact.email ? <Text style={styles.body}>{contact.email}</Text> : null}
+        <Text copy style={styles.body}>{contact.shareLocation ? "SOS location sharing on" : "SOS location sharing off"}</Text>
       </View></View>
       <View style={styles.row}>
         <Action disabled={demo} title="Call" icon="call" onPress={() => { void Linking.openURL(`tel:${contact.phone}`).catch(() => setError("Calling is unavailable on this device.")); }} />

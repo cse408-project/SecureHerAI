@@ -2,16 +2,20 @@ import { Text, View } from "../display/Primitives";
 import { useLayoutEffect, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { useAuth } from "../context/AuthContext";
-import media, { type MediaAsset } from "../services/media";
+import media, { evidenceLimit, type MediaAsset } from "../services/media";
+import AttachmentViewer from "./AttachmentViewer";
+import { Reveal } from "./Motion";
+import type { CaseTarget } from "../services/caseEvidence";
 import EvidenceCapture, { discardCapture } from "./EvidenceCapture";
-import { Action, Panel, styles } from "./SafetyUI";
+import { Action, Panel, palette, styles } from "./SafetyUI";
 
 type Attachment = MediaAsset & { id: string; name: string; reference?: string; captured?: boolean };
 
-export function useReportAttachments(target: string) {
+export function useReportAttachments(target: string, slots = 2) {
   const { user } = useAuth();
   const recoveryScope = user ? JSON.stringify([user.userId, target]) : undefined;
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [capturing, setCapturing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<{ name: string; percent: number }>();
@@ -38,8 +42,11 @@ export function useReportAttachments(target: string) {
   }, [recoveryScope]);
   useLayoutEffect(() => { filesRef.current = files; }, [files]);
 
+  const remaining = Math.max(0, slots - files.length);
+  const limitMessage = slots === 1 ? "One attachment slot left." : slots === 0 ? "Both attachment slots are full." : "Up to two attachments, 5 MB each.";
+
   async function pick() {
-    if (inPicker.current) return;
+    if (inPicker.current || !remaining) return;
     inPicker.current = true;
     setPicking(true);
     setError("");
@@ -48,6 +55,14 @@ export function useReportAttachments(target: string) {
       if (scopeRef.current !== recoveryScope) return;
       if (!result.success) {
         if (!result.canceled) setError(result.error ?? "Could not open the file picker.");
+        return;
+      }
+      if (result.assets.length > remaining) {
+        setError(remaining === 1 ? "Choose one more file." : limitMessage);
+        return;
+      }
+      if (result.assets.some(item => (item.fileSize ?? 0) > evidenceLimit)) {
+        setError("Choose a file up to 5 MB.");
         return;
       }
       const selected = result.assets.map((asset) => ({
@@ -63,6 +78,7 @@ export function useReportAttachments(target: string) {
   }
 
   async function upload() {
+    if (files.length > slots) throw new Error(limitMessage);
     if (inUpload.current && !inUpload.current.signal.aborted) throw new Error("An attachment upload is already running.");
     const current = new AbortController();
     inUpload.current = current;
@@ -73,6 +89,7 @@ export function useReportAttachments(target: string) {
           references.push(file.reference);
           continue;
         }
+        setProgress({ name: file.name, percent: 0 });
         const reference = await media.uploadDraftEvidence(file, file.id, (sent, size, uploadId) => {
           if (current.signal.aborted) return;
           draftUploads.current.set(file.id, uploadId);
@@ -115,31 +132,51 @@ export function useReportAttachments(target: string) {
   }
 
   function keep(asset: MediaAsset) {
+    setError("");
     setFiles(previous => [...previous, { ...asset, id: Crypto.randomUUID(), name: asset.fileName ?? "Capture", captured: true }]);
   }
 
-  return { files, picking, error, progress, pick, upload, remove, discard, keep };
+  function committed() {
+    files.forEach(file => { if (file.captured) discardCapture(file.uri); });
+    setFiles([]);
+  }
+
+  return { remaining, limitMessage, committed, files, picking, capturing, setCapturing, error, progress, pick, upload, remove, discard, keep };
 }
 
-export default function ReportAttachments({ attachments, disabled, optional, startAudio }: {
-  attachments: ReturnType<typeof useReportAttachments>; disabled?: boolean; optional?: boolean; startAudio?: boolean;
+export default function ReportAttachments({ attachments, disabled, optional, target, onSaved }: {
+  target?: CaseTarget; onSaved?(): void;
+  attachments: ReturnType<typeof useReportAttachments>; disabled?: boolean; optional?: boolean;
 }) {
+  const [reviewId, setReviewId] = useState<string>();
+  const review = attachments.files.find(file => file.id === reviewId);
   const locked = Boolean(disabled || attachments.picking);
   return <Panel>
     <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>{optional ? "Attachments (optional)" : "Attachments"}</Text>
-    <Text copy style={styles.body}>Add images, audio, video, or PDFs. Reselect the same large file to resume an interrupted upload.</Text>
+    <Text copy style={styles.body}>{attachments.limitMessage}</Text>
+    {!target && <Text copy style={styles.body}>Attachments stay private until you publish each file from the report.</Text>}
     <View style={styles.row}>
-      <Action title="Choose files" icon="attach-file" disabled={locked} onPress={() => { void attachments.pick(); }} />
+      <Action title="Choose files" icon="attach-file" disabled={!attachments.remaining || locked || attachments.capturing} onPress={() => { void attachments.pick(); }} />
     </View>
-    <EvidenceCapture onKeep={attachments.keep} disabled={locked} startAudio={startAudio} />
+    <EvidenceCapture target={target} onSaved={onSaved} onPendingChange={attachments.setCapturing} onKeep={attachments.keep} disabled={!attachments.remaining || locked} />
+    {attachments.progress && <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: attachments.progress.percent }}
+      style={{ height: 6, borderRadius: 3, backgroundColor: palette.line, overflow: "hidden" }}>
+      <View style={{ height: 6, width: `${attachments.progress.percent}%`, backgroundColor: palette.accent }} />
+    </View>}
     {attachments.progress && <Text accessibilityLiveRegion="polite" style={styles.body}>
       {attachments.progress.percent < 100 ? `Uploading ${attachments.progress.name} · ${attachments.progress.percent}%` :
         `Finishing ${attachments.progress.name}…`}
     </Text>}
-    {attachments.error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{attachments.error}</Text> : null}
-    {attachments.files.map((file) => <View key={file.id} style={styles.pageTitle}>
+    {attachments.error ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{attachments.error}</Text> : null}
+    {attachments.files.length > 0 && <Text copy style={styles.label}>Review before saving</Text>}
+    {attachments.files.map((file) => <Reveal key={file.id}><View style={styles.pageTitle}>
       <Text style={[styles.label, { flexShrink: 1 }]}>{file.name}</Text>
-      <Action title={`Remove ${file.name}`} variant="quiet" disabled={locked} onPress={() => attachments.remove(file)} />
-    </View>)}
+      <View style={styles.row}>
+        <Action title="Preview" disabled={locked || attachments.capturing} icon={file.mimeType?.startsWith("audio/") ? "play-arrow" : "visibility"}
+          onPress={() => setReviewId(file.id)} />
+        <Action title={`Remove ${file.name}`} variant="quiet" disabled={locked} onPress={() => attachments.remove(file)} />
+      </View>
+    </View></Reveal>)}
+    {review && <AttachmentViewer local={review} title={review.name} onClose={() => setReviewId(undefined)} />}
   </Panel>;
 }

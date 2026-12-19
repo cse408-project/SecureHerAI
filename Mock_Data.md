@@ -93,7 +93,7 @@ In **Settings → Edit profile**, enter an occupation, address and workplace pin
 | Yellow | Score from 3 to below 8 |
 | Red | Score of 8 or more |
 
-In the simulation, start **Going outside** and move through the four scripted stops from south to north. Check Unknown, green, yellow and red in order. Test **I’m safe** separately from resolving an SOS. Use the Student, Trusted contact, Nearby resident and Police tabs to verify approximate nearby notices, authorized profile access, acceptance, arrival and resolution. Include cancellation, multiple responders and reconnection in repeat runs. The [rehearsal](demo/README.md#rehearsal) covers manual and voice activation.
+In the simulation, start **Safety Mode** and move through the four scripted stops from south to north. Check Unknown, green, yellow and red in order. Test **I’m safe** separately from resolving an SOS. Use the Student, Trusted contact, Nearby resident and Police tabs to verify approximate nearby notices, authorized profile access, acceptance, arrival and resolution. Include cancellation, multiple responders and reconnection in repeat runs. The [rehearsal](demo/README.md#rehearsal) covers manual and voice activation.
 
 ## Reproduce the checks
 

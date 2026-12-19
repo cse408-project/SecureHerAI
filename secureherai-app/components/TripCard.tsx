@@ -1,104 +1,115 @@
 import { Text, View, MaterialIcons } from "../display/Primitives";
 import { demo } from "../services/demo";
 import { useState } from "react";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
+import { router } from "expo-router";
 import { useTrip } from "../context/TripContext";
 import { activityLabel } from "../services/tripActivity";
-import { Action, Panel, SafetySwitch, palette, styles, useDesktopWeb } from "./SafetyUI";
-import EvidenceCapture, { discardCapture } from "./EvidenceCapture";
-import type { MediaAsset } from "../services/media";
-import api from "../services/api";
+import { useHandsFree } from "./HandsFree";
+import { Action, Panel, palette, styles } from "./SafetyUI";
 
-const colors = { UNKNOWN: palette.muted, GREEN: "#247452", YELLOW: "#8a5600", RED: palette.danger };
+const colors = { UNKNOWN: palette.muted, GREEN: "#24865c", YELLOW: "#c38712", RED: palette.danger };
 const icons = { UNKNOWN: "help-outline", GREEN: "check-circle-outline", YELLOW: "warning-amber", RED: "error-outline" } as const;
-const durations = [30, 60, 120];
 
-export default function TripCard({ compact = false }: { compact?: boolean }) {
-  const wide = useDesktopWeb() && !compact;
-  const { trip, pending, paused, level, error, start, stop } = useTrip();
+function Zone() {
+  const { level, paused, trip } = useTrip();
+  return <View style={styles.row}>
+    <MaterialIcons aria-hidden name={icons[level]} size={22} color={colors[level]} />
+    <Text copy style={[styles.label, { flexShrink: 1 }]} accessibilityLiveRegion="polite">
+      {paused ? "Zone monitoring paused" : activityLabel(level, trip?.generated)}
+    </Text>
+  </View>;
+}
+
+export function SafetyBanner() {
+  const { trip, stop, level } = useTrip();
+  const { watch } = useHandsFree();
+  if (Platform.OS !== "web" || !trip) return null;
+  return <View style={[styles.row, { backgroundColor: palette.paper, borderBottomWidth: 2,
+    borderBottomColor: colors[level], paddingHorizontal: 14, paddingVertical: 5, justifyContent: "center" }]}>
+    <Text copy style={styles.label}>Safety Mode</Text>
+    <Zone />
+    {trip.voice && <Text copy style={styles.body}>{watch.state === "armed" ? "Listening for your phrase"
+      : watch.state === "pending" ? "SOS pending" : watch.state === "sent" ? "SOS recorded" : "Voice off"}</Text>}
+    <Action title="Stop monitoring" variant="quiet" icon="stop" onPress={() => void stop()} />
+  </View>;
+}
+
+export default function TripCard({ compact = false, stretch = false }: { compact?: boolean; stretch?: boolean }) {
+  const { trip, paused, pending, level, error, start, stop, configured, choices } = useTrip();
+  const { watch } = useHandsFree();
   const [duration, setDuration] = useState(60);
-  const [background, setBackground] = useState(false);
-  const [desktopNotice, setDesktopNotice] = useState("");
-  const [voice, setVoice] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [heard, setHeard] = useState("");
   const [expanded, setExpanded] = useState(false);
-  if (!trip && compact && !expanded) return <Action title="Trip alerts" icon="notifications-active" onPress={() => setExpanded(true)} />;
-
-  async function checkPhrase(asset: MediaAsset) {
-    setChecking(true);
-    setHeard("");
-    try {
-      const form = new FormData();
-      if (Platform.OS === "web") {
-        const blob = await fetch(asset.uri).then(response => response.blob());
-        form.append("audio", blob, asset.fileName ?? "check-in.webm");
-      } else {
-        form.append("audio", { uri: asset.uri, name: asset.fileName ?? "check-in.m4a",
-          type: asset.mimeType ?? "audio/mp4" } as unknown as Blob);
-      }
-      const reply = await api.request<{ recognized: boolean }>("/safety/check-in/voice", { method: "POST", body: form });
-      setHeard(reply.recognized ? "Phrase recognized. Tap I'm safe to confirm the end of your trip." :
-        "Phrase missed. Try again or tap I'm safe.");
-    } catch {
-      setHeard("Voice check-in is unavailable. Tap I'm safe to finish the trip.");
-    } finally {
-      discardCapture(asset.uri);
-      setChecking(false);
-    }
-  }
-
-  return <Panel>
+  const [notice, setNotice] = useState("");
+  const android = Platform.OS === "android";
+  const voice = trip ? trip.voice && watch.state === "armed" : choices.voice && watch.trained;
+  const motion = android && (trip ? trip.tilt : choices.tilt);
+  const live = voice || motion;
+  if (compact && !expanded) return <Action title={trip ? paused ? "Zone monitoring paused" : activityLabel(level, trip.generated) : "Safety Mode"}
+    selected={!!trip} icon={trip ? icons[level] : "shield"} onPress={() => setExpanded(true)} />;
+  return <Panel style={[stretch && { flexGrow: 1 }, trip && { borderLeftWidth: 5, borderLeftColor: colors[level] }]}>
     <View style={styles.pageTitle}>
       <View style={styles.row}>
-        <MaterialIcons aria-hidden name="directions-walk" size={24} color={palette.accent} />
-        <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>{trip ? "Going outside" : "Trip alerts"}</Text>
+        <MaterialIcons aria-hidden name="shield" size={23} color={palette.accent} />
+        <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Safety Mode</Text>
       </View>
-      {compact && !trip && <Action title="Close setup" variant="quiet" onPress={() => setExpanded(false)} />}
+      {compact && <Action title="Close" variant="quiet" onPress={() => setExpanded(false)} />}
     </View>
     {trip ? <>
+      <Zone />
       <View style={styles.row}>
-        <MaterialIcons aria-hidden name={icons[level]} size={23} color={colors[level]} />
-        <Text copy accessibilityLiveRegion="polite" style={[styles.label, { color: colors[level] }]}>
-          {paused ? "Monitoring paused" : activityLabel(level, trip?.generated)}
-        </Text>
+        {trip.untilStopped ? <Text copy style={styles.label}>Until stopped</Text> : <>
+          <Text copy style={styles.body}>Monitoring until</Text>
+          <Text style={styles.label}>{new Date(trip.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+        </>}
       </View>
-      <Text copy style={styles.body}>Public reports from the past 90 days. {level === "UNKNOWN" ? "A current fix and enough local reports are needed. " : ""}
-        Trip ends at {new Date(trip.endsAt).toLocaleTimeString()}.</Text>
-      {trip.lastUpdate && !paused ? <Text copy style={styles.body}>GPS updated {new Date(trip.lastUpdate).toLocaleTimeString()}</Text> : null}
+      {level === "UNKNOWN" && <Text copy style={styles.body}>A recent location and enough local reports are needed.</Text>}
+      {!!trip.lastUpdate && <View style={styles.row}><Text copy style={styles.body}>Last location</Text>
+        <Text style={styles.label}>{new Date(trip.lastUpdate).toLocaleTimeString()}</Text></View>}
+    </> : <Text copy style={styles.body}>Get warnings when you enter an area with elevated or high activity in recent reports.</Text>}
+    {!demo && <View style={{ gap: 8 }}>
       <View style={styles.row}>
-        <Action title="I'm safe" icon="check-circle-outline" primary onPress={() => {
-          setExpanded(false); setVoice(false); setHeard(""); void stop();
-        }} />
-        {!compact && <Action title={voice ? "Close voice check-in" : "Voice check-in"} icon="mic-none"
-          onPress={() => { setVoice(!voice); setHeard(""); }} />}
-        {!demo && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission !== "granted" &&
-          <Action title="Enable desktop alerts" icon="notifications-none" onPress={() => {
-            void Notification.requestPermission().then(permission => setDesktopNotice(permission === "granted"
-              ? "Desktop alerts enabled while this page is visible." : "Desktop alert permission was declined."));
-          }} />}
+        <MaterialIcons name={voice ? "mic" : "mic-off"} size={18} color={voice ? palette.accent : palette.muted} />
+        <Text copy style={styles.label}>{voice ? trip ? "Voice SOS on" : "Voice selected" : "Voice off"}</Text>
+        {android && <>
+          <MaterialIcons name="screen-rotation" size={18} color={motion ? palette.accent : palette.muted} />
+          <Text copy style={styles.label}>{motion ? trip ? "Motion SOS on" : "Motion selected" : "Motion off"}</Text>
+        </>}
       </View>
-      {voice && !compact && <View style={{ gap: 8 }}>
-        <Text copy style={styles.body}>Say “I’m safe”, “I am safe”, or “আমি নিরাপদে আছি”.</Text>
-        <EvidenceCapture audioOnly disabled={checking} onKeep={asset => { void checkPhrase(asset); }} />
-        {!!(heard) && <Text style={styles.body} accessibilityLiveRegion="polite">{heard}</Text>}
-      </View>}
-      {desktopNotice ? <Text style={styles.body}>{desktopNotice}</Text> : null}
+      {!trip && <Action title="Set up detectors" variant="quiet" icon="tune" disabled={pending}
+        onPress={() => router.push({ pathname: "/(tabs)/settings", params: { edit: "detectors" } })} />}
+    </View>}
+    {trip ? <>
+      {trip.issue && <Text copy style={styles.error}>A detector could not start. Check permissions and retry.</Text>}
+      {android && live && watch.sim === false && <Text copy style={styles.error}>Offline SMS unavailable. Check your SIM, SMS settings and trusted contacts.</Text>}
+      {trip.voice && watch.state === "blocked" && <Text copy style={styles.error}>Microphone paused. Check permissions and interact with this page.</Text>}
+      {!android && trip.voice && watch.state === "error" && <Text copy style={styles.error}>Voice detection stopped. Restart Safety Mode to try again.</Text>}
+      {!!trip.result && <Text copy style={styles.label} accessibilityLiveRegion="polite">{trip.result === "pending" ? "SOS pending"
+        : trip.result === "active" ? "SOS active" : trip.result === "sent" ? "SOS recorded"
+        : trip.result === "failed" ? "SOS unconfirmed. Use manual SOS." : "Automatic triggers off"}</Text>}
+      {!demo && !android && typeof Notification !== "undefined" && Notification.permission !== "granted" &&
+        <Action title="Enable desktop alerts" icon="notifications-none" onPress={() => {
+          void Notification.requestPermission().then(p => setNotice(p === "granted" ? "Desktop alerts enabled." : "Desktop alerts unavailable."))
+            .catch(() => setNotice("Desktop alerts unavailable."));
+        }} />}
+      {!!notice && <Text copy style={styles.body}>{notice}</Text>}
+      <Action title="I'm safe" icon="check-circle-outline" primary onPress={() => { setExpanded(false); void stop(); }} />
+      <Text copy style={styles.body}>Stops monitoring. An active SOS stays open.</Text>
     </> : <>
-      <View style={{ gap: 14, flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "stretch" }}>
-      <Text copy style={[styles.body, wide && { flex: 1 }]}>Choose a duration to get warnings in areas with elevated or high reported activity. You can stop at any time.</Text>
+      {voice && <Text copy style={styles.body}>An SOS saves up to 20 seconds of preceding audio.</Text>}
+      {live && <Text copy style={styles.body}>A match sends SOS immediately. False triggers are possible. SIM charges may apply.</Text>}
+      <Text copy style={[styles.body, stretch && { marginTop: "auto" }]}>{android ? "Start here before locking your phone. Check the ongoing notification."
+        : "Keep this page visible for zone updates. Closing the tab stops monitoring."}</Text>
       <View style={styles.row}>
-        {durations.map(minutes => <Action key={minutes} title={minutes === 30 ? "30 minutes" : minutes === 60 ? "1 hour" : "2 hours"}
+        {[30,60,120,0].map(minutes => <Action key={minutes} title={minutes === 0 ? "Until stopped" : minutes === 30 ? "30 minutes" : minutes === 60 ? "1 hour" : "2 hours"}
           selected={duration === minutes} onPress={() => setDuration(minutes)} disabled={pending} />)}
       </View>
-      {Platform.OS === "android" && <View style={styles.row}>
-        <SafetySwitch accessibilityLabel="Keep monitoring when the screen is off" value={background} onValueChange={setBackground} disabled={pending} />
-        <Text copy style={[styles.body, { flex: 1 }]}>Keep monitoring when the screen is off</Text>
-      </View>}
-      <Action title={pending ? "Starting trip..." : "Going outside"} icon="directions-walk" primary disabled={pending}
-        onPress={() => { void start(duration, background); }} />
-      </View>
+      <Action title={pending ? "Starting…" : "Start Safety Mode"} icon="shield" primary disabled={pending || !configured || watch.state === "starting"}
+        onPress={() => { void start(duration); }} />
     </>}
+    {!trip && !error && watch.state === "error" && <Text copy style={styles.error}>Could not start Safety Mode. Check permissions and detector settings.</Text>}
     {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+    {android && !trip && (error.startsWith("Allow ") || watch.state === "error") &&
+      <Action title="Open app settings" icon="settings" onPress={() => void Linking.openSettings().catch(() => setNotice("Could not open settings."))} />}
   </Panel>;
 }

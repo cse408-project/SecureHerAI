@@ -31,7 +31,7 @@ export default function ForgotPasswordScreen() {
   return <AuthScreen title="Reset your password" description="Enter your email to receive password reset instructions.">
     <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address"
       autoComplete="email" onSubmitEditing={submit} />
-    <Action title={busy ? "Sending link..." : "Send reset link"} primary disabled={busy || !validEmail} onPress={() => { void submit(); }} />
+    <Action loading={Boolean(busy)} title={busy ? "Sending link..." : "Send reset link"} primary disabled={busy || !validEmail} onPress={() => { void submit(); }} />
     <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
     {message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}
   </AuthScreen>;

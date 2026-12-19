@@ -2,7 +2,7 @@
 
 ## With a normal account
 
-Open **Reports → All reports** or **Safety map** after signing in. Purple report pins, cards and details identify generated incidents. Select **See all** to fit Bangladesh. In Layers enable **Report density**. Pins hide by default in this view. You can show both by enabling **Incident pins**. All public reports contribute to density. Recent reports contribute to activity zones and real trip alerts when **Going outside** is active. Trip warnings indicate when they include generated reports.
+Open **Reports → All reports** or **Safety map** after signing in. Purple report pins, cards and details identify generated incidents. Select **See all** to fit Bangladesh. In Layers enable **Report density**. Pins hide by default in this view. You can show both by enabling **Incident pins**. All public reports contribute to density. Recent reports contribute to activity zones and real trip alerts when **Safety Mode** is active. Trip warnings indicate when they include generated reports.
 
 The data lives in the application tables. Each person has their own contacts, saved places, reports, SOS history and inbox. Existing accounts retain their own records. Administrators can review the generated documents in the usual queues. Generated people have reserved test addresses and locked accounts. Generated responders do not take live dispatch slots. Use the standalone simulation below to operate the fictional accounts and try their entire workflow.
 

@@ -57,7 +57,7 @@ export default function AlertDirections() {
             type: "Feature", geometry: { type: "LineString", coordinates: route }, properties: null,
           }] } : undefined} />
       </View>
-      <View style={styles.row}><Action title={busy ? "Finding directions..." : "Get walking directions"} icon="directions-walk"
+      <View style={styles.row}><Action loading={Boolean(busy)} title={busy ? "Finding directions..." : "Get walking directions"} icon="directions-walk"
         disabled={!params.alertId || busy} primary onPress={() => { void directions(); }} /></View>
       {!params.alertId || message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message || "Choose an alert to get directions."}</Text> : null}
     </Panel>

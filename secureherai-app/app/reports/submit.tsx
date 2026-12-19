@@ -1,3 +1,4 @@
+import LinkedEvidence from "../../components/LinkedEvidence";
 import { Text, View } from "../../display/Primitives";
 import { useRef, useState } from "react";
 import { Switch } from "react-native";
@@ -12,7 +13,8 @@ import { reportTypes, reportVisibilities, type SubmitReportRequest } from "../..
 
 export default function SubmitReportScreen() {
   const desktop = useDesktopWeb();
-  const params = useLocalSearchParams<{ alertId?: string; location?: string; address?: string; details?: string; triggeredAt?: string }>();
+  const params = useLocalSearchParams<{ alertId?: string; responder?: string; location?: string; address?: string; details?: string; triggeredAt?: string }>();
+  const responding = !!params.alertId && params.responder === "1";
   const initialCoordinates = params.location?.split(",").map((value) => value.trim()) ?? [];
   const [lat, lng] = initialCoordinates;
   const fromAlert = Boolean(params.alertId && lat && lng && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180);
@@ -40,11 +42,12 @@ export default function SubmitReportScreen() {
   async function goBack() {
     if (inFlight.current) return;
     await attachments.discard();
-    router.dismissTo("/(tabs)/reports");
+    if (params.alertId && router.canGoBack()) router.back();
+    else router.dismissTo("/(tabs)/reports");
   }
 
   async function submit() {
-    if (inFlight.current || attachments.picking) return;
+    if (inFlight.current || attachments.capturing || attachments.picking) return;
     const instant = new Date(`${day}T${time}`);
     if (description.trim().length < 10) { setError("Enter at least 10 characters describing the incident."); return; }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || Number.isNaN(instant.getTime()) || localDate(instant) !== day) {
@@ -72,7 +75,7 @@ export default function SubmitReportScreen() {
   }
 
   return <SafetyScreen>
-    <PageTitle title="File an incident report" description={params.alertId ? "This report will be linked to your SOS." : "Describe the incident and choose who can see the report."}
+    <PageTitle title="File an incident report" description={params.alertId ? "This report shares evidence with the SOS." : "Describe the incident and choose who can see the report."}
       action={<Action title="Back" icon="arrow-back" disabled={busy || attachments.picking} onPress={() => { void goBack(); }} />} />
     <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
       <View style={{ flex: desktop ? 1.6 : undefined, minWidth: 0, gap: 16 }}>
@@ -103,7 +106,7 @@ export default function SubmitReportScreen() {
         </Panel>
       </View>
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
-        <Panel>
+        {responding ? <Panel><Text copy style={styles.body}>Only the SOS owner can publish this report.</Text></Panel> : <Panel>
           <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Visibility</Text>
           <View style={styles.row}>
             {reportVisibilities.map(([value, label]) => <Action key={value} title={label} selected={visibility === value}
@@ -115,10 +118,11 @@ export default function SubmitReportScreen() {
             <Switch accessibilityLabel="Report anonymously" value={anonymous} onValueChange={setAnonymous} disabled={busy}
               trackColor={{ false: palette.line, true: palette.controlTrack }} thumbColor={anonymous ? palette.accent : palette.muted} />
           </View>
-        </Panel>
+        </Panel>}
+        {!!params.alertId && <LinkedEvidence key={params.alertId} id={params.alertId} />}
         <ReportAttachments attachments={attachments} disabled={busy} optional />
         {error ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
-        <Action title={busy ? "Submitting report..." : "Submit report"} icon="send" primary disabled={busy || attachments.picking}
+        <Action loading={Boolean(busy)} title={busy ? "Submitting report..." : "Submit report"} icon="send" primary disabled={busy || attachments.capturing || attachments.picking}
           onPress={() => { void submit(); }} />
       </View>
     </View>

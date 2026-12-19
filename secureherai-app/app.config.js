@@ -1,10 +1,12 @@
+/* global __dirname */
 const fs = require("node:fs");
 const path = require("node:path");
 const app = require("./app.json").expo;
 
 const localGoogleServices = path.join(__dirname, "google-services.json");
-const googleServicesFile = process.env.ANDROID_GOOGLE_SERVICES_FILE
-  ? path.resolve(__dirname, process.env.ANDROID_GOOGLE_SERVICES_FILE)
+const servicesOverride = process.env.ANDROID_GOOGLE_SERVICES_FILE?.trim().replace(/\\/g, "/");
+const googleServicesFile = servicesOverride
+  ? path.resolve(__dirname, servicesOverride.replace(/^(?:\.\/)?secureherai-app\//, ""))
   : (fs.existsSync(localGoogleServices) ? localGoogleServices : undefined);
 
 const androidMapsKey = process.env.EXPO_PUBLIC_ANDROID_MAPS_API_KEY;
@@ -20,7 +22,7 @@ module.exports = ({ config }) => ({
     ...app.extra,
     ...(webMapsKey ? { googleMapsWebApiKey: webMapsKey } : {}),
   },
-  plugins: [...app.plugins, "@react-native-google-signin/google-signin", "./plugins/withEmergencyShortcut"],
+  plugins: [...app.plugins, "@react-native-google-signin/google-signin", "./plugins/withEmergencyShortcut", "./plugins/withWindowsCmake"],
   android: {
     ...app.android,
     ...(directSms ? { permissions: [...(app.android.permissions ?? []), smsPermission] } : {

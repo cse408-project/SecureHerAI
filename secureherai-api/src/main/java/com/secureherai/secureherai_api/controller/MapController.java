@@ -52,8 +52,10 @@ public class MapController {
             }
         }
     }
-    public record Directions(Point origin, Point destination, String mode) {}
-    public record Route(List<List<Double>> coordinates, double kilometers, int seconds) {}
+    public record Directions(Point origin, Point destination, String mode, boolean compare) {
+        public Directions(Point origin, Point destination, String mode) { this(origin,destination,mode,false); }
+    }
+    public record Route(List<List<Double>> coordinates, double kilometers, int seconds, List<Route> alternatives) {}
 
     public record Incident(String id, double longitude, double latitude, String incidentType, boolean generated) {}
 
@@ -127,16 +129,31 @@ public class MapController {
         payload.putArray("locations").addPOJO(toValhalla(input.origin())).addPOJO(toValhalla(input.destination()));
         payload.put("costing", costing);
         payload.put("shape_format", "polyline6");
+        if (input.compare()) payload.put("alternates", 2);
         var result = call(new Request.Builder().url(provider + "/route")
                 .post(okhttp3.RequestBody.create(payload.toString(), MediaType.get("application/json"))).build());
-        JsonNode trip = result.path("trip");
+        var alternatives = new ArrayList<Route>();
+        if (input.compare()) {
+            for (var alternate : result.path("alternates")) {
+                if (alternatives.size() == 2) break;
+                try {
+                    alternatives.add(parseRoute(alternate.path("trip"), List.of()));
+                } catch (ResponseStatusException ignored) {
+                    // A malformed alternate must not hide the primary route.
+                }
+            }
+        }
+        return parseRoute(result.path("trip"), alternatives);
+    }
+
+    private static Route parseRoute(JsonNode trip, List<Route> alternatives) {
         var coordinates = new ArrayList<List<Double>>();
         for (var leg : trip.path("legs")) {
             decodePolyline(leg.path("shape").asText(), coordinates);
         }
         if (coordinates.size() < 2) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No route was found.");
         return new Route(coordinates, trip.path("summary").path("length").asDouble(),
-                trip.path("summary").path("time").asInt());
+                trip.path("summary").path("time").asInt(), alternatives);
     }
 
     private static void decodePolyline(String shape, List<List<Double>> coordinates) {

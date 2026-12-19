@@ -19,9 +19,9 @@ const OTPInput: React.FC<OTPInputProps> = ({
   disabled = false,
 }) => {
   return (
-    <View className="mb-6">
+    <View style={{ marginBottom: 24 }}>
       {!!(label) && (
-        <Text className="text-sm font-medium text-gray-700 mb-3 text-center">
+        <Text style={{ fontWeight: "500", color: palette.ink, marginBottom: 12, textAlign: "center" }}>
           {label}
         </Text>
       )}
@@ -72,7 +72,7 @@ const OTPInput: React.FC<OTPInputProps> = ({
         }}
       />
 
-      <Text copy className="text-xs text-gray-500 mt-3 text-center">
+      <Text copy style={{ fontSize: 12, color: palette.muted, marginTop: 12, textAlign: "center" }}>
         Enter the {numberOfDigits}-digit code sent to your email
       </Text>
     </View>

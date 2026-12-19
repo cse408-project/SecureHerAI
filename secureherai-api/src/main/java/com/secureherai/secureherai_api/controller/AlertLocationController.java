@@ -10,18 +10,28 @@ import java.security.Principal;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/sos/alerts/{alertId}/location")
+@RequestMapping("/api/sos/alerts")
 public class AlertLocationController {
     private final AlertLocationService locations;
     public AlertLocationController(AlertLocationService locations) { this.locations = locations; }
 
-    @PutMapping
+    @GetMapping("/live")
+    public java.util.List<AlertLocationService.LiveAlert> active(Principal user) {
+        return locations.active(UUID.fromString(user.getName()));
+    }
+
+    @GetMapping("/{alertId}/location/path")
+    public java.util.List<AlertLocationService.Point> path(@PathVariable UUID alertId, Principal user) {
+        return locations.path(alertId, UUID.fromString(user.getName()));
+    }
+
+    @PutMapping("/{alertId}/location")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void share(@PathVariable UUID alertId, Principal user, @Valid @RequestBody LocationDto location) {
         locations.share(alertId, UUID.fromString(user.getName()), location);
     }
 
-    @DeleteMapping
+    @DeleteMapping("/{alertId}/location")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void stop(@PathVariable UUID alertId, Principal user) {
         locations.stop(alertId, UUID.fromString(user.getName()));

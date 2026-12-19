@@ -74,7 +74,7 @@ public class SafetyPushService {
         return sendFcm(Map.of("token", token,
                 "notification", Map.of("title", TITLE, "body", BODY),
                 "android", Map.of("priority", "high", "ttl", "300s", "collapse_key", "secureher-safety",
-                        "notification", Map.of("channel_id", "emergency-alerts", "tag", "secureher-safety")),
+                        "notification", Map.of("channel_id", "emergency-alerts", "sound", "default", "tag", "secureher-safety")),
                 "data", Map.of("screen", "alerts")));
     }
 

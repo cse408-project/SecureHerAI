@@ -1,6 +1,6 @@
+import EvidenceCapture from "../../components/EvidenceCapture";
 import { Text, View } from "../../display/Primitives";
 import { useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Action, Field, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
 import LocationSelectionModal, { type SelectedLocation } from "../../components/LocationSelectionModal";
@@ -37,8 +37,8 @@ export default function EditSavedPlace() {
     return () => { current = false; };
   }, [id]);
 
-  async function pickPhoto(camera: boolean) {
-    const result = await (camera ? media.takePhotoWithCamera() : media.pickImageFromGallery());
+  async function pickPhoto() {
+    const result = await media.pickImageFromGallery();
     if (result.success && result.assets[0]) setLocalPhoto(result.assets[0].uri);
     else if (!result.success && !result.canceled) setError(result.error ?? "Could not select an image.");
   }
@@ -85,12 +85,12 @@ export default function EditSavedPlace() {
         value={localPhoto ? "" : image} onChangeText={(value) => { setImage(value); setLocalPhoto(""); }} maxLength={255} editable={!busy} />
       {localPhoto || image.trim() ? <MediaImage source={{ uri: localPhoto || image.trim() }} style={{ width: "100%", maxWidth: 340, height: 160, borderRadius: 8 }} resizeMode="cover" /> : null}
       <View style={styles.row}>
-        <Action title={localPhoto ? "Change photo" : "Choose photo"} icon="image" disabled={busy} onPress={() => { void pickPhoto(false); }} />
-        {Platform.OS !== "web" ? <Action title="Take photo" icon="photo-camera" disabled={busy} onPress={() => { void pickPhoto(true); }} /> : null}
+        <Action title={localPhoto ? "Change photo" : "Choose photo"} icon="image" disabled={busy} onPress={() => { void pickPhoto(); }} />
+        <EvidenceCapture photoOnly disabled={busy} onKeep={asset => setLocalPhoto(asset.uri)} />
         {localPhoto || image ? <Action title="Remove photo" disabled={busy} onPress={() => { setImage(""); setLocalPhoto(""); }} /> : null}
       </View>
       <View style={styles.row}>
-        <Action title={busy ? "Saving..." : "Save place"} icon="check" primary disabled={busy || !name.trim() || !location} onPress={() => { void submit(); }} />
+        <Action loading={Boolean(busy)} title={busy ? "Saving..." : "Save place"} icon="check" primary disabled={busy || !name.trim() || !location} onPress={() => { void submit(); }} />
       </View>
     </Panel> : null}
     <LocationSelectionModal visible={picking} initialLocation={location} onClose={() => setPicking(false)}

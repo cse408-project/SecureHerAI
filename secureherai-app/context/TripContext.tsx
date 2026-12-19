@@ -3,24 +3,33 @@ import { AppState, Platform } from "react-native";
 import * as Crypto from "expo-crypto";
 import * as Location from "expo-location";
 import { demo } from "../services/demo";
-import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useDisplay } from "../display/Preferences";
+import { useHandsFree } from "../components/HandsFree";
+import { capturing } from "../services/voiceWatch";
+import { nativeNotifications } from "../services/nativeNotifications";
 import api from "../services/api";
 import { useAuth } from "./AuthContext";
 import type { NearbyPreferences } from "../services/nearby";
 import {
-  applyTripSample, configureAndroidTrip, dismissAndroidTrip, endTripPresence, isAndroidTripServiceRunning, readAndroidTrip,
-  sampleTrip, showAndroidTrip, startAndroidTrip, TRIP_STOP_ACTION, unsetTripLocation, updateAndroidTrip, switchToForegroundTrip, type TripSession,
+  applyTripSample, dismissAndroidTrip, endTripPresence, sampleTrip, unsetTripLocation, type TripSession,
 } from "../services/androidTrip";
 import { activityLabel, coarseFix, type ActivityLevel } from "../services/tripActivity";
-import { getDevicePosition, recentDeviceLocation, watchDeviceLocation } from "../services/deviceLocation";
+import { getDevicePosition, watchDeviceLocation } from "../services/deviceLocation";
 
+type Choices = { voice: boolean; tilt: boolean; tested: boolean };
+const defaults: Choices = { voice: false, tilt: false, tested: false };
 type TripContextValue = {
+  choices: Choices;
+  configured: boolean;
+  change(next: Partial<Choices>): Promise<void>;
+  alertChanged(active: boolean): void;
   trip: TripSession | null;
   level: ActivityLevel;
   pending: boolean;
   paused: boolean;
   error: string;
-  start(minutes: number, background: boolean): Promise<void>;
+  start(minutes: number): Promise<void>;
   stop(): Promise<void>;
 };
 const Context = createContext<TripContextValue | null>(null);
@@ -32,7 +41,15 @@ function visible() {
 export function TripProvider({ children }: PropsWithChildren) {
   const { user, isLoading } = useAuth();
   const owner = user?.userId;
-  const [trip, setTrip] = useState<TripSession | null>(null);
+  const { bn } = useDisplay();
+  const { session, watch: detector } = useHandsFree();
+  const [browserTrip, setTrip] = useState<TripSession | null>(null);
+  const native = Platform.OS === "android";
+  const trip = native ? detector.safety ?? null : browserTrip;
+  const [saved, setSaved] = useState<{ owner: string; choices: Choices }>();
+  const configured = !!owner && (demo || saved?.owner === owner);
+  const choices = configured && saved ? saved.choices : defaults;
+  const storageKey = "safety-mode.v1." + owner;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [locationIssue, setLocationIssue] = useState("");
@@ -47,6 +64,37 @@ export function TripProvider({ children }: PropsWithChildren) {
   const openingPresence = useRef(false);
   const desktopNotification = useRef<Notification | null>(null);
 
+  useEffect(() => {
+    if (!owner || demo) return;
+    let mounted = true;
+    if (native) void dismissAndroidTrip().catch(() => {});
+    void AsyncStorage.getItem(storageKey).then(raw => {
+      const data = JSON.parse(raw ?? "{}");
+      if (mounted) setSaved({ owner, choices: {
+        voice: data.voice === true, tested: native && data.tested === true,
+        tilt: native && data.tested === true && data.tilt === true,
+      } });
+    }).catch(() => { if (mounted) setSaved({ owner, choices: defaults }); });
+    return () => { mounted = false; };
+  }, [owner, storageKey, native]);
+
+  useEffect(() => {
+    if (!native || !owner || !configured || choices.tested || detector.state !== "tiltTested") return;
+    const next = { ...choices, tested: true };
+    setSaved({ owner, choices: next });
+    void AsyncStorage.setItem(storageKey, JSON.stringify(next)).catch(() => setError("Could not save detector settings."));
+  }, [native, owner, configured, choices, detector.state, storageKey]);
+
+  async function change(patch: Partial<Choices>) {
+    if (!owner || !configured || trip || pending) return;
+    const next = { ...choices, ...patch };
+    if (patch.voice && !detector.trained) return;
+    if (patch.tilt && !choices.tested && detector.state !== "tiltTested") return;
+    if (patch.tilt) next.tested = true;
+    await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+    if (ownerRef.current === owner) setSaved({ owner, choices: next });
+  }
+
   const publish = useCallback((next: TripSession | null) => {
     current.current = next;
     setTrip(next);
@@ -58,9 +106,11 @@ export function TripProvider({ children }: PropsWithChildren) {
     publish(null);
     setError("");
     setLocationIssue("");
-    if (Platform.OS === "android") {
-      await dismissAndroidTrip(existing).catch(() => {});
-    } else if (Platform.OS === "web" && typeof navigator !== "undefined") {
+    if (native || existing?.voice) {
+      try { await session?.stop(); }
+      catch { setError("Could not confirm shutdown. Check the Safety Mode notification."); }
+    }
+    if (Platform.OS === "web" && typeof navigator !== "undefined") {
       desktopNotification.current?.close();
       desktopNotification.current = null;
       const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
@@ -68,25 +118,11 @@ export function TripProvider({ children }: PropsWithChildren) {
       notifications?.filter(notification => notification.data?.tripId === existing?.id).forEach(notification => notification.close());
       if (existing?.presence) await endTripPresence(existing.presence);
     }
-  }, [publish]);
+  }, [publish, native, session]);
 
   useEffect(() => {
-    if (isLoading) return;
-    if (!owner || (current.current && current.current.owner !== owner)) { void stop(); return; }
-    if (Platform.OS !== "android" || current.current || opening.current) return;
-    let mounted = true;
-    void readAndroidTrip().then(async (stored) => {
-      if (!mounted || !stored || current.current || opening.current) return;
-      if (stored.owner !== owner || stored.endsAt <= Date.now()) { await dismissAndroidTrip(stored); return; }
-      publish(stored);
-      const response = await Notifications.getLastNotificationResponseAsync().catch(() => null);
-      if (response?.actionIdentifier === TRIP_STOP_ACTION && response.notification.request.content.data?.tripId === stored.id) {
-        await Notifications.clearLastNotificationResponseAsync().catch(() => {});
-        await stop();
-      }
-    }).catch(() => {});
-    return () => { mounted = false; };
-  }, [isLoading, owner, publish, stop]);
+    if (!native && !isLoading && current.current && current.current.owner !== owner) void stop();
+  }, [native, isLoading, owner, stop]);
 
   useEffect(() => {
     const change = () => setShowing(visible());
@@ -98,41 +134,15 @@ export function TripProvider({ children }: PropsWithChildren) {
     return () => sub.remove();
   }, []);
 
-  useEffect(() => {
-    if (Platform.OS !== "android") return;
-    function handle(response: Notifications.NotificationResponse) {
-      if (response.actionIdentifier === TRIP_STOP_ACTION && response.notification.request.content.data?.tripId === current.current?.id) {
-        void stop();
-      }
-    }
-    const sub = Notifications.addNotificationResponseReceivedListener(handle);
-    return () => sub.remove();
-  }, [stop]);
-
   const tripId = trip?.id;
-  const background = trip?.background;
   const tripOwner = trip?.owner;
+  const endsAt = trip?.endsAt;
   useEffect(() => {
-    if (!tripId) return;
-    const interval = setInterval(() => {
-      setClock(Date.now());
-      const item = current.current;
-      if (!item) return;
-      if (item.endsAt <= Date.now()) { void stop(); return; }
-      if (item.background && showing) {
-        void readAndroidTrip().then((stored) => {
-          if (stored?.background && current.current === item && stored.id === item.id) publish(stored);
-        }).catch(() => {});
-      }
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [tripId, showing, publish, stop]);
-
-  useEffect(() => {
-    if (Platform.OS === "android" && tripId && !background) {
-      void showAndroidTrip(tripId, false, !showing || Boolean(locationIssue)).catch(() => {});
-    }
-  }, [tripId, background, showing, locationIssue]);
+    if (!endsAt) return;
+    const interval = setInterval(() => setClock(Date.now()), 4000);
+    const timer = endsAt === Number.MAX_SAFE_INTEGER ? undefined : setTimeout(() => { void stop(); }, Math.max(0, endsAt - Date.now()));
+    return () => { clearTimeout(timer); clearInterval(interval); };
+  }, [tripId, endsAt, stop]);
 
   const ensurePresence = useCallback(async (session: TripSession, location?: Location.LocationObject) => {
     if (session.presence || openingPresence.current ||
@@ -144,15 +154,13 @@ export function TripProvider({ children }: PropsWithChildren) {
     try {
       const preferences = await api.request<NearbyPreferences>("/nearby/preferences");
       if (!preferences.available || !preferences.receiveNotices || !valid()) return;
-      const minutes = Math.ceil((session.endsAt - Date.now()) / 60000);
+      const minutes = Math.min(120, Math.ceil((session.endsAt - Date.now()) / 60000));
       if (minutes < 5) return;
       const presence = await api.request<{ id: string }>("/nearby/presence", { method: "POST", body: JSON.stringify({ minutes }) });
-      const stored = Platform.OS === "android" && valid()
-        ? await updateAndroidTrip(session.id, trip => valid() ? { ...trip, presence: presence.id } : trip) : null;
-      if (!valid() || (Platform.OS === "android" && !stored)) {
+      if (!valid()) {
         await endTripPresence(presence.id);
       } else if (current.current) {
-        publish(stored ?? { ...current.current, presence: presence.id });
+        publish({ ...current.current, presence: presence.id, presenceEndsAt: Date.now() + minutes * 60000 });
         const fix = location && coarseFix(location);
         if (fix) await api.request<void>(`/nearby/presence/${presence.id}`, { method: "PUT", body: JSON.stringify(fix) });
       }
@@ -169,16 +177,16 @@ export function TripProvider({ children }: PropsWithChildren) {
     generation.current += 1;
     presenceCheck.current = null;
     publish(unsetTripLocation(session));
-    if (Platform.OS === "android") await updateAndroidTrip(id, unsetTripLocation).catch(() => {});
+
     if (session.presence) await endTripPresence(session.presence);
   }, [publish]);
 
   useEffect(() => {
-    if (tripId && !background && !showing) void pauseLocation(tripId);
-  }, [tripId, background, showing, pauseLocation]);
+    if (tripId && !native && !showing) void pauseLocation(tripId);
+  }, [tripId, native, showing, pauseLocation]);
 
   useEffect(() => {
-    if (!tripId || !showing || tripOwner !== owner) return;
+    if (native || !tripId || !showing || tripOwner !== owner) return;
     let active = true;
     let watch: Location.LocationSubscription | undefined;
     let checking = false;
@@ -192,7 +200,7 @@ export function TripProvider({ children }: PropsWithChildren) {
       issue = reason;
       setLocationIssue(reason);
       await pauseLocation(id);
-      if (current.current?.id === id && current.current.background) await showAndroidTrip(id, false, true).catch(() => {});
+
     };
     const update = async (location: Location.LocationObject) => {
       const session = current.current;
@@ -202,9 +210,7 @@ export function TripProvider({ children }: PropsWithChildren) {
       try {
         const { next, alert } = await sampleTrip(session, location);
         if (!sessionActive() || generation.current !== attempt || !current.current) return;
-        const saved = Platform.OS === "android"
-          ? await updateAndroidTrip(id, stored => applyTripSample(stored, session, next))
-          : applyTripSample(current.current, session, next);
+        const saved = applyTripSample(current.current, session, next);
         if (!saved || !sessionActive() || generation.current !== attempt) return;
         publish(saved);
         if (saved.lastUpdate !== session.lastUpdate) {
@@ -212,11 +218,7 @@ export function TripProvider({ children }: PropsWithChildren) {
           setLocationIssue("");
           void ensurePresence(saved, location);
         }
-        if (Platform.OS === "android") {
-          if (saved.level !== session.level || saved.generated !== session.generated || !session.lastUpdate && saved.lastUpdate) {
-            await showAndroidTrip(id, alert && saved.level === next.level).catch(() => {});
-          }
-        } else if (!demo && alert && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        if (!demo && alert && Platform.OS === "web" && typeof Notification !== "undefined" && Notification.permission === "granted") {
           const options = { body: "Based on public reports from the past 90 days.", tag: "secureher-trip-status", data: { tripId: id } };
           if (navigator.serviceWorker?.controller) {
             const worker = await navigator.serviceWorker.getRegistration();
@@ -248,31 +250,7 @@ export function TripProvider({ children }: PropsWithChildren) {
         if (!permission.granted || !services) {
           watch?.remove();
           watch = undefined;
-          await pause(permission.granted ? "Turn on location services to resume this trip." : "Allow location access to resume this trip.");
-          return;
-        }
-        if (current.current?.background) {
-          const [running, backgroundPermission] = await Promise.all([
-            isAndroidTripServiceRunning(), Location.getBackgroundPermissionsAsync(),
-          ]);
-          if (!sessionActive()) return;
-          if (running && backgroundPermission.granted) {
-            if (current.current.lastUpdate) {
-              issue = "";
-              setLocationIssue("");
-              void ensurePresence(current.current, recentDeviceLocation() ?? undefined);
-            }
-            return;
-          }
-          const foreground = await switchToForegroundTrip(id);
-          if (foreground && sessionActive()) {
-            const presence = current.current?.presence;
-            generation.current += 1;
-            presenceCheck.current = null;
-            publish(foreground);
-            setError("Screen-off monitoring stopped. Keep the app open during this trip.");
-            if (presence) void endTripPresence(presence);
-          }
+          await pause(permission.granted ? "Turn on location services to resume Safety Mode." : "Allow location access to resume Safety Mode.");
           return;
         }
         if (!watch) {
@@ -293,7 +271,7 @@ export function TripProvider({ children }: PropsWithChildren) {
           void getDevicePosition(Location.Accuracy.Balanced).then(update).catch(() => {});
         }
       } catch {
-        await pause("Location is unavailable. Trip status is unknown.").catch(() => {});
+        await pause("Location is unavailable. Zone status is unknown.").catch(() => {});
       } finally {
         reconciling = false;
       }
@@ -301,44 +279,76 @@ export function TripProvider({ children }: PropsWithChildren) {
     void reconcile();
     const interval = setInterval(() => { void reconcile(); }, 8000);
     return () => { active = false; clearInterval(interval); watch?.remove(); };
-  }, [tripId, background, tripOwner, owner, showing, ensurePresence, pauseLocation, publish]);
+  }, [tripId, native, tripOwner, owner, showing, ensurePresence, pauseLocation, publish]);
 
-  async function start(minutes: number, background: boolean) {
-    if (!owner || opening.current || current.current) return;
+  async function start(minutes: number) {
+    if (!owner || opening.current || trip || !configured) return;
+    if (!demo && (!session || capturing(detector.state) || detector.state === "pending")) {
+      setError("Finish the detector test or pending SOS first.");
+      return;
+    }
     const attempt = ++generation.current;
     const valid = () => ownerRef.current === owner && generation.current === attempt;
     opening.current = true;
     setPending(true);
     setError("");
     try {
+      if (native && !(await nativeNotifications().requestPermissionsAsync()).granted) {
+        setError("Allow notifications so you can see and stop Safety Mode."); return;
+      }
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!valid()) return;
-      if (!permission.granted) { setError("Allow location to start a trip."); return; }
-      const id = Crypto.randomUUID();
-      const needsService = Platform.OS === "android" && background;
-      if (Platform.OS === "android") await configureAndroidTrip().catch(() => {});
-      const enabled = needsService ? await Location.requestBackgroundPermissionsAsync().then(result => result.granted).catch(() => false) : false;
-      if (!valid()) return;
-      const session = await startAndroidTrip({ id, owner, endsAt: Date.now() + minutes * 60 * 1000, level: "UNKNOWN", background: enabled });
-      if (!valid()) { await dismissAndroidTrip(session); return; }
-      publish(session);
-      setClock(Date.now());
-      if (needsService && !session.background) setError("Background location is unavailable. Keep the app open during this trip.");
-      if (session.background) {
-        void ensurePresence(session);
-        await showAndroidTrip(id).catch(() => {});
+      if (!permission.granted || !await Location.hasServicesEnabledAsync()) {
+        setError("Allow location and turn on location services for Safety Mode."); return;
       }
+      if (!valid()) return;
+      const id = Crypto.randomUUID();
+      const untilStopped = minutes === 0;
+      const endsAt = untilStopped ? Number.MAX_SAFE_INTEGER : Date.now() + minutes * 60000;
+      const voice = !demo && choices.voice && detector.trained;
+      const tilt = native && choices.tilt && choices.tested;
+      if (native || voice) {
+        const started = await session?.start({ id, endsAt, untilStopped, voice, tilt, bn });
+        if (!valid()) { if (started) await session?.stop(); return; }
+        if (!started) { setError(session?.startError || "Could not start Safety Mode. Check permissions and detector settings."); return; }
+      }
+      if (!native) publish({ id, owner, endsAt, untilStopped, level: "UNKNOWN", background: false, voice });
+      setClock(Date.now());
     } catch {
-      if (valid()) setError("Could not start this trip.");
+      if (valid()) setError("Could not start Safety Mode. Check permissions and detector settings.");
     } finally {
       opening.current = false;
       setPending(false);
     }
   }
 
-  const paused = Boolean(trip && (locationIssue || trip.locationPaused || !trip.background && !showing));
+  const alertChanged = useCallback((active: boolean) => {
+    if (!tripId || !session || tripOwner !== ownerRef.current) return;
+    if (native) {
+      void session.disarm(tripId, active).catch(() => setError("Check detector settings."));
+      return;
+    }
+    const existing = current.current;
+    if (!existing || existing.id !== tripId || existing.endsAt <= Date.now()) return;
+    if (active) {
+      if (existing.result === "active") return;
+      publish({ ...existing, result: "active" });
+      void session.disarm(tripId, true).catch(() => setError("Check detector settings."));
+    } else if (existing.result === "active") {
+      publish({ ...existing, result: undefined });
+      if (!existing.voice) return;
+      void session.start({ id: tripId, endsAt: existing.endsAt, untilStopped: existing.untilStopped,
+        voice: true, tilt: false, bn }).then(started => {
+        if (!started && current.current?.id === tripId && !current.current.result)
+          setError("Voice detection stopped. Restart Safety Mode to try again.");
+      });
+    }
+  }, [tripId, tripOwner, session, native, bn, publish]);
+
+  const paused = Boolean(trip && (locationIssue || trip.locationPaused || !native && !showing));
   const level = paused || !trip?.lastUpdate || clock - trip.lastUpdate > 180000 ? "UNKNOWN" : trip.level;
-  return <Context.Provider value={{ trip, paused, level, start, stop, pending, error: locationIssue || error }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ trip, paused, level, start, stop, pending, error: locationIssue || error,
+    choices, change, configured, alertChanged }}>{children}</Context.Provider>;
 }
 
 export function useTrip() {

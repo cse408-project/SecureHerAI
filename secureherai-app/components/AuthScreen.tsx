@@ -3,7 +3,7 @@ import { DisplayControls } from "../display/Preferences";
 import { router } from "expo-router";
 import type { PropsWithChildren } from "react";
 import { LinearGradient } from "expo-linear-gradient";
-import { Image, ImageBackground, StyleSheet } from "react-native";
+import { Image, StyleSheet } from "react-native";
 import { palette, styles, useDesktopWeb } from "./SafetyUI";
 
 export default function AuthScreen({ title, description, children }: PropsWithChildren<{ title: string; description?: string }>) {
@@ -27,12 +27,13 @@ export default function AuthScreen({ title, description, children }: PropsWithCh
             {children}
           </View>
         </View>
-        {desktop ? <ImageBackground source={require("../assets/images/dhaka-illustration.jpg")} style={auth.art}>
+        {desktop ? <View style={auth.art}>
+          <Image accessible={false} resizeMode="cover" source={require("../assets/images/dhaka-illustration.jpg")} style={{ position: "absolute", width: "100%", height: "100%" }} />
           <LinearGradient colors={["transparent", "#160b29ef"]} locations={[0.35, 1]} style={auth.artCaption}>
             <Text copy style={auth.artTitle}>Safety tools for Bangladesh</Text>
             <Text copy style={auth.artBody}>Send SOS alerts, reach trusted contacts, and manage incident reports.</Text>
           </LinearGradient>
-        </ImageBackground> : null}
+        </View> : null}
       </View>
     </ScrollView>
   </SafeAreaView>;

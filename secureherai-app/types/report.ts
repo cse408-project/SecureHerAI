@@ -62,11 +62,16 @@ export interface ReportDetails {
   actionTaken?: string;
   involvedParties?: string;
   evidence: string[];
+  publicEvidence?: string[];
+  publishableEvidence?: string[];
+  voiceEvidence?: string[];
+  sosEvidence?: string[];
   createdAt: string;
   updatedAt: string;
   canEdit?: boolean; // Whether the current user can edit this report
   canManageReport?: boolean;
   canAddEvidence?: boolean;
+  attachmentSlots?: number;
   narrativeOnly?: boolean;
   removableEvidence?: string[];
 }

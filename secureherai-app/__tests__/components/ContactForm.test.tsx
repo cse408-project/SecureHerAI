@@ -33,9 +33,9 @@ describe('ContactForm UI Tests', () => {
   });
 
   // Simple test to start with
-  test('component renders without crashing', () => {
+  test('component renders without crashing', async () => {
     // Just a basic render test to see if we can get past the initial errors
-    render(
+    await render(
       <ContactForm
         contact={initialContact}
         onContactChange={mockContactChange}

@@ -11,9 +11,7 @@ export default function DatePicker({ value, onDateChange, placeholder = "Select 
       mode: "date",
       minimumDate: minDate,
       maximumDate: maxDate ?? (allowFutureDates ? undefined : new Date()),
-      onChange: (event, date) => {
-        if (event.type === "set" && date) onDateChange(localDate(date));
-      },
+      onValueChange: (_, date) => onDateChange(localDate(date)),
     });
   }
   return <View style={{ gap: 6 }}>

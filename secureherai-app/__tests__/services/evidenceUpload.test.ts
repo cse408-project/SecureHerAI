@@ -1,8 +1,8 @@
 import api from "../../services/api";
-import media from "../../services/media";
+import media, { mediaForm } from "../../services/media";
 
 const chunkSize = 1024 * 1024;
-const mockLength = chunkSize + 7;
+let mockLength = chunkSize + 7;
 const mockRead = jest.fn(async (length: number) => new Uint8Array(length).fill(length === 7 ? 9 : 3));
 const mockClose = jest.fn();
 
@@ -20,11 +20,33 @@ jest.mock("expo-crypto", () => {
 jest.mock("expo-file-system", () => ({
   FileMode: { ReadOnly: "r" },
   File: class {
+    async bytes() { return new Uint8Array([1, 2, 3]); }
     get size() { return mockLength; }
     open() { return { offset: 0, readBytes: mockRead, close: mockClose }; }
   },
 }));
 jest.mock("../../services/api", () => ({ __esModule: true, default: { request: jest.fn() } }));
+
+test("native multipart uploads contain readable bytes instead of a URI-only part", async () => {
+  const append = jest.spyOn(FormData.prototype, "append").mockImplementation(() => {});
+  try {
+    await mediaForm("file:///camera.jpg");
+    expect(append).toHaveBeenCalledWith("file", expect.objectContaining({ bytes: expect.any(Function) }));
+    const part = append.mock.calls[0][1] as unknown as { bytes(): Promise<Uint8Array> };
+    expect(await part.bytes()).toEqual(new Uint8Array([1, 2, 3]));
+  } finally {
+    append.mockRestore();
+  }
+});
+
+test("over-limit files never start a transfer", async () => {
+  mockLength = 5 * chunkSize + 1;
+  try {
+    await expect(media.uploadDraftEvidence({ uri: "file:///large.mp4" }, "large", jest.fn(), new AbortController().signal))
+      .rejects.toThrow("5 MB");
+    expect(api.request).not.toHaveBeenCalled();
+  } finally { mockLength = chunkSize + 7; }
+});
 
 test("retry seeks to the acknowledged byte after the connection drops", async () => {
   const request = jest.mocked(api.request);

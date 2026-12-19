@@ -19,6 +19,12 @@ public class ReportEvidence {
 
     @Column(name = "uploader_id")
     private UUID uploaderId;
+
+    @Column(name = "public_allowed", nullable = false)
+    private boolean publicAllowed;
+
+    public boolean isPublicAllowed() { return publicAllowed; }
+    public void setPublicAllowed(boolean value) { publicAllowed = value; }
     
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "report_id", insertable = false, updatable = false)

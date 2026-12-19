@@ -8,9 +8,11 @@ import { AuthProvider, useAuth } from "../context/AuthContext";
 import { AlertProvider } from "../context/AlertContext";
 import { NotificationProvider } from "../context/NotificationContext";
 import { TripProvider } from "../context/TripContext";
+import { SafetyBanner } from "../components/TripCard";
+import { LiveLocationProvider } from "../components/LiveLocation";
+import { HandsFreeProvider } from "../components/HandsFree";
 import WorkspaceFrame from "../components/WorkspaceFrame";
 
-import "./global.css";
 
 function Routes() {
   const { colors: palette } = useDisplay();
@@ -45,7 +47,8 @@ function Routes() {
 }
 
 export default function RootLayout() {
-  return <DisplayProvider><AuthProvider><AlertProvider><NotificationProvider><TripProvider>
+  return <DisplayProvider><AuthProvider><AlertProvider><NotificationProvider><HandsFreeProvider><TripProvider><LiveLocationProvider>
+    <SafetyBanner />
     {demo ? <DemoPanel><Routes /></DemoPanel> : <Routes />}
-  </TripProvider></NotificationProvider></AlertProvider></AuthProvider></DisplayProvider>;
+  </LiveLocationProvider></TripProvider></HandsFreeProvider></NotificationProvider></AlertProvider></AuthProvider></DisplayProvider>;
 }

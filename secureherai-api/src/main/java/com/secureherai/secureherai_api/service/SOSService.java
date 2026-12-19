@@ -48,6 +48,30 @@ public class SOSService {
     private final NotificationJobRepository jobRepository;
     private final ContactSmsService contactSms;
     private final VoiceArmingService voiceArming;
+    private final CancelledAlertService cancelledAlerts;
+
+    public void deleteCancelledAlert(UUID alertId, UUID owner) {
+        cancelledAlerts.delete(alertId, owner);
+    }
+
+    @Transactional
+    public Alert createDeviceVoiceAlert(UUID owner, UUID requestId, LocationDto location, List<String> phones, long voiceAt) {
+        return deviceAlert(owner,requestId,location,phones,voiceAt,"voice");
+    }
+
+    @Transactional
+    public Alert createMotionAlert(UUID owner, UUID requestId, LocationDto location, List<String> phones, long motionAt) {
+        return deviceAlert(owner,requestId,location,phones,motionAt,"motion");
+    }
+
+    private Alert deviceAlert(UUID owner, UUID requestId, LocationDto location, List<String> phones, long voiceAt, String method) {
+        long now = System.currentTimeMillis();
+        if (voiceAt < now - 86400000L || voiceAt > now + 300000L) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "SOS timestamp is outside the delivery window.");
+        }
+        return createAlert(owner, requestId, location, method,
+                "Device " + method + " trigger at " + java.time.Instant.ofEpochMilli(voiceAt), phones);
+    }
 
     @Transactional
     public Alert createManualAlert(UUID userId, UUID requestId, LocationDto location) {
@@ -120,6 +144,7 @@ public class SOSService {
         if (existing.isPresent()) {
             return existing.get();
         }
+        cancelledAlerts.rejectReplay(userId, requestId);
         Alert alert = new Alert();
         alert.setUserId(userId);
         alert.setClientRequestId(requestId);
@@ -174,7 +199,10 @@ public class SOSService {
      */
     public List<Alert> getUserAlerts(UUID userId) {
         log.info("Getting all alerts for user: {}", userId);
-        return alertRepository.findByUserId(userId);
+        var alerts = alertRepository.findByUserId(userId);
+        var reports = alertRepository.reportIds(alerts.stream().map(Alert::getId).toList());
+        alerts.forEach(alert -> alert.setReportId(reports.get(alert.getId())));
+        return alerts;
     }
 
     /**

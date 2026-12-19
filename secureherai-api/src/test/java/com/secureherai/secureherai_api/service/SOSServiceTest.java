@@ -24,6 +24,7 @@ class SOSServiceTest {
     @Mock UserRepository users;
     @Mock NotificationJobRepository jobs;
     @Mock SettingsService settings;
+    @Mock CancelledAlertService cancelledAlerts;
     @InjectMocks SOSService service;
     private final UUID user = UUID.randomUUID();
     private final UUID attempt = UUID.randomUUID();
@@ -43,6 +44,17 @@ class SOSServiceTest {
         assertNull(result.getLatitude());
         assertNull(result.getLongitude());
         verify(jobs).queueSosDelivery(result.getId());
+    }
+
+    @Test
+    void deviceVoiceRetriesUseOneRequestAndRejectExpiredTriggers() {
+        Alert existing = new Alert();
+        when(users.lockById(user)).thenReturn(Optional.of(new User()));
+        when(alerts.findByUserIdAndClientRequestId(user, attempt)).thenReturn(Optional.of(existing));
+        assertSame(existing, service.createDeviceVoiceAlert(user, attempt, null, java.util.List.of(), System.currentTimeMillis()));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.createDeviceVoiceAlert(user, attempt, null, java.util.List.of(), 1L));
+        verifyNoInteractions(jobs);
     }
 
     @Test

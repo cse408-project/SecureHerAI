@@ -26,17 +26,17 @@ export default function ContactForm({
   };
 
   return (
-    <View className="bg-white rounded-xl p-6 shadow-lg max-w-md w-full">
-      <Text copy className="text-xl font-bold text-primary mb-6 text-center">
+    <View style={{ backgroundColor: palette.paper, borderRadius: 12, padding: 24, maxWidth: 448, width: "100%", elevation: 6 }}>
+      <Text copy style={{ fontSize: 20, fontWeight: "700", color: palette.accent, marginBottom: 24, textAlign: "center" }}>
         {isEdit ? "Edit Contact" : "Add New Contact"}
       </Text>
 
       {/* Name Field */}
-      <View className="mb-5">
-        <Text className="text-sm font-semibold text-gray-700 mb-2">
-          Full Name <Text className="text-red-500">*</Text>
+      <View style={{ marginBottom: 20 }}>
+        <Text style={{ fontWeight: "600", color: palette.ink, marginBottom: 8 }}>
+          Full Name <Text style={{ color: palette.danger }}>*</Text>
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
+        <View style={fieldStyle}>
           <MaterialIcons
             name="person"
             size={22}
@@ -44,7 +44,7 @@ export default function ContactForm({
             style={{ marginRight: 12 }}
           />
           <TextInput
-            className="flex-1 text-gray-900 text-base"
+            style={{ flex: 1, color: palette.ink, fontSize: 16 }}
             placeholder="Enter full name"
             placeholderTextColor="#9CA3AF"
             value={contact.name}
@@ -56,11 +56,11 @@ export default function ContactForm({
       </View>
 
       {/* Phone Field */}
-      <View className="mb-5">
-        <Text className="text-sm font-semibold text-gray-700 mb-2">
-          Phone Number <Text className="text-red-500">*</Text>
+      <View style={{ marginBottom: 20 }}>
+        <Text style={{ fontWeight: "600", color: palette.ink, marginBottom: 8 }}>
+          Phone Number <Text style={{ color: palette.danger }}>*</Text>
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
+        <View style={fieldStyle}>
           <MaterialIcons
             name="phone"
             size={22}
@@ -68,7 +68,7 @@ export default function ContactForm({
             style={{ marginRight: 12 }}
           />
           <TextInput
-            className="flex-1 text-gray-900 text-base"
+            style={{ flex: 1, color: palette.ink, fontSize: 16 }}
             placeholder="+880 1712 345678"
             placeholderTextColor="#9CA3AF"
             value={contact.phone}
@@ -77,17 +77,17 @@ export default function ContactForm({
             blurOnSubmit={false}
           />
         </View>
-        <Text copy className="text-xs text-gray-500 mt-1">
+        <Text copy style={{ fontSize: 12, color: palette.muted, marginTop: 4 }}>
           Include country code (e.g., +880 for Bangladesh)
         </Text>
       </View>
 
       {/* Email Field */}
-      <View className="mb-5">
-        <Text copy className="text-sm font-semibold text-gray-700 mb-2">
+      <View style={{ marginBottom: 20 }}>
+        <Text copy style={{ fontWeight: "600", color: palette.ink, marginBottom: 8 }}>
           Email Address
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
+        <View style={fieldStyle}>
           <MaterialIcons
             name="email"
             size={22}
@@ -95,7 +95,7 @@ export default function ContactForm({
             style={{ marginRight: 12 }}
           />
           <TextInput
-            className="flex-1 text-gray-900 text-base"
+            style={{ flex: 1, color: palette.ink, fontSize: 16 }}
             placeholder="example@email.com"
             placeholderTextColor="#9CA3AF"
             value={contact.email}
@@ -109,11 +109,11 @@ export default function ContactForm({
       </View>
 
       {/* Relationship Field */}
-      <View className="mb-5">
-        <Text className="text-sm font-semibold text-gray-700 mb-2">
-          Relationship <Text className="text-red-500">*</Text>
+      <View style={{ marginBottom: 20 }}>
+        <Text style={{ fontWeight: "600", color: palette.ink, marginBottom: 8 }}>
+          Relationship <Text style={{ color: palette.danger }}>*</Text>
         </Text>
-        <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-xl px-4 py-4 focus-within:border-primary focus-within:bg-white">
+        <View style={fieldStyle}>
           <MaterialIcons
             name="group"
             size={22}
@@ -121,7 +121,7 @@ export default function ContactForm({
             style={{ marginRight: 12 }}
           />
           <TextInput
-            className="flex-1 text-gray-900 text-base"
+            style={{ flex: 1, color: palette.ink, fontSize: 16 }}
             placeholder="Family, Friend, Colleague, etc."
             placeholderTextColor="#9CA3AF"
             value={contact.relationship}
@@ -132,21 +132,15 @@ export default function ContactForm({
         </View>
 
         {/* Quick relationship buttons */}
-        <View className="flex-row flex-wrap mt-3 gap-2">
+        <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 12, gap: 8 }}>
           {["Family", "Friend", "Colleague", "Neighbor"].map((rel) => (
             <TouchableOpacity
               key={rel}
-              className={`px-3 py-2 rounded-lg border ${
-                contact.relationship === rel
-                  ? "bg-primary border-primary"
-                  : "bg-white border-gray-300"
-              }`}
+              style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: contact.relationship === rel ? palette.accent : palette.line, backgroundColor: contact.relationship === rel ? palette.accent : palette.paper }}
               onPress={() => updateContact("relationship", rel)}
             >
               <Text
-                className={`text-sm ${
-                  contact.relationship === rel ? "text-white" : "text-gray-700"
-                }`}
+                style={{ color: contact.relationship === rel ? "white" : palette.ink }}
               >
                 {rel}
               </Text>
@@ -156,21 +150,21 @@ export default function ContactForm({
       </View>
 
       {/* Share Location Toggle */}
-      <View className="bg-gray-50 rounded-xl p-4 mb-6">
-        <View className="flex-row items-center justify-between">
-          <View className="flex-1 mr-4">
-            <View className="flex-row items-center mb-1">
+      <View style={{ backgroundColor: palette.background, borderRadius: 12, padding: 16, marginBottom: 24 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ flex: 1, marginRight: 16 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
               <MaterialIcons
                 name="location-on"
                 size={20}
                 color={palette.accent}
                 style={{ marginRight: 8 }}
               />
-              <Text copy className="text-sm font-semibold text-gray-700">
+              <Text copy style={{ fontWeight: "600", color: palette.ink }}>
                 Share Location
               </Text>
             </View>
-            <Text copy className="text-xs text-gray-600 leading-4">
+            <Text copy style={{ fontSize: 12, color: palette.muted, lineHeight: 16 }}>
               Allow this contact to see your location during emergencies
             </Text>
           </View>
@@ -185,32 +179,30 @@ export default function ContactForm({
       </View>
 
       {/* Action Buttons */}
-      <View className="flex-row gap-3">
+      <View style={{ flexDirection: "row", gap: 12 }}>
         <TouchableOpacity
-          className="flex-1 bg-gray-100 rounded-xl py-4 px-4 border border-gray-200"
+          style={{ flex: 1, backgroundColor: palette.background, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: palette.line }}
           onPress={onCancel}
         >
-          <Text copy className="text-center text-gray-700 font-semibold text-base">
+          <Text copy style={{ textAlign: "center", fontWeight: "600", color: palette.ink, fontSize: 16 }}>
             Cancel
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          className={`flex-1 rounded-xl py-4 px-4 ${
-            isSubmitting ? "bg-primary/60" : "bg-primary"
-          }`}
+          style={{ flex: 1, borderRadius: 12, padding: 16, backgroundColor: palette.accent, opacity: isSubmitting ? 0.6 : 1 }}
           onPress={onSubmit}
           disabled={isSubmitting}
         >
           {isSubmitting ? (
-            <View className="flex-row items-center justify-center">
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
               <ActivityIndicator color="white" size="small" />
-              <Text copy className="text-white font-semibold ml-2 text-base">
+              <Text copy style={{ fontWeight: "600", color: "white", marginLeft: 8, fontSize: 16 }}>
                 {isEdit ? "Updating..." : "Adding..."}
               </Text>
             </View>
           ) : (
-            <Text copy className="text-center text-white font-semibold text-base">
+            <Text copy style={{ textAlign: "center", fontWeight: "600", color: "white", fontSize: 16 }}>
               {isEdit ? "Update Contact" : "Add Contact"}
             </Text>
           )}
@@ -219,3 +211,8 @@ export default function ContactForm({
     </View>
   );
 }
+
+const fieldStyle = {
+  flexDirection: "row", alignItems: "center", backgroundColor: palette.background,
+  borderWidth: 1, borderColor: palette.line, borderRadius: 12, padding: 16,
+} as const;

@@ -8,7 +8,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Action, Dialog, Field, PageTitle, Panel, SafetyScreen, SafetySwitch, styles, useDesktopWeb } from "../components/SafetyUI";
 import AttachmentViewer from "../components/AttachmentViewer";
 import { useAuth } from "../context/AuthContext";
-import api from "../services/api";
+import api, { ApiRequestError } from "../services/api";
 import { mediaForm } from "../services/media";
 
 type Category = keyof typeof categories;
@@ -16,7 +16,7 @@ type Application = Workplace & {
   userId: string; responderType: Category; badgeNumber: string; branchName: string; address: string;
   status: "PENDING" | "APPROVED" | "DECLINED" | "CHANGES_NEEDED" | "REVOKED"; submittedAt: string; reviewNote?: string;
 };
-type ReviewItem = { generated?: boolean; fullName: string; email: string; application: Application; documentVersion?: string };
+type ReviewItem = { generated?: boolean; fullName: string; email: string; application: Application; documentVersion?: string; matched?: boolean };
 type ActiveResponder = { generated?: boolean; userId: string; fullName: string; responderType: Category; badgeNumber: string; branchName?: string; accessVersion: number };
 type Review = { item: ReviewItem; decision: "APPROVED" | "DECLINED" | "CHANGES_NEEDED" }
   | { item: ActiveResponder; decision: "REVOKED" };
@@ -45,7 +45,7 @@ export default function ResponderAccess() {
   const [editing, setEditing] = useState(false);
   const [application, setApplication] = useState<Application>();
   const [cloudScan, setCloudScan] = useState(false);
-  const [cloud, setCloud] = useState(false);
+  const [unmatched, setUnmatched] = useState(false);
   const [document, setDocument] = useState<SupportingDocument>();
   const [viewDocument, setViewDocument] = useState<string>();
   const [nextPage, setNextPage] = useState<number>();
@@ -78,7 +78,7 @@ export default function ResponderAccess() {
         }
       }
       else {
-        setCloud(false);
+        setUnmatched(false);
         void api.request<{cloudScan: boolean}>("/user/document-processing").then(result => setCloudScan(result.cloudScan))
           .catch(() => setCloudScan(false));
         const [result, uploaded] = await Promise.all([
@@ -129,7 +129,7 @@ export default function ResponderAccess() {
 
   function openReview(choice: Review) {
     setFields(undefined);
-    if (choice.decision === "APPROVED") {
+    if (choice.decision === "APPROVED" && !choice.item.matched) {
       setChecking(true);
       const { application, documentVersion } = choice.item;
       void api.request<Fields>("/admin/responder-applications/" + application.userId + "/check?version=" + documentVersion,
@@ -143,18 +143,24 @@ export default function ResponderAccess() {
     setReview(choice);
   }
 
-  async function submit() {
+  async function submit(manual = false) {
     if (busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim() || !hasWorkPoint(workplace)) return;
     setBusy(true);
     setError("");
     try {
-      setApplication(await api.request<Application>("/responder-application", {
+      setApplication(await api.request<Application>(`/responder-application/submit?version=${document.id}&manual=${manual}`, {
+        timeoutMs: 45000,
         method: "POST", body: JSON.stringify({ responderType: category, badgeNumber: badgeNumber.trim(), branchName: branchName.trim(), address: address.trim(),
           workLatitude: workplace.workLatitude, workLongitude: workplace.workLongitude,
           editingSubmission: editing ? application?.submittedAt : undefined }),
       }));
+      setUnmatched(false);
       setEditing(false);
     } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.status === 422) {
+        setUnmatched(true);
+        return;
+      }
       setError(cause instanceof Error ? cause.message : "Could not submit the application.");
     } finally {
       setBusy(false);
@@ -197,12 +203,12 @@ export default function ResponderAccess() {
       const file = selected.assets[0];
       if (file.size && file.size > 8 * 1024 * 1024) throw new Error("Choose a document under 8 MB.");
       const body = await mediaForm({ uri: file.uri, mimeType: file.mimeType, fileName: file.name, fileSize: file.size });
-      if (cloud && cloudScan) {
+      if (cloudScan) {
         body.append("consent", "true");
         body.append("compareFields", "true");
       }
       setDocument(await api.request<SupportingDocument>("/responder-application/document", { method: "POST", body }));
-      setCloud(false);
+      setUnmatched(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not upload the supporting document.");
     } finally {
@@ -216,6 +222,7 @@ export default function ResponderAccess() {
     try {
       await api.request<void>("/responder-application/document", { method: "DELETE" });
       setDocument(undefined);
+      setUnmatched(false);
     } catch {
       setError("Could not remove the supporting document.");
     } finally {
@@ -250,7 +257,8 @@ export default function ResponderAccess() {
           {!!(item.documentVersion) && <Action title="View supporting document" icon="description" onPress={() => {
             setViewDocument(`/admin/responder-applications/${item.application.userId}/document`);
           }} />}
-          <Action title="Review for approval" disabled={!item.documentVersion || checking} primary onPress={() => openReview({ item, decision: "APPROVED" })} />
+          {item.matched && <Text copy style={styles.label}>Credential details matched</Text>}
+          <Action title={item.matched ? "Authorize responder access" : "Review for approval"} disabled={!item.documentVersion || checking} primary onPress={() => openReview({ item, decision: "APPROVED" })} />
           <Action title="Request a new document" onPress={() => openReview({ item, decision: "CHANGES_NEEDED" })} />
           <Action title="Decline application" onPress={() => openReview({ item, decision: "DECLINED" })} />
         </View>
@@ -283,10 +291,7 @@ export default function ResponderAccess() {
       <Text copy style={styles.heading}>Supporting document</Text>
       <Text copy style={styles.body}>Upload a work badge or a letter from your organization showing your name, service, staff ID and branch.</Text>
       <Text copy style={styles.body}>Cover unrelated personal details. Your document stays private and expires after 30 days.</Text>
-      {cloudScan && <View style={styles.row}>
-        <SafetySwitch accessibilityLabel="For this upload, let Google compare the document with my name, badge number, service and branch during review (optional)." value={cloud} disabled={busy} onValueChange={setCloud} />
-        <Text copy style={[styles.body, { flex: 1 }]}>For this upload, let Google compare the document with my name, badge number, service and branch during review (optional).</Text>
-      </View>}
+      {cloudScan && <Text copy style={styles.body}>Uploading lets Google Gemini compare the document with your name, staff ID, service and branch when you apply.</Text>}
       {document && <Text copy style={styles.body}>Uploaded {new Date(document.uploadedAt).toLocaleDateString()}</Text>}
       <View style={styles.row}>
         <Action title={document ? "Replace document" : "Upload supporting document"} icon="upload-file"
@@ -321,6 +326,13 @@ export default function ResponderAccess() {
       <Field label="Station or branch" value={branchName} onChangeText={setBranchName} maxLength={120} editable={!busy} />
       <WorkplaceFields value={workplace} onChange={setWorkplace} busy={busy} />
       <Text copy style={styles.body}>Choose the station or branch where you work. This pin stays separate from your live location.</Text>
+      {unmatched && <>
+        <Text copy style={styles.body}>We couldn&apos;t match the credential. Check your details, replace the document or send it for review.</Text>
+        <View style={styles.row}>
+          <Action title="Replace document" disabled={busy} onPress={() => void uploadDocument()} />
+          <Action title="Send for review" disabled={busy} onPress={() => void submit(true)} />
+        </View>
+      </>}
       <View style={styles.row}><Action title={editing ? "Save application changes" : application?.status === "CHANGES_NEEDED" ? "Resubmit application" : responder ? "Submit changes for review" : "Submit application"} primary
         disabled={busy || !document || !category || !badgeNumber.trim() || !branchName.trim() || !address.trim() || !hasWorkPoint(workplace)} onPress={() => { void submit(); }} />
         {editing && <Action title="Cancel" disabled={busy} onPress={() => void load()} />}
@@ -339,7 +351,7 @@ export default function ResponderAccess() {
         {checking && <Text copy style={styles.body}>Comparing credential fields...</Text>}
         {fields && <FieldResults fields={fields} />}
       </>}
-      {review?.decision === "APPROVED" && <View style={styles.row}>
+      {review?.decision === "APPROVED" && !review.item.matched && <View style={styles.row}>
         <SafetySwitch accessibilityLabel="Staff details match" value={detailsConfirmed}
           disabled={busy} onValueChange={setDetailsConfirmed} />
         <Text copy style={[styles.body, { flex: 1 }]}>I checked the name, staff ID, service and branch against the submitted credential.</Text>
@@ -347,7 +359,7 @@ export default function ResponderAccess() {
       {error ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
       <View style={styles.row}>
         <Action title={review ? reviewAction[review.decision] : "Confirm"} primary
-          disabled={busy || (review?.decision === "APPROVED" && (!detailsConfirmed || !fields || checking)) ||
+          disabled={busy || (review?.decision === "APPROVED" && !review.item.matched && (!detailsConfirmed || !fields || checking)) ||
             ((review?.decision === "REVOKED" || review?.decision === "CHANGES_NEEDED") && !note.trim())}
           onPress={() => { void decide(); }} />
         <Action title="Cancel review" disabled={busy} onPress={() => setReview(undefined)} />

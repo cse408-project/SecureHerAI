@@ -1,10 +1,11 @@
 import { Text, View } from "../../display/Primitives";
 import GeneratedFlag from "../../components/GeneratedFlag";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import media from "../../services/media";
 import MediaImage from "../../components/MediaImage";
+import EvidenceAccess from "../../components/EvidenceAccess";
 import AttachmentViewer from "../../components/AttachmentViewer";
 import ReportCollaboration from "../../components/ReportCollaboration";
 import { Action, Field, PageTitle, Panel, SafetyScreen, styles } from "../../components/SafetyUI";
@@ -15,7 +16,8 @@ import type { ReportDetails, UpdateReportRequest } from "../../types/report";
 import { reportTypes, reportVisibilities } from "../../types/report";
 
 export default function ReportDetailsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>();
+  const opened = useRef<string | undefined>(undefined);
   const { showConfirmAlert } = useAlert();
   const { user } = useAuth();
   const [report, setReport] = useState<ReportDetails | null>(null);
@@ -26,12 +28,23 @@ export default function ReportDetailsScreen() {
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<string>();
 
+  const beginEdit = useCallback((item: ReportDetails) => {
+    setLocation(undefined);
+    setDraft({ reportId: item.reportId, description: item.description, expectedUpdatedAt: item.updatedAt,
+      ...(item.canManageReport ? { incidentType: item.incidentType as UpdateReportRequest["incidentType"],
+        visibility: item.visibility as UpdateReportRequest["visibility"], anonymous: item.anonymous } : {}) });
+  }, []);
+
   const load = useCallback(async () => {
     if (!id) { setMessage("Choose a report to view."); return; }
     try {
       const result = await api.getReportDetails(id);
       if (!result.success || !result.report) throw new Error(result.error ?? "Report could not be opened.");
       setReport(result.report);
+      if (edit === "1" && opened.current !== id && result.report.canEdit) {
+        opened.current = id;
+        beginEdit(result.report);
+      }
       setMessage("");
     } catch (error) {
       setReport(null);
@@ -39,9 +52,31 @@ export default function ReportDetailsScreen() {
       setDraft(null);
       setMessage(error instanceof Error ? error.message : "Report could not be opened.");
     }
-  }, [id]);
+  }, [id, edit, beginEdit]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  function sosFile(item: ReportDetails, reference: string) {
+    if (!item.alertId || !item.sosEvidence?.includes(reference)) return;
+    const mediaId = reference.split("/").pop()?.split(".")[0];
+    return `/sos/alerts/${item.alertId}/evidence/${mediaId}`;
+  }
+
+  async function publish(reference: string, allow: boolean) {
+    if (busy || !report) return;
+    setBusy(true);
+    try {
+      const path = sosFile(report, reference);
+      if (path) await api.request(path + "/public?allow=" + allow, { method: "PUT" });
+      else await api.request("/report/evidence/visibility", { method: "PUT",
+        body: JSON.stringify({ reportId: report.reportId, reference, allow }) });
+      await load();
+    } catch {
+      setMessage("Could not update this attachment.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save() {
     if (!draft) return;
@@ -64,8 +99,12 @@ export default function ReportDetailsScreen() {
   async function deleteEvidence(reference: string) {
     if (!report) return;
     try {
-      const result = await api.deleteEvidence(report.reportId, reference);
-      if (!result.success) throw new Error(result.error ?? "Attachment could not be removed.");
+      const path = sosFile(report, reference);
+      if (path) await api.request(path, { method: "DELETE" });
+      else {
+        const result = await api.deleteEvidence(report.reportId, reference);
+        if (!result.success) throw new Error(result.error ?? "Attachment could not be removed.");
+      }
       await media.deleteFileByUrl(reference).catch(() => {});
       await load();
     } catch (error) {
@@ -103,7 +142,7 @@ export default function ReportDetailsScreen() {
         {location ? <Text style={styles.body}>{location.address || `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`}</Text> : null}
         <View style={styles.row}>
           <Action title="Cancel" disabled={busy} onPress={() => setDraft(null)} />
-          <Action title={busy ? "Saving..." : "Save changes"} primary disabled={busy || (draft.description?.trim().length ?? 0) < 10} onPress={() => { void save(); }} />
+          <Action loading={Boolean(busy)} title={busy ? "Saving..." : "Save changes"} primary disabled={busy || (draft.description?.trim().length ?? 0) < 10} onPress={() => { void save(); }} />
         </View>
       </> : <>
         {report.generated && <GeneratedFlag />}
@@ -117,18 +156,12 @@ export default function ReportDetailsScreen() {
         {(report.canEdit || report.canAddEvidence || report.canManageReport) && <View style={styles.row}>
           {report.canManageReport && user?.userId === report.userId && <Action title="Link district history" icon="history"
             onPress={() => router.push({ pathname: "/archive", params: { report: report.reportId } })} />}
-          {report.canEdit && <Action title={report.narrativeOnly ? "Edit description" : "Edit report"} onPress={() => {
-            setLocation(undefined);
-            setDraft({ reportId: report.reportId, description: report.description, expectedUpdatedAt: report.updatedAt,
-              ...(report.canManageReport ? { incidentType: report.incidentType as UpdateReportRequest["incidentType"],
-                visibility: report.visibility as UpdateReportRequest["visibility"], anonymous: report.anonymous } : {}) });
-          }} />}
-          {report.canAddEvidence && <Action title="Add attachments" onPress={() => router.push({ pathname: "/reports/evidence", params: { id: report.reportId, reportId: report.reportId } })} />}
+          {report.canEdit && <Action title={report.narrativeOnly ? "Edit description" : "Edit report"} onPress={() => beginEdit(report)} />}
           {report.canManageReport && user?.userId === report.userId ? <Action title="Delete report" onPress={() => showConfirmAlert("Delete report", "Remove this incident report?",
             () => {
               void api.deleteReport(report.reportId).then(async (result) => {
                 if (!result.success) throw new Error(result.error ?? "Report could not be deleted.");
-                await Promise.allSettled(report.evidence.map(media.deleteFileByUrl));
+                await Promise.allSettled((report.removableEvidence ?? []).filter(file => !report.sosEvidence?.includes(file)).map(media.deleteFileByUrl));
                 router.dismissTo("/(tabs)/reports");
               }).catch((error) => setMessage(error.message));
             }, undefined, "error")} /> : null}
@@ -137,16 +170,23 @@ export default function ReportDetailsScreen() {
     </Panel>}
     {report && !draft && <ReportCollaboration key={JSON.stringify([report.reportId, report.visibility, report.anonymous])} reportId={report.reportId} visibility={report.visibility}
       anonymous={report.anonymous} refreshReport={load} />}
+    {report?.canAddEvidence && <View style={styles.row}>
+      <Action title="Add attachments" icon="attach-file" disabled={busy} onPress={() => {
+        router.push({ pathname: "/reports/evidence", params: { reportId: report.reportId } });
+      }} />
+    </View>}
     {report?.evidence?.length ? <Panel>
       <Text copy style={styles.heading}>Attachments</Text>
+      {report.attachmentSlots != null && <Text copy style={styles.body}>Private files are available to their uploader, the case owner, assigned responders and admins.</Text>}
       {report.evidence.map((reference, index) => <View key={reference} style={{ gap: 6 }}>
         {/\.(jpg|jpeg|png|webp|gif)$/i.test(reference) ? <MediaImage source={{ uri: reference }}
           style={{ height: 180, width: "100%", borderRadius: 10 }} resizeMode="contain" /> : null}
-        <View style={styles.row}>
-          <Action title={`View attachment ${index + 1}`} onPress={() => setPreview(reference)} />
-          {report.removableEvidence?.includes(reference) ? <Action title="Remove attachment" onPress={() => showConfirmAlert("Remove attachment", "Remove this file from the report?",
-            () => { void deleteEvidence(reference); }, undefined, "error")} /> : null}
-        </View>
+        <EvidenceAccess index={index} published={!!report.publicEvidence?.includes(reference)}
+          publicReport={report.visibility === "public"} voice={report.voiceEvidence?.includes(reference)} disabled={busy}
+          onView={() => setPreview(reference)}
+          onRemove={report.removableEvidence?.includes(reference) ? () => showConfirmAlert("Remove attachment", report.alertId ? "Remove this file from the SOS and report?" : "Remove this file from the report?",
+            () => { void deleteEvidence(reference); }, undefined, "error") : undefined}
+          onChange={report.publishableEvidence?.includes(reference) ? allow => void publish(reference, allow) : undefined} />
       </View>)}
     </Panel> : null}
     {!!(preview) && <AttachmentViewer reference={preview} onClose={() => setPreview(undefined)} />}

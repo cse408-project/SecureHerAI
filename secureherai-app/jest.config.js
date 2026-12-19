@@ -5,7 +5,6 @@
 module.exports = {
   preset: 'jest-expo',
   setupFilesAfterEnv: [
-    '@testing-library/jest-native/extend-expect',
     '<rootDir>/__tests__/components/ui-testing-setup.js'
   ],
   transformIgnorePatterns: [
@@ -68,7 +67,6 @@ module.exports = {
       displayName: 'UI Components & Context',
       testEnvironment: 'jsdom',
       setupFilesAfterEnv: [
-        '@testing-library/jest-native/extend-expect',
         '<rootDir>/__tests__/components/ui-testing-setup.js'
       ],
       testMatch: [

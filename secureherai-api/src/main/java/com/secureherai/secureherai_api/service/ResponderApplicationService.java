@@ -37,7 +37,7 @@ public class ResponderApplicationService {
                          UUID documentVersion, Boolean detailsConfirmed, String reviewedName, @NotNull OffsetDateTime submittedAt) {}
     public record Application(UUID userId, Responder.ResponderType responderType, String badgeNumber, String branchName,
                               String address, Double workLatitude, Double workLongitude, String status, OffsetDateTime submittedAt, String reviewNote) {}
-    public record ReviewItem(String fullName, String email, Application application, UUID documentVersion, boolean generated) {}
+    public record ReviewItem(String fullName, String email, Application application, UUID documentVersion, boolean generated, boolean matched) {}
     public record ActiveResponder(UUID userId, String fullName, Responder.ResponderType responderType,
                                   String badgeNumber, String branchName, int accessVersion, boolean generated) {}
     public record Revocation(@NotNull @PositiveOrZero Integer accessVersion, @NotBlank @Size(max = 300) String reason) {}
@@ -102,7 +102,15 @@ public class ResponderApplicationService {
 
     @Transactional
     public Application submit(UUID userId, Request request) {
+        return submitChecked(userId, request, null, null, false);
+    }
+
+    @Transactional
+    public Application submitChecked(UUID userId, Request request, UUID version, String checkedName, boolean matched) {
         var applicant = requireApplicant(userId);
+        if (version != null && (!applicant.getFullName().equals(checkedName)
+                || documents.find(userId).filter(d -> version.equals(d.id())).isEmpty()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Document or profile changed. Try again.");
         if (request.editingSubmission() != null && find(userId).filter(a -> "PENDING".equals(a.status())
                 && a.submittedAt().isEqual(request.editingSubmission())).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Application changed. Refresh before editing.");
@@ -134,18 +142,27 @@ public class ResponderApplicationService {
             }
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have an application under review.");
         }
+        if (matched && version != null) {
+            db.update("update responder_applications set verified_name=? where user_id=?", checkedName,userId);
+            documents.audit(userId,null,version,"AUTO_MATCHED");
+        }
         return find(userId).orElseThrow();
     }
 
     public List<ReviewItem> pending(int page, UUID applicant) {
         return db.query("""
-                select a.*, u.full_name, u.email, u.generated, d.media_id from responder_applications a join users u on u.id = a.user_id
+                select a.*, u.full_name, u.email, u.generated, d.media_id,
+                    a.verified_name=u.full_name and exists(select 1 from responder_document_audit h
+                        where h.user_id=a.user_id and h.media_id=d.media_id and h.action='AUTO_MATCHED'
+                        and h.happened_at>=a.submitted_at) as matched
+                from responder_applications a join users u on u.id = a.user_id
                 left join responder_documents d on d.user_id = a.user_id and d.expires_at > now()
                 where a.status = 'PENDING' and u.is_enabled and u.role in ('USER','RESPONDER')
                   and (?::uuid is null or a.user_id=?)
                 order by u.generated, a.submitted_at, a.user_id limit 50 offset ?
                 """, (row, index) -> new ReviewItem(row.getString("full_name"), row.getString("email"),
-                APPLICATION.mapRow(row, index), row.getObject("media_id", UUID.class), row.getBoolean("generated")), applicant, applicant, Math.max(0L, page) * 50);
+                APPLICATION.mapRow(row, index), row.getObject("media_id", UUID.class), row.getBoolean("generated"),
+                row.getBoolean("matched")), applicant, applicant, Math.max(0L, page) * 50);
     }
 
     public List<ActiveResponder> active() {
@@ -217,13 +234,18 @@ public class ResponderApplicationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Explain what the applicant needs to replace.");
         }
         boolean updating = applicant.getRole() == User.Role.RESPONDER;
+        boolean matched = review.decision() == Decision.APPROVED && Boolean.TRUE.equals(db.queryForObject("""
+                select exists(select 1 from responder_applications a join responder_document_audit h on h.user_id=a.user_id
+                where a.user_id=? and a.verified_name=? and h.media_id=? and h.action='AUTO_MATCHED'
+                and h.happened_at>=a.submitted_at)
+                """,Boolean.class,userId,applicant.getFullName(),review.documentVersion()));
         documents.recordDecision(userId, reviewerId, review.documentVersion(), review.decision(),
-                Boolean.TRUE.equals(review.detailsConfirmed()));
+                matched || Boolean.TRUE.equals(review.detailsConfirmed()));
         if (review.decision() == Decision.APPROVED) {
             if (review.documentVersion() == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A current credential is required.");
             }
-            if (!applicant.getFullName().equals(review.reviewedName()) || !Boolean.TRUE.equals(db.queryForObject("""
+            if (!applicant.getFullName().equals(review.reviewedName()) || !matched && !Boolean.TRUE.equals(db.queryForObject("""
                     select exists(select 1 from responder_document_audit where user_id=? and actor_id=? and media_id=?
                         and action='FIELDS_CHECKED' and happened_at>=?)
                     """, Boolean.class,userId,reviewerId,review.documentVersion(),application.submittedAt()))) {

@@ -32,6 +32,7 @@ import com.secureherai.secureherai_api.repository.AlertResponderRepository;
 import com.secureherai.secureherai_api.repository.ResponderRepository;
 import com.secureherai.secureherai_api.repository.TrustedContactRepository;
 import com.secureherai.secureherai_api.service.JwtService;
+import com.secureherai.secureherai_api.service.InvitationPreview;
 import com.secureherai.secureherai_api.repository.UserRepository;
 
 @RestController
@@ -398,24 +399,28 @@ public class ResponderController {
             List<AlertResponder> pendingRecords = alertResponderRepository.findPendingOrForwardedForResponder(
                     user.getId());
 
-            // Convert to response format
+            var invitations = alertRepository.findAllById(pendingRecords.stream()
+                    .map(AlertResponder::getAlertId).toList()).stream()
+                    .filter(alert -> alert.getStatus().isAlertOngoing())
+                    .collect(Collectors.toMap(Alert::getId, alert -> alert));
+            var people = userRepository.findAllById(invitations.values().stream().map(Alert::getUserId)
+                    .distinct().toList()).stream().collect(Collectors.toMap(User::getId, person -> person));
+            var workplace = invitations.isEmpty() ? null : responderRepository.findByUserId(user.getId()).orElse(null);
             List<Map<String, Object>> pendingAlerts = new java.util.ArrayList<>();
             for (AlertResponder ar : pendingRecords) {
-                Optional<Alert> alertOpt = alertRepository.findById(ar.getAlertId());
-                if (alertOpt.isEmpty())
-                    continue;
-
-                Alert alert = alertOpt.get();
-
-                // Create alert data with full details
+                Alert alert = invitations.get(ar.getAlertId());
+                if (alert == null) continue;
                 Map<String, Object> alertData = new HashMap<>();
                 alertData.put("id", alert.getId());
                 alertData.put("status", alert.getStatus().getValue());
-                alertData.put("alertMessage", alert.getAlertMessage());
+                alertData.put("generated", alert.isGenerated());
                 alertData.put("triggerMethod", alert.getTriggerMethod());
                 alertData.put("triggeredAt", alert.getTriggeredAt());
 
-                // Include severity for proper priority display (AI-analyzed)
+                if (ar.getStatus() == AlertStatus.PENDING) {
+                    alertData.put("preview", InvitationPreview.of(
+                            alert, people.get(alert.getUserId()), user, workplace));
+                }
                 alertData.put("severity", alert.getSeverity() != null ? alert.getSeverity() : "MEDIUM");
                 alertData.put("incidentType", alert.getIncidentType());
 
@@ -456,10 +461,11 @@ public class ResponderController {
         }
     }
 
-    /**
-     * Get accepted/active alerts for the responder (ACCEPTED, EN_ROUTE, ARRIVED
-     * status)
-     */
+    @GetMapping("/resolved-cases")
+    public List<AlertRepository.ResolvedCase> resolvedCases(java.security.Principal principal) {
+        return alertRepository.resolvedCases(UUID.fromString(principal.getName()));
+    }
+
     @GetMapping("/accepted-alerts")
     public ResponseEntity<Object> getAcceptedAlerts(@RequestHeader("Authorization") String authHeader) {
         try {
@@ -486,8 +492,13 @@ public class ResponderController {
             List<AlertResponder> activeAlerts = alertResponderRepository.findActiveForResponder(user.getId());
 
             // Join with Alert entity to get full alert details
+            var reports = alertRepository.reportIds(activeAlerts.stream().map(AlertResponder::getAlertId).toList());
             List<Map<String, Object>> alertsWithDetails = activeAlerts.stream()
-                    .map(ar -> createAlertResponderWithFullDetails(ar))
+                    .map(ar -> {
+                        var details = createAlertResponderWithFullDetails(ar);
+                        details.put("reportId", reports.get(ar.getAlertId()));
+                        return details;
+                    })
                     .toList();
 
             Map<String, Object> response = new HashMap<>();
@@ -1045,6 +1056,7 @@ public class ResponderController {
         if (alertOpt.isPresent()) {
             Alert alert = alertOpt.get();
             data.put("alertStatus", alert.getStatus().getValue());
+            data.put("generated", alert.isGenerated());
             if (alert.getStatus().isAlertOngoing() && canViewAlertLocation(alertResponder.getStatus())) {
                 data.put("latitude", alert.getLatitude());
                 data.put("longitude", alert.getLongitude());
@@ -1066,6 +1078,7 @@ public class ResponderController {
                 Map<String, Object> victimInfo = new HashMap<>();
                 victimInfo.put("userId", victim.getId());
                 victimInfo.put("fullName", victim.getFullName());
+                victimInfo.put("ageBand", InvitationPreview.ageBand(victim));
                 victimInfo.put("phone", victim.getPhone());
                 victimInfo.put("profilePicture", victim.getProfilePicture());
                 data.put("victim", victimInfo);

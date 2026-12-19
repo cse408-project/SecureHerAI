@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
 @Service
 @Slf4j
 public class StoredMediaService {
-    public static final int EVIDENCE_LIMIT = 25 * 1024 * 1024;
+    public static final int EVIDENCE_LIMIT = 5 * 1024 * 1024;
     private static final Pattern REF = Pattern.compile("^/api/media/([0-9a-fA-F-]{36})(\\.[a-z0-9]{2,5})$");
     private static final Map<String, String> TYPES = Map.ofEntries(
             Map.entry("image/jpeg", "jpg"), Map.entry("image/png", "png"), Map.entry("image/webp", "webp"),
@@ -131,10 +131,22 @@ public class StoredMediaService {
     }
 
     private Media store(UUID owner, byte[] contents, Scope scope) throws IOException {
-        String detected = detector.detect(contents);
+        return store(owner, contents, scope, false);
+    }
+
+    Media storeTriggerAudio(UUID owner, byte[] contents) throws IOException {
+        return store(owner, contents, Scope.EVIDENCE, true);
+    }
+
+    private Media store(UUID owner, byte[] contents, Scope scope, boolean audioOnly) throws IOException {
+        if (scope == Scope.EVIDENCE && contents.length > EVIDENCE_LIMIT)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a file up to 5 MB.");
+        String detected = WebmTracks.detect(contents);
+        if (detected == null) detected = Mp4Tracks.detect(contents);
+        if (detected == null) detected = detector.detect(contents);
         String type = "audio/vnd.wave".equals(detected) ? "audio/wav" : detected;
         String extension = TYPES.get(type);
-        if (extension == null || (scope == Scope.DOCUMENT && !java.util.Set.of("jpg", "png", "webp", "pdf").contains(extension))) {
+        if (extension == null || (audioOnly && !type.startsWith("audio/")) || (scope == Scope.DOCUMENT && !java.util.Set.of("jpg", "png", "webp", "pdf").contains(extension))) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported attachment type.");
         }
         var media = new Media(UUID.randomUUID(), owner, type, extension, writeBackend, scope, (long) contents.length);
@@ -192,11 +204,40 @@ public class StoredMediaService {
                         row.getString(4), row.getString(5), scope, row.getObject(6, Long.class)), id, scope.name()).stream().findFirst();
     }
 
+    public static final int MAX_CASE_FILES = 2;
+
+    public boolean canAttach(UUID user, String reference) {
+        return find(reference, true).filter(media -> media.owner().equals(user)
+                && media.sizeBytes() != null && media.sizeBytes() <= EVIDENCE_LIMIT).isPresent();
+    }
+
     public boolean ownedBy(UUID user, String reference) {
         return find(reference, true).filter(media -> media.owner().equals(user)).isPresent();
     }
 
-    private record ReportAccess(String visibility, UUID owner, UUID alertId) {}
+    public record LinkedFile(String reference, boolean voice, boolean allowed, boolean mine) {}
+
+    public java.util.List<LinkedFile> linkedSosFiles(UUID reportId, UUID viewer, boolean full, boolean assigned) {
+        return db.query("""
+                select m.id,m.extension,e.voice_trigger,e.public_allowed,m.owner=? from incident_reports r
+                  join alerts a on a.id=r.alert_id and a.user_id=r.user_id
+                  join sos_evidence e on e.alert_id=a.id
+                  join stored_media m on m.id=e.media_id
+                where r.id=? and ((? and (not ? or e.shared_with_responders))
+                    or (r.visibility='public' and e.public_allowed))
+                order by e.created_at
+                """, (rs,i) -> new LinkedFile("/api/media/" + rs.getString(1) + "." + rs.getString(2),
+                rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5)), viewer, reportId, full, assigned);
+    }
+
+    public void resetSosPublication(UUID alertId, UUID owner) {
+        db.update("""
+                update sos_evidence e set public_allowed=false where alert_id=?
+                and exists(select 1 from alerts a where a.id=e.alert_id and a.user_id=?)
+                """,alertId,owner);
+    }
+
+    private record ReportAccess(String visibility, UUID owner, UUID alertId, boolean publicAllowed) {}
     public boolean mayRead(Media media, UUID user, String role) {
         if (media.owner().equals(user)) return true;
         if ("ADMIN".equals(role) && media.scope() == Scope.EVIDENCE && media.type().startsWith("image/")
@@ -214,26 +255,28 @@ public class StoredMediaService {
                     and r.is_active and viewer.is_enabled and viewer.role='RESPONDER')
                 """, Boolean.class, media.owner(), media.reference(), user))) return true;
         var reports = db.query("""
-                select r.visibility, r.user_id, r.alert_id from report_evidence e
+                select r.visibility, r.user_id, r.alert_id, e.public_allowed from report_evidence e
                 join incident_reports r on r.id = e.report_id where e.file_url = ?
                 """, (row, i) -> new ReportAccess(row.getString(1), row.getObject(2, UUID.class),
-                row.getObject(3, UUID.class)), media.reference());
+                row.getObject(3, UUID.class), row.getBoolean(4)), media.reference());
         for (ReportAccess report : reports) {
             if (user.equals(report.owner()) || "ADMIN".equals(role)) return true;
+            if (report.publicAllowed() && "public".equals(report.visibility())) return true;
             if (!"RESPONDER".equals(role)) continue;
-            if ("officials_only".equals(report.visibility()) || "public".equals(report.visibility())) return true;
             if (report.alertId() != null && responders.findByAlertIdAndResponderId(report.alertId(), user)
                     .map(entry -> switch (entry.getStatus()) {
                         case ACCEPTED, EN_ROUTE, ARRIVED, RESOLVED -> true;
                         default -> false;
                     }).orElse(false)) return true;
         }
-        return "RESPONDER".equals(role) && Boolean.TRUE.equals(db.queryForObject("""
-                select exists(select 1 from sos_evidence e join alerts a on a.id = e.alert_id
-                    join alert_responders r on r.alert_id = a.id and r.responder_id = ?
-                    where e.media_id = ? and e.shared_with_responders and a.status in ('WAITING','ACTIVE')
-                        and r.status in ('ACCEPTED','EN_ROUTE','ARRIVED'))
-                """, Boolean.class, user, media.id()));
+        return Boolean.TRUE.equals(db.queryForObject("""
+                select exists(select 1 from sos_evidence e join alerts a on a.id=e.alert_id
+                  where e.media_id=? and (a.user_id=? or ?
+                    or (? and e.shared_with_responders and exists(select 1 from alert_responders ar
+                        where ar.alert_id=a.id and ar.responder_id=? and ar.status in ('ACCEPTED','EN_ROUTE','ARRIVED','RESOLVED')))
+                    or (e.public_allowed and exists(select 1 from incident_reports r
+                        where r.alert_id=a.id and r.user_id=a.user_id and r.visibility='public'))))
+                """, Boolean.class, media.id(), user, "ADMIN".equals(role), "RESPONDER".equals(role), user));
     }
 
     public String ticket(Media media, UUID viewer, String role, int accessVersion) {
@@ -408,16 +451,18 @@ public class StoredMediaService {
                     and not exists (select 1 from alerts a where a.audio_recording = '/api/media/' || m.id || '.' || m.extension)
                 order by m.created_at limit 50 for update of m skip locked
                 """, UUID.class);
-        for (UUID id : expired) {
-            db.update("""
-                    delete from stored_media m where m.id = ?
-                        and not exists (select 1 from report_evidence e where e.file_url = '/api/media/' || m.id || '.' || m.extension)
-                        and not exists (select 1 from sos_evidence e where e.media_id = m.id)
-                        and not exists (select 1 from users u where u.profile_picture = '/api/media/' || m.id || '.' || m.extension)
-                        and not exists (select 1 from favorite_places p where p.img_url = '/api/media/' || m.id || '.' || m.extension)
-                        and not exists (select 1 from alerts a where a.audio_recording = '/api/media/' || m.id || '.' || m.extension)
-                    """, id);
-        }
+        expired.forEach(this::removeUnusedEvidence);
+    }
+
+    void removeUnusedEvidence(UUID id) {
+        db.update("""
+                delete from stored_media m where m.id = ? and m.storage_scope = 'EVIDENCE'
+                    and not exists (select 1 from report_evidence e where e.file_url = '/api/media/' || m.id || '.' || m.extension)
+                    and not exists (select 1 from sos_evidence e where e.media_id = m.id)
+                    and not exists (select 1 from users u where u.profile_picture = '/api/media/' || m.id || '.' || m.extension)
+                    and not exists (select 1 from favorite_places p where p.img_url = '/api/media/' || m.id || '.' || m.extension)
+                    and not exists (select 1 from alerts a where a.audio_recording = '/api/media/' || m.id || '.' || m.extension)
+                """, id);
     }
 
     private boolean useS3(String backend) {

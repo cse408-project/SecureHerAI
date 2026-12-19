@@ -1,6 +1,7 @@
 import { MaterialIcons, Pressable, ScrollView, Text, TextInput, View, SafeAreaView } from "../display/Primitives";
+import { useReducedMotion } from "./Motion";
 import React from "react";
-import { Modal, Platform, StyleSheet, Switch, useWindowDimensions, type StyleProp, type SwitchProps, type TextInputProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, Modal, Platform, StyleSheet, Switch, useWindowDimensions, type StyleProp, type SwitchProps, type TextInputProps, type ViewStyle } from "react-native";
 import palette from "../constants/palette.json";
 
 export { palette };
@@ -50,8 +51,9 @@ export function EmptyState({ icon, title, message, children }: React.PropsWithCh
 export function Dialog({ visible, title, onClose, children }: React.PropsWithChildren<{
   visible: boolean; title: string; onClose: () => void;
 }>) {
+  const reduced = useReducedMotion();
   if (!visible) return null;
-  return <Modal transparent visible animationType="none" onRequestClose={onClose}>
+  return <Modal transparent visible animationType={reduced ? "none" : "fade"} onRequestClose={onClose}>
     <View style={styles.dialogOverlay}>
       <View style={styles.dialog} accessibilityViewIsModal>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialogContent}>
@@ -93,19 +95,20 @@ export function Preference({ label, ...props }: Omit<React.ComponentProps<typeof
   </View>;
 }
 
-export function Action({ literal, title, onPress, disabled, primary, variant, icon, selected, style }: {
-  literal?: boolean; title: string; onPress: () => void; disabled?: boolean; primary?: boolean; selected?: boolean;
+export function Action({ loading, literal, title, onPress, disabled, primary, variant, icon, selected, style }: {
+  loading?: boolean; literal?: boolean; title: string; onPress: () => void; disabled?: boolean; primary?: boolean; selected?: boolean;
   variant?: "primary" | "secondary" | "danger" | "quiet" | "destructive"; icon?: SafetyIcon; style?: StyleProp<ViewStyle>;
 }) {
   const kind = variant ?? (primary ? "primary" : "secondary");
   const destructive = kind === "destructive";
   const solid = kind === "primary" || kind === "danger";
-  return <Pressable accessibilityRole="button" accessibilityLabel={literal ? undefined : title}
-    accessibilityState={{ disabled, selected: Platform.OS === "web" ? undefined : selected }}
+  return <Pressable android_ripple={{ color: solid ? "#ffffff38" : "#9067c52b" }}
+    accessibilityRole="button" accessibilityLabel={literal ? undefined : title}
+    accessibilityState={{ disabled, busy: loading, selected: Platform.OS === "web" ? undefined : selected }}
     aria-pressed={Platform.OS === "web" ? selected : undefined} onPress={onPress} disabled={disabled}
     style={({ pressed }) => [styles.action, styles[kind], selected && styles.selected,
       pressed && styles.pressed, disabled && styles.disabled, style]}>
-    {icon ? <MaterialIcons aria-hidden name={icon} size={18} color={solid ? palette.paper : destructive ? palette.danger : palette.accent} /> : null}
+    {loading ? <ActivityIndicator size="small" color={solid ? palette.paper : palette.accent} /> : icon ? <MaterialIcons aria-hidden name={icon} size={18} color={solid ? palette.paper : destructive ? palette.danger : palette.accent} /> : null}
     <Text copy={!literal} style={[styles.actionText, solid && styles.solidText, destructive && { color: palette.danger }]}>{title}</Text>
   </Pressable>;
 }

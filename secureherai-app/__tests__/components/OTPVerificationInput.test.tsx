@@ -3,7 +3,7 @@
  * React 19 compatible testing
  */
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 import { View, Text, TextInput } from 'react-native';
 
 // Create a standalone component to test
@@ -41,8 +41,8 @@ const OTPVerificationInput = ({ onSubmit = jest.fn() }) => {
 };
 
 describe('OTPVerificationInput UI Tests', () => {
-  test('renders correctly', () => {
-    const { getByText, getByTestId } = render(<OTPVerificationInput />);
+  test('renders correctly', async () => {
+    const { getByText, getByTestId } = await render(<OTPVerificationInput />);
     
     expect(getByText('Verify Login')).toBeTruthy();
     expect(getByTestId('email-input')).toBeTruthy();
@@ -50,32 +50,32 @@ describe('OTPVerificationInput UI Tests', () => {
     expect(getByText('Verify & Sign In')).toBeTruthy();
   });
   
-  test('can enter email and code', () => {
-    const { getByTestId } = render(<OTPVerificationInput />);
+  test('can enter email and code', async () => {
+    const { getByTestId } = await render(<OTPVerificationInput />);
     
     const emailInput = getByTestId('email-input');
     const codeInput = getByTestId('code-input');
     
-    fireEvent.changeText(emailInput, 'test@example.com');
-    fireEvent.changeText(codeInput, '123456');
+    await fireEvent.changeText(emailInput, 'test@example.com');
+    await fireEvent.changeText(codeInput, '123456');
     
     expect(emailInput.props.value).toBe('test@example.com');
     expect(codeInput.props.value).toBe('123456');
   });
   
-  test('calls onSubmit with email and code', () => {
+  test('calls onSubmit with email and code', async () => {
     const mockSubmit = jest.fn();
-    const { getByTestId } = render(<OTPVerificationInput onSubmit={mockSubmit} />);
+    const { getByTestId } = await render(<OTPVerificationInput onSubmit={mockSubmit} />);
     
     const emailInput = getByTestId('email-input');
     const codeInput = getByTestId('code-input');
     const verifyButton = getByTestId('verify-button');
     
-    fireEvent.changeText(emailInput, 'test@example.com');
-    fireEvent.changeText(codeInput, '123456');
+    await fireEvent.changeText(emailInput, 'test@example.com');
+    await fireEvent.changeText(codeInput, '123456');
     
     // Use fireEvent.press instead of .press for React Native components
-    fireEvent(verifyButton, 'onTouchEnd');
+    await fireEvent(verifyButton, 'onTouchEnd');
     
     expect(mockSubmit).toHaveBeenCalledWith('test@example.com', '123456');
   });

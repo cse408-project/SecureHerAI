@@ -70,14 +70,14 @@ export default function DemoPanel({ children }: React.PropsWithChildren) {
           <Text copy style={styles.body}>Start as the student. Open Police in a second tab to accept an SOS, or Admin to review training credentials.</Text>
         </> : <>
           <Text style={styles.label}>{user.fullName} · Simulated GPS</Text>
-          <Text copy style={styles.body}>Start Going outside, then select a stop. These stops demonstrate Dhaka. Select See all on the safety map to explore all 64 districts.</Text>
+          <Text copy style={styles.body}>Start Safety Mode, then select a stop. These stops demonstrate Dhaka. Select See all on the safety map to explore all 64 districts.</Text>
           <View style={styles.row}>
             {stops.map((name,index) => <Action key={name} selected={index===stop} title={name}
               onPress={() => { moveTo(index); setStop(index); setOpen(false); }} />)}
           </View>
           <View style={styles.row}>
-            <Action title={trip.trip ? "End trip" : "Going outside"} disabled={trip.pending}
-              onPress={() => { void (trip.trip ? trip.stop() : trip.start(30,false)); }} />
+            <Action title={trip.trip ? "Stop Safety Mode" : "Start Safety Mode"} disabled={trip.pending}
+              onPress={() => { void (trip.trip ? trip.stop() : trip.start(30)); }} />
             {user.role === "USER" && <Action title={auto ? "Stop automatic response" : "Automate SOS response"}
               selected={auto} onPress={() => void automate(!auto).catch(() => setError("Could not change the response setting."))} />}
           </View>

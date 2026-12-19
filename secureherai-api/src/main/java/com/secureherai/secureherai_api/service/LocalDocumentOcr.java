@@ -77,7 +77,8 @@ public class LocalDocumentOcr {
         StringBuilder digits = new StringBuilder();
         raw.codePoints().forEach(c -> digits.appendCodePoint(Character.isDigit(c) ? '0'+Character.digit(c,10) : c));
         String text = digits.toString().replaceAll("[:\u0983#]\\h*", ": ");
-        String nid = field(text,"NID(?: No)?|ID No|National ID(?: No)?|\u0986\u0987\u09a1\u09bf \u09a8\u0982").replaceAll("[ .-]","");
+        String nid = NidScanner.normalizeNumber(field(text,
+                "(?:NID|ID|National ID)(?:\\h*(?:Number|No\\.?))?|\u0986\u0987\u09a1\u09bf \u09a8\u0982").replace(".",""));
         if (!nid.matches("[0-9]{10}|[0-9]{13}|[0-9]{17}")) nid="";
         String dob = field(text,"Date of Birth|DOB|\u099c\u09a8\u09cd\u09ae \u09a4\u09be\u09b0\u09bf\u0996");
         String date = "";

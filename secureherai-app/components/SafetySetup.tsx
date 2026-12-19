@@ -1,3 +1,5 @@
+import DetectorSettings from "./DetectorSettings";
+import { useHandsFree } from "./HandsFree";
 import { digits } from "../display/bangla";
 import { useDisplay } from "../display/Preferences";
 import { Text, View, MaterialIcons } from "../display/Primitives";
@@ -22,6 +24,7 @@ const titles = ["Your details", "Emergency contacts and profile", "Safety featur
 
 export default function SafetySetup({ summary = false }: { summary?: boolean }) {
   const { bn } = useDisplay();
+  const { watch } = useHandsFree();
   const { user } = useAuth();
   const { backgroundReady } = useNotifications();
   const [setup, setSetup] = useState<Setup>();
@@ -59,10 +62,10 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
     <Action title="Retry setup" onPress={refresh} />
   </View>;
   if (!setup) return null;
-  const { steps, count, total, percent, next } = readiness(setup, backgroundReady, phoneReady, demo);
+  const { steps, count, total, percent, next } = readiness({ ...setup, voiceConfigured: watch.trained || demo }, backgroundReady, phoneReady, demo);
   const step = setup.step || 0;
   const complete = count === total;
-  if (complete && !summary) return null;
+  if (complete && !summary && !step) return null;
   if (complete && summary) return <ConfirmedStatus label="Safety setup complete" />;
 
   async function changeStep(value: number) {
@@ -135,13 +138,13 @@ export default function SafetySetup({ summary = false }: { summary?: boolean }) 
         </View>
       </>}
       {step === 3 && <>
-        <Text copy style={styles.body}>Confirm SOS to send an alert. Use Cancel SOS on Overview to stop it. Practice your voice phrase before starting a listening session.</Text>
+        <Text copy style={styles.body}>Confirm SOS to send an alert. Use Cancel SOS on Overview to stop it. Automatic triggers are optional.</Text>
         <View style={styles.row}>
           {!demo && <Action title="Notifications and texts" icon="notifications" onPress={() => openSettings("delivery")} />}
           {!demo && (location ? <ConfirmedStatus label="Location allowed" /> :
             <Action title="Allow location" icon="place" onPress={() => void allowLocation()} />)}
-          <Action title="Set voice phrase" icon="mic" onPress={() => openSettings("phrase")} />
         </View>
+        {!demo && <DetectorSettings />}
         {demo && <Text copy style={styles.body}>This simulation skips device notification and SIM checks.</Text>}
       </>}
       <View style={styles.row}>

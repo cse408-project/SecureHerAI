@@ -21,6 +21,8 @@ export default function VerificationScreen() {
 
 function ReviewQueue() {
   const [queue, setQueue] = useState<Applicant[]>([]);
+  const [approved, setApproved] = useState(false);
+  const visible = queue.filter(item => (item.status === "APPROVED") === approved);
   const [check, setCheck] = useState<Check>();
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,11 +89,19 @@ function ReviewQueue() {
   return <SafetyScreen>
     <PageTitle title="Review identities" description="Check the saved details against the card before approval."
       action={<Action title="Admin dashboard" icon="arrow-back" onPress={() => router.dismissTo("/admin")} />} />
-    <View style={styles.row}><Action title="Refresh status" icon="refresh" disabled={busy} onPress={refresh} /></View>
+    <View style={styles.row}>
+      <Action title="Pending NID checks" selected={!approved} disabled={busy} onPress={() => setApproved(false)} />
+      <Action title="Verified identities" selected={approved} disabled={busy} onPress={() => {
+        setApproved(true);
+        setCheck(undefined);
+        setConfirmed(false);
+      }} />
+      <Action title="Refresh status" icon="refresh" disabled={busy} onPress={refresh} />
+    </View>
     {!!(error) && <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
     {busy && <Text copy style={styles.body} accessibilityLiveRegion="polite">Processing request...</Text>}
-    {!queue.length && !busy && !error && <Text copy style={styles.body}>No identities to review.</Text>}
-    {queue.map(item => <Panel key={item.version} style={{ maxWidth: 820 }}>
+    {!visible.length && !busy && !error && <Text copy style={styles.body}>{approved ? "No verified identities yet." : "No identities to review."}</Text>}
+    {visible.map(item => <Panel key={item.version} style={{ maxWidth: 820 }}>
       <Text style={styles.heading}>{item.fullName}</Text>
       {item.generated && <GeneratedFlag />}
         <Text style={styles.body}>{item.email}</Text>

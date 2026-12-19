@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
-import { watchDeviceLocation } from "../services/deviceLocation";
+import { getDevicePosition, recentDeviceLocation, watchDeviceLocation } from "../services/deviceLocation";
 import type { Place } from "./PlaceSearch";
 
 export function useMapLocation(onFirstFix: (place: Place) => void) {
@@ -11,9 +11,12 @@ export function useMapLocation(onFirstFix: (place: Place) => void) {
   const [attempt, setAttempt] = useState(0);
   useFocusEffect(useCallback(() => {
     let version = attempt;
+    let prompted = false;
     let watcher: Location.LocationSubscription | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       version++;
+      clearTimeout(timeout);
       watcher?.remove();
       watcher = undefined;
       setCurrent(null);
@@ -27,17 +30,32 @@ export function useMapLocation(onFirstFix: (place: Place) => void) {
         setError(message);
       };
       try {
-        const permission = await Location.requestForegroundPermissionsAsync();
+        let permission = await Location.getForegroundPermissionsAsync();
+        if (id !== version) return;
+        if (!permission.granted && permission.canAskAgain && !prompted) {
+          prompted = true;
+          permission = await Location.requestForegroundPermissionsAsync();
+        }
         if (id !== version) return;
         if (!permission.granted) return unavailable("Allow location access to see your position, or choose a starting point.");
         let first = true;
-        const subscription = await watchDeviceLocation(({ coords: { longitude, latitude } }) => {
-          if (id !== version || !Number.isFinite(longitude) || !Number.isFinite(latitude)) return;
+        let last = 0;
+        function show({ coords: { longitude, latitude }, timestamp }: Location.LocationObject) {
+          if (id !== version || !Number.isFinite(longitude) || !Number.isFinite(latitude)
+              || timestamp <= last || Date.now() - timestamp > 60000) return;
+          last = timestamp;
+          clearTimeout(timeout);
           const place = { latitude, longitude, label: "My location" };
           setCurrent(place);
           setError("");
           if (first) { onFirstFix(place); first = false; }
-        }, () => unavailable("Location is unavailable. Check your location settings."));
+        }
+        timeout = setTimeout(() => unavailable("Location is unavailable. Check your location settings."), 15000);
+        const recent = recentDeviceLocation();
+        if (recent) show(recent);
+        // A shared watch may not emit until the phone moves again.
+        void getDevicePosition().then(show).catch(() => {});
+        const subscription = await watchDeviceLocation(show, () => unavailable("Location is unavailable. Check your location settings."));
         if (id === version) watcher = subscription;
         else subscription.remove();
       } catch {
@@ -48,7 +66,7 @@ export function useMapLocation(onFirstFix: (place: Place) => void) {
       stop();
       if (state === "active") void start();
     });
-    if (AppState.currentState === "active") void start();
+    if (AppState.currentState == null || AppState.currentState === "active") void start();
     return () => { listener.remove(); stop(); };
   }, [attempt, onFirstFix]));
   return { point: current, error, retry: () => setAttempt(n => n + 1) };

@@ -277,8 +277,24 @@ public class ReportResponse {
         private Boolean canEdit; // Whether the current user can edit this report
         private boolean canManageReport;
         private boolean canAddEvidence;
+        private Integer attachmentSlots;
+        public Integer getAttachmentSlots() { return attachmentSlots; }
+        public void setAttachmentSlots(Integer slots) { attachmentSlots = slots; }
         private boolean narrativeOnly;
         private List<String> removableEvidence = List.of();
+        private List<String> publicEvidence = List.of();
+        private List<String> publishableEvidence = List.of();
+        private List<String> voiceEvidence = List.of();
+        private List<String> sosEvidence = List.of();
+        public List<String> getSosEvidence() { return sosEvidence; }
+        public void setSosEvidence(List<String> files) { sosEvidence = files; }
+
+        public List<String> getPublicEvidence() { return publicEvidence; }
+        public void setPublicEvidence(List<String> files) { publicEvidence = files; }
+        public List<String> getPublishableEvidence() { return publishableEvidence; }
+        public void setPublishableEvidence(List<String> files) { publishableEvidence = files; }
+        public List<String> getVoiceEvidence() { return voiceEvidence; }
+        public void setVoiceEvidence(List<String> files) { voiceEvidence = files; }
 
         public ReportDetails() {
         }

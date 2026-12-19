@@ -31,13 +31,14 @@ public class AndroidSmsRelay {
     private final SettingsRepository settings;
     private final TrustedContactRepository contacts;
     private final SafetyPushService push;
+    private final TrustedContactAlertAccess locationAccess;
     private final boolean enabled;
 
     public record Status(boolean available, String phone, boolean thisPhone) {}
     private record Wake(UUID alertId, String token) {}
 
     public AndroidSmsRelay(JdbcTemplate db, UserRepository users, AlertRepository alerts, DeviceTokenRepository tokens,
-            SettingsRepository settings, TrustedContactRepository contacts, SafetyPushService push,
+            SettingsRepository settings, TrustedContactRepository contacts, SafetyPushService push, TrustedContactAlertAccess locationAccess,
             @Value("${SOS_SMS_ANDROID_RELAY_ENABLED:false}") boolean enabled) {
         this.db = db;
         this.users = users;
@@ -46,6 +47,7 @@ public class AndroidSmsRelay {
         this.settings = settings;
         this.contacts = contacts;
         this.push = push;
+        this.locationAccess = locationAccess;
         this.enabled = enabled;
     }
 
@@ -92,13 +94,17 @@ public class AndroidSmsRelay {
         else db.update("delete from android_sms_relay where user_id = ? and device_key = ?", owner, deviceKey);
     }
 
+    public record Recipient(String phone, TrustedContactAlertAccess.Location location) {}
+
     @Transactional
-    public List<String> claim(UUID owner, UUID alertId, UUID deviceKey) {
+    public List<Recipient> claim(UUID owner, UUID alertId, UUID deviceKey) {
         if (!enabled) return List.of();
         users.lockById(owner).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         var alert = alerts.lockById(alertId).filter(item -> owner.equals(item.getUserId()) && item.getStatus().isAlertOngoing());
         if (alert.isEmpty() || !smsAllowed(owner) || !status(owner, deviceKey).thisPhone()) return List.of();
-        Set<String> eligible = contacts.findByUserId(owner).stream().filter(item -> Boolean.TRUE.equals(item.getSmsEnabled()))
+        var trusted = contacts.findByUserId(owner);
+        var point = locationAccess.latest(alert.get());
+        Set<String> eligible = trusted.stream().filter(item -> Boolean.TRUE.equals(item.getSmsEnabled()))
                 .map(item -> ContactSmsService.bangladeshMobile(item.getPhone())).filter(Objects::nonNull).collect(Collectors.toSet());
         var queued = db.queryForList("""
                 select target from alert_delivery where alert_id = ? and channel = 'SMS_DEVICE'
@@ -113,7 +119,9 @@ public class AndroidSmsRelay {
                         and state = 'RELAY_QUEUED' and relay_device_key = ? and relay_expires_at > clock_timestamp()
                     """, allowed ? "UNCONFIRMED" : "CANCELLED", alertId, phone, deviceKey);
             return allowed && updated == 1;
-        }).toList();
+        }).map(phone -> new Recipient(phone, trusted.stream()
+                .filter(item -> phone.equals(ContactSmsService.bangladeshMobile(item.getPhone())))
+                .allMatch(item -> Boolean.TRUE.equals(item.getShareLocation())) ? point : null)).toList();
     }
 
     public void report(UUID owner, UUID alertId, UUID deviceKey, String phone, ContactSmsService.DeviceResult result) {

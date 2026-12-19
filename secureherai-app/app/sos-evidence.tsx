@@ -1,47 +1,38 @@
 import { Text, View } from "../display/Primitives";
-import { useCallback, useState } from "react";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import ReportAttachments, { useReportAttachments } from "../components/ReportAttachments";
 import AttachmentViewer from "../components/AttachmentViewer";
-import { Action, PageTitle, Panel, SafetyScreen, SafetySwitch, styles } from "../components/SafetyUI";
+import { Action, PageTitle, Panel, SafetyScreen, styles } from "../components/SafetyUI";
+import EvidenceAccess from "../components/EvidenceAccess";
+import { useAlert } from "../context/AlertContext";
+import { linkEvidence } from "../services/caseEvidence";
 import api from "../services/api";
 
-type Evidence = { id: string; reference: string; sharedWithResponders: boolean };
+import { useCaseFiles, type Evidence } from "../components/LinkedEvidence";
 
 export default function SosEvidence() {
-  const { id, record, access } = useLocalSearchParams<{ id?: string; record?: string; access?: string }>();
-  const canEdit = access !== "responder";
-  const attachments = useReportAttachments(`sos-evidence:${id ?? ""}`);
-  const [files, setFiles] = useState<Evidence[]>([]);
-  const [view, setView] = useState<string>();
-  const [share, setShare] = useState(false);
+  const { id, access } = useLocalSearchParams<{ id?: string; access?: string }>();
+  const canEdit = !access || access === "responder";
+  const { showConfirmAlert } = useAlert();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const path = `/sos/alerts/${id}/evidence`;
-
-  const load = useCallback(async () => {
-    if (!id) return;
-    try { setFiles(await api.request<Evidence[]>(path)); }
-    catch { setError("Could not open evidence for this SOS."); }
-  }, [id, path]);
-
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const { files, view, setView, path, load, error, setError } = useCaseFiles(id);
+  const attachments = useReportAttachments(`sos-evidence:${id ?? ""}`, Math.max(0, 2 - files.filter(file => !file.reportId).length));
 
   function back() {
     if (router.canGoBack()) router.back();
-    else router.replace(canEdit ? "/(tabs)" : "/(tabs)/sos");
+    else router.replace(!access ? "/(tabs)" : "/(tabs)/sos");
   }
 
   async function save() {
-    if (!id || busy || !attachments.files.length) return;
+    if (!id || busy || attachments.capturing || attachments.picking || !attachments.files.length) return;
     setBusy(true);
     setError("");
     try {
       const references = await attachments.upload();
-      for (const reference of references) {
-        await api.request<Evidence>(path, { method: "POST", body: JSON.stringify({ reference, sharedWithResponders: share }) });
-      }
-      back();
+      for (const reference of references) await linkEvidence({alertId: id}, reference);
+      attachments.committed();
+      await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the evidence.");
     } finally {
@@ -49,14 +40,19 @@ export default function SosEvidence() {
     }
   }
 
-  async function update(item: Evidence, remove = false) {
+  async function update(item: Evidence, allow?: boolean) {
     if (busy) return;
     setBusy(true);
+    setError("");
     try {
-      if (remove) await api.request<void>(`${path}/${item.id}`, { method: "DELETE" });
-      else await api.request<Evidence>(path, { method: "POST", body: JSON.stringify({
-        reference: item.reference, sharedWithResponders: !item.sharedWithResponders,
-      }) });
+      if (item.reportId) {
+        if (allow === undefined) {
+          const result = await api.deleteEvidence(item.reportId, item.reference);
+          if (!result.success) throw new Error(result.error);
+        } else await api.request("/report/evidence/visibility", { method: "PUT",
+          body: JSON.stringify({ reportId: item.reportId, reference: item.reference, allow }) });
+      } else if (allow === undefined) await api.request<void>(`${path}/${item.id}`, { method: "DELETE" });
+      else await api.request<void>(`${path}/${item.id}/public?allow=${allow}`, { method: "PUT" });
       await load();
     } catch {
       setError("Could not update this attachment.");
@@ -66,33 +62,29 @@ export default function SosEvidence() {
   }
 
   return <SafetyScreen>
-    <PageTitle title="SOS evidence" description="Photos, recordings, video and PDFs for this alert."
-      action={<Action title="Back" icon="arrow-back" disabled={busy} onPress={() => {
+    <PageTitle title="SOS evidence"
+      action={<Action title="Back" icon="arrow-back" disabled={busy || attachments.capturing || attachments.picking} onPress={() => {
         void attachments.discard();
         back();
       }} />} />
     {!!(error) && <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
     {files.length ? <Panel>
       <Text copy style={styles.heading}>Saved attachments</Text>
-      {files.map((item, index) => <View key={item.id} style={styles.row}>
-        <Action title={`View attachment ${index + 1}`} icon="visibility" onPress={() => setView(item.reference)} />
-        {canEdit && <>
-          <Action title={item.sharedWithResponders ? "Stop sharing" : "Share with assigned responders"} disabled={busy}
-            onPress={() => { void update(item); }} />
-          <Action title="Remove" disabled={busy} onPress={() => { void update(item, true); }} />
-        </>}
+      {files.map((item, index) => <View key={item.id} style={{ gap: 6 }}>
+        <EvidenceAccess index={index} published={item.publicAllowed} publicReport={item.publicReport} voice={item.voiceTrigger} disabled={busy}
+          icon={item.contentType?.startsWith("audio/") ? "headphones" : item.contentType?.startsWith("video/") ? "videocam"
+            : item.contentType === "application/pdf" ? "picture-as-pdf" : "image"}
+          onView={() => setView(item.reference)}
+          onRemove={(canEdit && (item.mine ?? !access)) || (!access && item.reportId) ? () => showConfirmAlert("Remove attachment",
+            "Remove this file from the SOS and report?", () => void update(item), undefined, "error") : undefined}
+          onChange={canEdit && (item.mine ?? !access) ? allow => void update(item, allow) : undefined} />
+        {!item.sharedWithResponders && <Text copy style={styles.body}>Previously saved without responder access.</Text>}
       </View>)}
-    </Panel> : !canEdit ? <Panel><Text copy style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
-    {!!(id && canEdit) && <>
-      <ReportAttachments attachments={attachments} disabled={busy} startAudio={record === "1"} />
-      <Panel>
-        <View style={styles.row}>
-          <SafetySwitch accessibilityLabel="Share with assigned responders" value={share} onValueChange={setShare} disabled={busy} />
-          <Text copy style={[styles.body, { flex: 1 }]}>Share new evidence with assigned responders while this SOS is active</Text>
-        </View>
-        <Action title={busy ? "Saving..." : "Save evidence"} primary disabled={busy || !attachments.files.length}
-          onPress={() => { void save(); }} />
-      </Panel>
+    </Panel> : !canEdit && !error ? <Panel><Text copy style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
+    {!!id && canEdit && <>
+      <ReportAttachments attachments={attachments} target={{ alertId: id }} onSaved={load} disabled={busy} />
+      {attachments.files.length > 0 && <Action loading={busy} title={busy ? "Saving..." : "Save evidence"}
+        primary disabled={busy || attachments.capturing || attachments.picking} onPress={() => void save()} />}
     </>}
     {!!(view) && <AttachmentViewer reference={view} onClose={() => setView(undefined)} />}
   </SafetyScreen>;

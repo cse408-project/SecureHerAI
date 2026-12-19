@@ -1,16 +1,4 @@
-/**
- * Unified setup file for React 19 compatible UI tests
- * Combines all setup logic from previous setup files for comprehensive testing support
- * 
- * This file provides mocks for:
- * - React Native core components
- * - Expo modules and components
- * - Third-party libraries
- * - React Native APIs and utilities
- * - Authentication and navigation
- */
-import '@testing-library/jest-native/extend-expect';
-
+/* global jest */
 // Handle the window property issue more carefully to prevent React Native setup conflicts
 // Don't set window if it already exists to avoid "Cannot redefine property" errors
 if (!global.hasOwnProperty('window')) {
@@ -36,6 +24,7 @@ jest.mock('react-native', () => {
     Image: 'Image',
     FlatList: 'FlatList',
     KeyboardAvoidingView: 'KeyboardAvoidingView',
+    Keyboard: { dismiss: jest.fn() },
     Pressable: 'Pressable',
     TouchableWithoutFeedback: 'TouchableWithoutFeedback',
     SafeAreaView: 'SafeAreaView',
@@ -265,8 +254,7 @@ jest.mock('@react-native-picker/picker', () => {
         'data-testid': 'picker',
         value: props.selectedValue,
         onChange: (e) => props.onValueChange && props.onValueChange(e.target.value),
-        children: props.children
-      });
+      }, props.children);
     },
     Item: (props) => {
       return React.createElement('option', {
@@ -311,7 +299,7 @@ jest.mock('../../components/DatePicker', () => {
 
     return React.createElement('div', {
       'data-testid': 'date-picker',
-      children: [
+    }, [
         // Label
         props.label && React.createElement('span', { key: 'label' }, getLabelText()),
         // Display text or button
@@ -324,8 +312,7 @@ jest.mock('../../components/DatePicker', () => {
           },
           getDisplayText()
         )
-      ].filter(Boolean)
-    });
+    ].filter(Boolean));
   };
 });
 

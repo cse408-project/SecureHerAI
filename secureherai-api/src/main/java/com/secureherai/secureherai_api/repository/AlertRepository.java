@@ -16,6 +16,39 @@ import java.util.UUID;
 @Repository
 public interface AlertRepository extends JpaRepository<Alert, UUID> {
 
+    interface LinkedReport {
+        UUID getAlertId();
+        UUID getReportId();
+    }
+
+    interface ResolvedCase {
+        UUID getId();
+        UUID getReportId();
+        LocalDateTime getTriggeredAt();
+        String getIncidentType();
+        String getTriggerMethod();
+        boolean getGenerated();
+    }
+
+    @Query("""
+            select a.id as id, r.id as reportId, a.triggeredAt as triggeredAt,
+                a.incidentType as incidentType, a.triggerMethod as triggerMethod, a.generated as generated
+            from AlertResponder ar join Alert a on a.id=ar.alertId
+            left join IncidentReport r on r.alertId=a.id
+            where ar.responderId=:responder and ar.status=RESOLVED
+            order by a.triggeredAt desc
+            """)
+    List<ResolvedCase> resolvedCases(@Param("responder") UUID responder);
+
+    @Query("select r.alertId as alertId, r.id as reportId from IncidentReport r where r.alertId in :ids")
+    List<LinkedReport> linkedReports(@Param("ids") List<UUID> ids);
+
+    default java.util.Map<UUID, UUID> reportIds(List<UUID> ids) {
+        if (ids.isEmpty()) return java.util.Map.of();
+        return linkedReports(ids).stream().collect(java.util.stream.Collectors.toMap(
+                LinkedReport::getAlertId, LinkedReport::getReportId));
+    }
+
     // Find alerts by user ID
     List<Alert> findByUserId(UUID userId);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

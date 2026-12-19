@@ -41,7 +41,8 @@ public class ReportRequest {
         
         private UUID alertId; // Optional - link to an existing alert
         
-        private List<String> evidence; // Base64 encoded evidence files
+        @Size(max = 2, message = "A report can have up to two attachments.")
+        private List<String> evidence;
         
         private String involvedParties; // JSON string
         
@@ -135,7 +136,7 @@ public class ReportRequest {
         private UUID reportId;
         
         @NotNull(message = "Evidence URLs are required")
-        @Size(min = 1, message = "At least one evidence URL is required")
+        @Size(min = 1, max = 2, message = "Choose one or two attachments.")
         private List<String> evidence; // URLs to evidence files
         
         private String description;

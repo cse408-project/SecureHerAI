@@ -5,7 +5,7 @@ import { AlertProvider, useAlert } from '../../context/AlertContext';
 
 // Mock the CustomAlert component to avoid animation issues
 jest.mock('../../components/CustomAlert', () =>
-  require('../components/mocks/CustomAlert').default
+  jest.requireActual('../components/mocks/CustomAlert').default
 );
 
 // Create a test component that uses the AlertContext
@@ -123,8 +123,8 @@ const TestComponent = ({
 
 describe('AlertContext', () => {
   // Test if the provider renders without errors
-  test('AlertProvider renders without crashing', () => {
-    const { getByText } = render(
+  test('AlertProvider renders without crashing', async () => {
+    const { getByText } = await render(
       <AlertProvider>
         <Text>Test Content</Text>
       </AlertProvider>
@@ -134,17 +134,17 @@ describe('AlertContext', () => {
   });
 
   // Test basic alert functionality
-  test('showAlert displays an alert with the correct properties', () => {
+  test('showAlert displays an alert with the correct properties', async () => {
     const mockAlertCall = jest.fn();
     
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <AlertProvider>
         <TestComponent onAlertCall={mockAlertCall} testType="basic" />
       </AlertProvider>
     );
     
     // Trigger the alert
-    fireEvent.press(getByTestId('basic-alert-btn'));
+    await fireEvent.press(getByTestId('basic-alert-btn'));
     
     // Verify the mock was called with correct params
     expect(mockAlertCall).toHaveBeenCalledWith({
@@ -161,43 +161,43 @@ describe('AlertContext', () => {
   });
 
   // Test alert types
-  test('showAlert displays different alert types correctly', () => {
-    const { getByTestId, rerender } = render(
+  test('showAlert displays different alert types correctly', async () => {
+    const { getByTestId, rerender } = await render(
       <AlertProvider>
         <TestComponent testType="basic" />
       </AlertProvider>
     );
     
     // Test info type
-    fireEvent.press(getByTestId('basic-alert-btn'));
+    await fireEvent.press(getByTestId('basic-alert-btn'));
     expect(getByTestId('alert-type').props.children).toBe('info');
     
     // Dismiss the alert
-    fireEvent.press(getByTestId('confirm-button'));
+    await fireEvent.press(getByTestId('confirm-button'));
     
     // Test error type
-    rerender(
+    await rerender(
       <AlertProvider>
         <TestComponent testType="with-cancel" />
       </AlertProvider>
     );
     
-    fireEvent.press(getByTestId('with-cancel-btn'));
+    await fireEvent.press(getByTestId('with-cancel-btn'));
     expect(getByTestId('alert-type').props.children).toBe('error');
   });
 
   // Test confirmation alert functionality
-  test('showConfirmAlert displays a confirmation alert with confirm and cancel buttons', () => {
+  test('showConfirmAlert displays a confirmation alert with confirm and cancel buttons', async () => {
     const mockConfirmAlertCall = jest.fn();
     
-    const { getByTestId, getByText } = render(
+    const { getByTestId, getByText } = await render(
       <AlertProvider>
         <TestComponent onConfirmAlertCall={mockConfirmAlertCall} testType="confirm" />
       </AlertProvider>
     );
     
     // Trigger the confirm alert
-    fireEvent.press(getByTestId('confirm-alert-btn'));
+    await fireEvent.press(getByTestId('confirm-alert-btn'));
     
     // Verify the mock was called with correct params
     expect(mockConfirmAlertCall).toHaveBeenCalledWith(expect.objectContaining({
@@ -218,17 +218,17 @@ describe('AlertContext', () => {
   });
 
   // Test alert with custom buttons
-  test('showAlert correctly handles custom buttons', () => {
+  test('showAlert correctly handles custom buttons', async () => {
     const mockAlertCall = jest.fn();
     
-    const { getByTestId, getByText } = render(
+    const { getByTestId, getByText } = await render(
       <AlertProvider>
         <TestComponent onAlertCall={mockAlertCall} testType="custom-buttons" />
       </AlertProvider>
     );
     
     // Trigger the alert with custom buttons
-    fireEvent.press(getByTestId('custom-buttons-btn'));
+    await fireEvent.press(getByTestId('custom-buttons-btn'));
     
     // Verify the alert is displayed with correct content
     expect(getByTestId('custom-alert-modal')).toBeTruthy();
@@ -240,15 +240,15 @@ describe('AlertContext', () => {
   });
   
   // Test custom button text
-  test('showConfirmAlert accepts custom button text', () => {
-    const { getByTestId, getByText } = render(
+  test('showConfirmAlert accepts custom button text', async () => {
+    const { getByTestId, getByText } = await render(
       <AlertProvider>
         <TestComponent testType="custom-text" />
       </AlertProvider>
     );
     
     // Trigger the alert with custom button text
-    fireEvent.press(getByTestId('custom-text-btn'));
+    await fireEvent.press(getByTestId('custom-text-btn'));
     
     // Verify custom button text is shown
     expect(getByText('Accept')).toBeTruthy();
@@ -256,19 +256,19 @@ describe('AlertContext', () => {
   });
 
   // Test button press callbacks
-  test('alert buttons trigger the correct callbacks when pressed', () => {
-    const { getByTestId } = render(
+  test('alert buttons trigger the correct callbacks when pressed', async () => {
+    const { getByTestId } = await render(
       <AlertProvider>
         <TestComponent testType="basic" />
       </AlertProvider>
     );
     
     // Trigger the alert
-    fireEvent.press(getByTestId('basic-alert-btn'));
+    await fireEvent.press(getByTestId('basic-alert-btn'));
     
     // Get the confirm button and press it
     const confirmButton = getByTestId('confirm-button');
-    fireEvent.press(confirmButton);
+    await fireEvent.press(confirmButton);
     
     // After pressing the button, the alert should be dismissed
     // In our mock implementation, this means the element is removed from DOM
@@ -276,39 +276,34 @@ describe('AlertContext', () => {
   });
 
   // Test confirmation alert with cancel button
-  test('confirmation alert handles cancel button press', () => {
-    const { getByTestId, queryByTestId } = render(
+  test('confirmation alert handles cancel button press', async () => {
+    const { getByTestId, queryByTestId } = await render(
       <AlertProvider>
         <TestComponent testType="with-cancel" />
       </AlertProvider>
     );
     
     // Trigger the alert with cancel
-    fireEvent.press(getByTestId('with-cancel-btn'));
+    await fireEvent.press(getByTestId('with-cancel-btn'));
     
     // Verify the alert is displayed
     expect(getByTestId('custom-alert-modal')).toBeTruthy();
     
     // Get the cancel button and press it
     const cancelButton = getByTestId('cancel-button');
-    fireEvent.press(cancelButton);
+    await fireEvent.press(cancelButton);
     
     // After pressing cancel, the alert should be dismissed
     expect(queryByTestId('custom-alert-modal')).toBeNull();
   });
 
   // Test error handling when context is used outside provider
-  test('useAlert throws error when used outside provider', () => {
-    // Mock console.error to suppress error output during test
-    const originalConsoleError = console.error;
-    console.error = jest.fn();
-    
-    // Attempt to render the test component without a provider should throw
-    expect(() => {
-      render(<TestComponent />);
-    }).toThrow('useAlert must be used within an AlertProvider');
-    
-    // Restore console.error
-    console.error = originalConsoleError;
+  test('useAlert throws error when used outside provider', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(render(<TestComponent />)).rejects.toThrow('useAlert must be used within an AlertProvider');
+    } finally {
+      log.mockRestore();
+    }
   });
 });

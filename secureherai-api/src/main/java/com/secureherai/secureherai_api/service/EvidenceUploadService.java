@@ -26,7 +26,7 @@ public class EvidenceUploadService {
     @Transactional
     public Progress start(UUID owner, UUID id, int size) {
         if (size < 1 || size > StoredMediaService.EVIDENCE_LIMIT) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a file up to 25 MB.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a file up to 5 MB.");
         }
         // Serialize reservations for an account without locking its user row during media operations.
         db.query("select pg_advisory_xact_lock(hashtextextended(?, 15))", (RowCallbackHandler) row -> {}, owner.toString());

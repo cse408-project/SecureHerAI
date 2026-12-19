@@ -204,15 +204,29 @@ public class AlertDeliveryService {
                 """, Boolean.class, job.alertId(), recipient));
     }
 
-    private int sendMail(String email, Alert alert) {
+    int sendMail(String email, Alert alert) {
         var user = users.findById(alert.getUserId()).orElseThrow();
+        var relationships = db.queryForList("""
+                select distinct relationship from trusted_contacts
+                where user_id = ? and lower(trim(email)) = ?
+                """, String.class, alert.getUserId(), email);
+        if (relationships.isEmpty()) return 410;
+        String relationship = relationships.size() == 1 ? relationships.getFirst() : null;
+        String role = relationship == null || relationship.isBlank() ? "" :
+                " (" + relationship.replaceAll("\\s+", " ").strip() + ")";
         var message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(email);
         message.setSubject("SecureHerAI: SOS from a trusted contact");
         String link = contactAccess.link(alert, email);
-        message.setText(user.getFullName() + " sent an emergency alert and listed you as a trusted contact.\n\n"
+        var point = link == null ? null : contactAccess.latest(alert);
+        String map = point == null ? "" : String.format(java.util.Locale.ROOT,
+                "\n\nLocation recorded at %s UTC\nhttps://maps.google.com/?q=%.5f,%.5f",
+                point.observedAt().atOffset(java.time.ZoneOffset.UTC).toLocalDateTime().withNano(0),
+                point.latitude(), point.longitude());
+        message.setText(user.getFullName() + " sent an emergency alert and listed you as a trusted contact" + role + ".\n\n"
                 + "Try calling them or contact local emergency services if appropriate."
+                + map
                 + (link == null ? "" : "\n\nVerify your email to view this SOS location: " + link));
         mail.send(message);
         return 202;

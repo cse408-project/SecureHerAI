@@ -55,14 +55,14 @@ export default function LoginScreen() {
         {requested ? <>
           <Field label="Verification code" value={code} onChangeText={(value) => setCode(value.replace(/[^0-9]/g, ""))}
             keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={submit} />
-          <Action title={busy ? "Signing in..." : "Verify and sign in"} primary disabled={busy || code.length !== 6} onPress={() => { void submit(); }} />
+          <Action loading={Boolean(busy)} title={busy ? "Signing in..." : "Verify and sign in"} primary disabled={busy || code.length !== 6} onPress={() => { void submit(); }} />
           <Action title="Use another email" disabled={busy} onPress={() => { setRequested(false); setCode(""); }} />
         </> : <>
           <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address"
             autoCapitalize="none" autoComplete="email" />
           <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry
             autoComplete="current-password" onSubmitEditing={submit} />
-          <Action title={busy ? "Signing in..." : "Continue with email"} primary disabled={busy || (!firebaseEnabled && !emailCodeEnabled) || !email.trim() || !password} onPress={() => { void submit(); }} />
+          <Action loading={Boolean(busy)} title={busy ? "Signing in..." : "Continue with email"} primary disabled={busy || (!firebaseEnabled && !emailCodeEnabled) || !email.trim() || !password} onPress={() => { void submit(); }} />
           {firebaseEnabled && <Action title="Continue with Google" disabled={busy} onPress={() => {
             setBusy(true);
             void initiateGoogleLogin().catch((error) => setMessage(error.message)).finally(() => setBusy(false));

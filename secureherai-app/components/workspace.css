@@ -23,6 +23,7 @@
 }
 
 .workspace-header-inner {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,6 +54,7 @@
 .workspace-nav { display: flex; align-items: center; gap: 3px; margin: 0 auto; }
 
 .workspace-nav a, .workspace-account {
+  box-sizing: border-box;
   min-height: 42px;
   padding: 0 10px;
   color: var(--workspace-muted);
@@ -114,4 +116,10 @@
 }
 @media (min-width: 960px) and (max-width: 1090px) {
   .workspace-nav a > [aria-hidden="true"] { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-frame [role="button"], .workspace-frame button, .workspace-nav a, .workspace-account {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 120ms ease;
+  }
 }

@@ -1,8 +1,6 @@
 import { Stack } from "expo-router";
-import { useDesktopWeb } from "../../components/SafetyUI";
 
 export default function ReportsLayout() {
-  const desktop = useDesktopWeb();
   return (
     <Stack
       screenOptions={{
@@ -14,7 +12,6 @@ export default function ReportsLayout() {
         name="submit"
         options={{
           title: "File an incident report",
-          presentation: desktop ? "card" : "modal",
           animation: "slide_from_bottom",
         }}
       />
@@ -29,7 +26,6 @@ export default function ReportsLayout() {
         name="evidence"
         options={{
           title: "Add evidence",
-          presentation: desktop ? "card" : "modal",
           animation: "slide_from_bottom",
         }}
       />

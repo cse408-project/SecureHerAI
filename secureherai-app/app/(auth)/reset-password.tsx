@@ -37,7 +37,7 @@ export default function ResetPasswordScreen() {
     <Field label="Reset token" value={token} onChangeText={setToken} autoCapitalize="none" />
     <Field label="New password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" placeholder="At least 6 characters" />
     <Field label="Confirm new password" value={confirmation} onChangeText={setConfirmation} secureTextEntry autoComplete="new-password" onSubmitEditing={submit} />
-    <Action title={busy ? "Updating password..." : "Update password"} primary disabled={busy || !token.trim() || password.length < 6 || !confirmation}
+    <Action loading={Boolean(busy)} title={busy ? "Updating password..." : "Update password"} primary disabled={busy || !token.trim() || password.length < 6 || !confirmation}
       onPress={() => { void submit(); }} />
     <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
     {message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}

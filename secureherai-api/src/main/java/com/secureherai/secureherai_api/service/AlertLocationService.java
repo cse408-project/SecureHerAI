@@ -44,12 +44,54 @@ public class AlertLocationService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Location fix is stale or imprecise.");
         }
         Instant observedAt = location.getObservedAt() == null ? now : location.getObservedAt();
-        db.update("""
+        int updated = db.update("""
                 insert into alert_location (alert_id, user_id, latitude, longitude, updated_at)
                 values (?, ?, ?, ?, ?) on conflict (alert_id, user_id)
                 do update set latitude=excluded.latitude, longitude=excluded.longitude, updated_at=excluded.updated_at
                 where excluded.updated_at > alert_location.updated_at
                 """, alertId, userId, location.getLatitude(), location.getLongitude(), observedAt.atOffset(ZoneOffset.UTC));
+        if (updated == 1 && alert.getUserId().equals(userId)) {
+            // The locked alert serializes concurrent updates from the same account.
+            db.update("""
+                    insert into sos_path_point(alert_id, observed_at, latitude, longitude)
+                    select alert_id, updated_at, latitude, longitude from alert_location l
+                    where alert_id=? and user_id=?
+                      and not exists (select 1 from sos_path_point p where p.alert_id=l.alert_id
+                                      and p.observed_at > l.updated_at - interval '5 minutes')
+                      and not exists (select 1 from alerts a where a.id=l.alert_id
+                                      and a.location_observed_at > l.updated_at - interval '5 minutes')
+                    """, alertId, userId);
+        }
+    }
+
+    public record LiveAlert(UUID id, boolean owner) {}
+
+    public java.util.List<LiveAlert> active(UUID user) {
+        return db.query("""
+                select a.id, a.user_id=? from alerts a
+                where a.status in ('WAITING','ACTIVE') and (a.user_id=? or exists (
+                    select 1 from alert_responders r where r.alert_id=a.id and r.responder_id=?
+                    and r.status in ('ACCEPTED','EN_ROUTE','ARRIVED')))
+                """, (rs,i) -> new LiveAlert(rs.getObject(1,UUID.class),rs.getBoolean(2)), user,user,user);
+    }
+
+    public java.util.List<Point> path(UUID alertId, UUID user) {
+        var alert = alerts.findById(alertId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!user.equals(alert.getUserId()) && !(alert.getStatus().isAlertOngoing()
+                && responders.findByAlertIdAndResponderId(alertId,user).map(r -> switch (r.getStatus()) {
+                    case ACCEPTED, EN_ROUTE, ARRIVED -> true;
+                    default -> false;
+                }).orElse(false))) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return db.query("""
+                select latitude,longitude,location_observed_at from alerts where id=? and latitude is not null and longitude is not null
+                union all
+                select latitude,longitude,observed_at from (
+                    select latitude,longitude,observed_at from sos_path_point where alert_id=?
+                    union
+                    select latitude,longitude,updated_at from alert_location where alert_id=? and user_id=?
+                ) samples order by 3 asc nulls first
+                """, (rs,i) -> new Point(rs.getBigDecimal(1),rs.getBigDecimal(2),rs.getTimestamp(3)),
+                alertId,alertId,alertId,alert.getUserId());
     }
 
     public void stop(UUID alertId, UUID userId) {

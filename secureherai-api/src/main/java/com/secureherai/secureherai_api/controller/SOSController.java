@@ -43,12 +43,19 @@ import java.util.UUID;
 public class SOSController {
 
     private final SOSService sosService;
+    private final com.secureherai.secureherai_api.service.SosEvidenceService evidence;
     private final JwtService jwtService;
     private final SpeechRecognitionService speech;
     private final com.secureherai.secureherai_api.service.AlertDeliveryService delivery;
     private final com.secureherai.secureherai_api.repository.AlertRepository alertRepository;
 
-    public record ManualAlert(@NotNull UUID requestId, @Valid LocationDto location, UUID expectedOwner,
+    @DeleteMapping("/alerts/{alertId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCancelledAlert(@PathVariable UUID alertId, Principal principal) {
+        sosService.deleteCancelledAlert(alertId, UUID.fromString(principal.getName()));
+    }
+
+    public record ManualAlert(@NotNull UUID requestId, @Valid LocationDto location, UUID expectedOwner, Long voiceAt, Long motionAt,
                               @Size(max = 500) List<@NotNull @Pattern(regexp = "\\+8801[3-9]\\d{8}") String> deviceSmsRecipients) {}
 
     @PostMapping("/manual")
@@ -56,6 +63,14 @@ public class SOSController {
         UUID owner = UUID.fromString(principal.getName());
         if (request.expectedOwner() != null && !owner.equals(request.expectedOwner())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The signed-in account changed. Confirm a new SOS to send from this account.");
+        }
+        if (request.motionAt() != null) {
+            return alertCreated(sosService.createMotionAlert(owner, request.requestId(), request.location(),
+                    request.deviceSmsRecipients() == null ? List.of() : request.deviceSmsRecipients(), request.motionAt()));
+        }
+        if (request.voiceAt() != null) {
+            return alertCreated(sosService.createDeviceVoiceAlert(owner, request.requestId(), request.location(),
+                    request.deviceSmsRecipients() == null ? List.of() : request.deviceSmsRecipients(), request.voiceAt()));
         }
         return alertCreated(request.deviceSmsRecipients() == null || request.deviceSmsRecipients().isEmpty()
                 ? sosService.createManualAlert(owner, request.requestId(), request.location())
@@ -110,9 +125,14 @@ public class SOSController {
         sosService.requireVoiceArmed(userId, requestId);
         var location = latitude == null ? null : new LocationDto(latitude, longitude, null, observedAt, accuracyMeters);
         var alert = sosService.processArmedVoiceTranscript(userId, requestId, speech.transcribe(audio, language), location);
-        return alert == null
-                ? ResponseEntity.ok(new SOSAlertResponseDto(false, "SOS phrase not recognized. Try again or use manual SOS."))
-                : alertCreated(alert);
+        if (alert == null) return ResponseEntity.ok(new SOSAlertResponseDto(false, "SOS phrase not recognized. Try again or use manual SOS."));
+        try {
+            evidence.trigger(alert.getId(),userId,requestId,audio.getBytes());
+        } catch (Exception unavailable) {
+            log.warn("SOS recorded but trigger audio could not be stored for alert {}", alert.getId());
+            return alertCreated(alert, "SOS recorded. Trigger audio could not be saved.");
+        }
+        return alertCreated(alert);
     }
 
     public record VoicePractice(boolean recognized) {}
@@ -133,8 +153,12 @@ public class SOSController {
     }
 
     private ResponseEntity<SOSAlertResponseDto> alertCreated(Alert alert) {
+        return alertCreated(alert, "SOS recorded");
+    }
+
+    private ResponseEntity<SOSAlertResponseDto> alertCreated(Alert alert, String message) {
         return ResponseEntity.status(HttpStatus.CREATED).body(new SOSAlertResponseDto(
-                true, "SOS recorded", alert.getId(), alert.getUserId(), alert.getLatitude(), alert.getLongitude(),
+                true, message, alert.getId(), alert.getUserId(), alert.getLatitude(), alert.getLongitude(),
                 alert.getAddress(), alert.getTriggerMethod(), alert.getAlertMessage(), null, alert.getTriggeredAt(),
                 alert.getStatus().getValue(), alert.getVerificationStatus(), alert.getCanceledAt(), alert.getResolvedAt()));
     }

@@ -23,8 +23,8 @@ describe('WebAlert UI Tests', () => {
   });
   
   // Rendering tests
-  test('renders nothing when not visible', () => {
-    const { queryByText } = render(
+  test('renders nothing when not visible', async () => {
+    const { queryByText } = await render(
       <WebAlert
         visible={false}
         title="Test Alert"
@@ -40,8 +40,8 @@ describe('WebAlert UI Tests', () => {
     expect(queryByText('This is a test alert')).toBeNull();
   });
   
-  test('renders correctly when visible', () => {
-    const { getByText } = render(
+  test('renders correctly when visible', async () => {
+    const { getByText } = await render(
       <WebAlert
         visible={true}
         title="Test Alert"
@@ -62,8 +62,8 @@ describe('WebAlert UI Tests', () => {
   });
   
   // Button interaction tests
-  test('calls onPress and onClose when a button is pressed', () => {
-    const { getByText } = render(
+  test('calls onPress and onClose when a button is pressed', async () => {
+    const { getByText } = await render(
       <WebAlert
         visible={true}
         title="Test Alert"
@@ -75,19 +75,19 @@ describe('WebAlert UI Tests', () => {
     
     // Press the OK button
     const okButton = getByText('OK');
-    fireEvent.press(okButton);
+    await fireEvent.press(okButton);
     
     // Check if callbacks were called
     expect(mockButtonPress).toHaveBeenCalledTimes(1);
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
   
-  test('calls only onClose when a button has no onPress callback', () => {
+  test('calls only onClose when a button has no onPress callback', async () => {
     const buttonsWithoutCallback = [
       { text: 'Close', style: 'cancel' as const }
     ];
     
-    const { getByText } = render(
+    const { getByText } = await render(
       <WebAlert
         visible={true}
         title="Test Alert"
@@ -99,7 +99,7 @@ describe('WebAlert UI Tests', () => {
     
     // Press the Close button
     const closeButton = getByText('Close');
-    fireEvent.press(closeButton);
+    await fireEvent.press(closeButton);
     
     // Check if only onClose was called
     expect(mockButtonPress).not.toHaveBeenCalled();
@@ -107,8 +107,8 @@ describe('WebAlert UI Tests', () => {
   });
   
   // Style variations tests
-  test('supports different button styles', () => {
-    const { getByText } = render(
+  test('supports different button styles', async () => {
+    const { getByText } = await render(
       <WebAlert
         visible={true}
         title="Test Alert"

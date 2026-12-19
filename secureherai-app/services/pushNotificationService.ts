@@ -1,20 +1,19 @@
 import { demo } from "./demo";
-import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
-import * as Notifications from "expo-notifications";
+import type * as Notifications from "expo-notifications";
+import { nativeNotifications } from "./nativeNotifications";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { disableBrowserPush, enableBrowserPush } from "./browserPush";
 import api from "./api";
 
-// Configure notification behavior
-Notifications.setNotificationHandler({
+if (Platform.OS !== "web") nativeNotifications().setNotificationHandler({
   handleNotification: async (notification) => ({
     shouldShowAlert: true,
     shouldPlaySound: Boolean(notification.request.content.data?.tripWarning) || !notification.request.content.data?.tripId,
     shouldSetBadge: !notification.request.content.data?.tripId,
     shouldShowBanner: true,
     shouldShowList: true,
-    priority: Notifications.AndroidNotificationPriority.MAX,
+    priority: nativeNotifications().AndroidNotificationPriority.MAX,
   }),
 });
 
@@ -28,20 +27,20 @@ class PushNotificationService {
 
   async initialize(prompt = false): Promise<string | null> {
     if (demo) return null;
+    if (Platform.OS === "android") await this.configureAndroidChannel();
     const cfg = await api.request<{ android: boolean; vapidPublicKey: string }>("/push/config");
     if (Platform.OS === "web") return enableBrowserPush(cfg.vapidPublicKey, prompt);
     if (Platform.OS !== "android" || !cfg.android) return null;
-    await this.configureAndroidChannel();
-    const permissions = prompt ? await Notifications.requestPermissionsAsync() : await Notifications.getPermissionsAsync();
+    const permissions = prompt ? await nativeNotifications().requestPermissionsAsync() : await nativeNotifications().getPermissionsAsync();
     if (!permissions.granted) return null;
-    const native = await Notifications.getDevicePushTokenAsync();
+    const native = await nativeNotifications().getDevicePushTokenAsync();
     this.deviceToken = String(native.data);
     return this.deviceToken;
   }
 
   async hasPermission(): Promise<boolean> {
     if (Platform.OS === "web") return typeof Notification !== "undefined" && Notification.permission === "granted";
-    return (await Notifications.getPermissionsAsync()).granted;
+    return (await nativeNotifications().getPermissionsAsync()).granted;
   }
 
   async enable(): Promise<boolean> {
@@ -50,26 +49,22 @@ class PushNotificationService {
     return Platform.OS === "web" || this.registerWithBackend();
   }
 
-  /**
-   * Configure Android notification channel for emergency alerts
-   */
   private async configureAndroidChannel(): Promise<void> {
-    await Notifications.setNotificationChannelAsync("emergency-alerts", {
+    // Omit sound to inherit Android's default. Expo treats strings as bundled filenames.
+    await nativeNotifications().setNotificationChannelAsync("emergency-alerts", {
       name: "Emergency Alerts",
-      importance: AndroidImportance.MAX,
+      importance: nativeNotifications().AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: "#FF0000",
-      sound: "default",
       enableLights: true,
       enableVibrate: true,
-      lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
+      lockscreenVisibility: nativeNotifications().AndroidNotificationVisibility.PRIVATE,
       bypassDnd: false,
     });
 
-    await Notifications.setNotificationChannelAsync("general", {
+    await nativeNotifications().setNotificationChannelAsync("general", {
       name: "General Notifications",
-      importance: AndroidImportance.DEFAULT,
-      sound: "default",
+      importance: nativeNotifications().AndroidImportance.DEFAULT,
     });
   }
 
@@ -107,7 +102,7 @@ class PushNotificationService {
     callback: (notification: Notifications.Notification) => void
   ): void {
     this.notificationListener =
-      Notifications.addNotificationReceivedListener(callback);
+      nativeNotifications().addNotificationReceivedListener(callback);
   }
 
   /**
@@ -117,7 +112,7 @@ class PushNotificationService {
     callback: (response: Notifications.NotificationResponse) => void
   ): void {
     this.responseListener =
-      Notifications.addNotificationResponseReceivedListener(callback);
+      nativeNotifications().addNotificationResponseReceivedListener(callback);
   }
 
   /**
@@ -150,16 +145,17 @@ class PushNotificationService {
     data?: Record<string, unknown>,
     seconds: number = 1
   ): Promise<string> {
-    return await Notifications.scheduleNotificationAsync({
+    return await nativeNotifications().scheduleNotificationAsync({
       content: {
         title,
         body,
         data,
         sound: true,
-        priority: Notifications.AndroidNotificationPriority.HIGH,
+        priority: nativeNotifications().AndroidNotificationPriority.HIGH,
       },
       trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        type: nativeNotifications().SchedulableTriggerInputTypes.TIME_INTERVAL,
+        ...(Platform.OS === "android" && { channelId: "general" }),
         seconds,
       },
     });
@@ -174,16 +170,15 @@ class PushNotificationService {
     data?: Record<string, unknown>,
     channelId: string = "general"
   ): Promise<string> {
-    return await Notifications.scheduleNotificationAsync({
+    return await nativeNotifications().scheduleNotificationAsync({
       content: {
         title,
         body,
         data,
         sound: true,
-        priority: Notifications.AndroidNotificationPriority.HIGH,
-        ...(Platform.OS === "android" && { channelId }),
+        priority: nativeNotifications().AndroidNotificationPriority.HIGH,
       },
-      trigger: null, // Immediate
+      trigger: Platform.OS === "android" ? { channelId } : null,
     });
   }
 
@@ -195,16 +190,15 @@ class PushNotificationService {
     body: string,
     data?: Record<string, unknown>
   ): Promise<string> {
-    return await Notifications.scheduleNotificationAsync({
+    return await nativeNotifications().scheduleNotificationAsync({
       content: {
         title,
         body,
         data,
         sound: true,
-        priority: Notifications.AndroidNotificationPriority.MAX,
-        ...(Platform.OS === "android" && { channelId: "emergency-alerts" }),
+        priority: nativeNotifications().AndroidNotificationPriority.MAX,
       },
-      trigger: null,
+      trigger: Platform.OS === "android" ? { channelId: "emergency-alerts" } : null,
     });
   }
 
@@ -212,21 +206,21 @@ class PushNotificationService {
    * Clear all notifications
    */
   async clearAllNotifications(): Promise<void> {
-    await Notifications.dismissAllNotificationsAsync();
+    await nativeNotifications().dismissAllNotificationsAsync();
   }
 
   /**
    * Get badge count
    */
   async getBadgeCount(): Promise<number> {
-    return await Notifications.getBadgeCountAsync();
+    return await nativeNotifications().getBadgeCountAsync();
   }
 
   /**
    * Set badge count
    */
   async setBadgeCount(count: number): Promise<void> {
-    await Notifications.setBadgeCountAsync(count);
+    await nativeNotifications().setBadgeCountAsync(count);
   }
 
   /**

@@ -13,6 +13,8 @@ class LocalDocumentOcrTest {
     @Test void readsLabelledFieldsAndRejectsAmbiguousNumbers() {
         var fields=LocalDocumentOcr.parse("Name: Example Person\nDate of Birth: 26 Mar 1998\nID No: \u09e6\u09e7\u09e8\u09e9 \u09ea\u09eb\u09ec \u09ed\u09ee\u09ef");
         assertEquals("0123456789",fields.nid());
+        assertEquals("0123456789", LocalDocumentOcr.parse("ID No.: 0123 456 789").nid());
+        assertEquals("0123456789", NidScanner.normalizeNumber("০১২৩-৪৫৬ ৭৮৯"));
         assertEquals("1998-03-26",fields.dateOfBirth());
         assertEquals("Example Person",fields.name());
         assertEquals("", LocalDocumentOcr.parse("NID: 1234567890\nNID: 1111111111").nid());

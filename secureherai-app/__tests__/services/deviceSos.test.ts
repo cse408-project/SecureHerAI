@@ -1,5 +1,5 @@
 import api from "../../services/api";
-import { clearDeviceSos, directSmsSetup, reconcileDeviceSos, sendManualSos, syncTrustedContacts } from "../../services/deviceSos";
+import { clearDeviceSos, directSmsSetup, reconcileDeviceSos, sendManualSos, syncTrustedContacts, voiceRecipients } from "../../services/deviceSos";
 import type { User } from "../../types/auth";
 import { requireOptionalNativeModule } from "expo";
 
@@ -84,7 +84,7 @@ test("an unverified profile number never becomes the callback number in SIM SMS"
   expect(mockNative?.send.mock.calls[0]?.[1]).not.toContain(user.phoneNumber);
 });
 
-test("a lost online response never switches the same Android alert to local SIM", async () => {
+test("online manual SOS uses the SIM once and retries the same claim after a lost response", async () => {
   await clearDeviceSos();
   mockNative?.send.mockClear();
   mockNative?.isOffline.mockResolvedValueOnce(false);
@@ -93,8 +93,35 @@ test("a lost online response never switches the same Android alert to local SIM"
   jest.mocked(api.request).mockRejectedValue(new Error("response lost"));
   await expect(sendManualSos(owner, "online-attempt", null)).rejects.toThrow("response lost");
   await expect(sendManualSos(owner, "second-tap", null)).rejects.toThrow("response lost");
-  expect(mockNative?.send).not.toHaveBeenCalled();
+  await cycle();
+  expect(mockNative?.send).toHaveBeenCalledTimes(1);
+  expect(mockNative?.send).toHaveBeenCalledWith("+8801711111111", expect.stringMatching(/Test user.*Friend/));
+  expect(JSON.parse(String(jest.mocked(api.request).mock.calls.at(-1)?.[1]?.body)).deviceSmsRecipients).toEqual(["+8801711111111"]);
   expect(api.request).toHaveBeenLastCalledWith("/sos/manual", expect.objectContaining({
     body: expect.stringContaining('"requestId":"online-attempt"'),
   }));
+});
+
+test("only permitted contacts get a map, including a fix obtained just after dispatch", async () => {
+  await clearDeviceSos();
+  mockNative?.send.mockClear();
+  jest.mocked(api.getTrustedContacts).mockResolvedValueOnce({success:true,data:{contacts:[
+    {phone:"01711111111",relationship:"Friend",shareLocation:true},
+    {phone:"01811111111",relationship:"Family",shareLocation:false},
+    {phone:"01911111111",relationship:"Friend",shareLocation:true},
+    {phone:"01911111111",relationship:"Friend",shareLocation:false},
+  ]}} as never);
+  jest.mocked(api.request).mockResolvedValueOnce({ settings: { smsAlerts: true } });
+  await syncTrustedContacts(owner);
+  const config = await voiceRecipients("test-account-session");
+  expect(config.mapPrefixes["+8801711111111"]).toContain("Test user");
+  expect(config.mapPrefixes["+8801811111111"]).toBe("");
+  expect(config.mapPrefixes["+8801911111111"]).toBe("");
+  jest.mocked(api.request).mockRejectedValueOnce(new Error("offline"));
+  const fix = Promise.resolve({latitude:23.79747,longitude:90.42404,accuracyMeters:15,observedAt:new Date().toISOString()});
+  await expect(sendManualSos(owner,"new-alert",null,undefined,undefined,fix)).rejects.toThrow("offline");
+  await cycle();
+  expect(mockNative?.send).toHaveBeenCalledWith("+8801711111111",expect.stringContaining("https://maps.google.com/?q=23.79747,90.42404"));
+  expect(mockNative?.send).toHaveBeenCalledWith("+8801811111111",expect.not.stringContaining("maps.google"));
+  expect(mockNative?.send).toHaveBeenCalledWith("+8801911111111",expect.not.stringContaining("maps.google"));
 });

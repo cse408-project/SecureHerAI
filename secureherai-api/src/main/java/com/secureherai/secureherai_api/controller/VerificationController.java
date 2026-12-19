@@ -63,6 +63,45 @@ public class VerificationController {
             """, scanner.enabled(),actor(principal)));
     }
 
+    @PostMapping("/user/verification/check")
+    public Map<String,Boolean> matchId(Principal principal, @RequestParam("file") MultipartFile file,
+            @RequestParam(defaultValue="false") boolean consent) throws IOException {
+        scanner.validateImage(file);
+        UUID user = actor(principal);
+        byte[] image = file.getBytes();
+        String type = NidScanner.imageType(image);
+        var cloud = scanner.compare(image, type, false, consent);
+        var fields = cloud.nid().isBlank() || cloud.name().isBlank() || cloud.dateOfBirth().isBlank()
+                ? ocr.read(image, type) : cloud;
+        if (!fields.available()) return Map.of("matched", false);
+        return transactions.execute(status -> {
+            var rows = db.queryForList("""
+                    select u.full_name,u.date_of_birth,p.nid_ciphertext from users u
+                    join emergency_profile p on p.user_id=u.id
+                    where u.id=? and u.date_of_birth is not null and p.nid_ciphertext is not null
+                    for update of u,p
+                    """, user);
+            if (rows.isEmpty()) throw stale();
+            var row = rows.getFirst();
+            var checks = DocumentMatch.identity(fields, (String)row.get("full_name"),
+                    LocalDate.parse(row.get("date_of_birth").toString()), identity.open(user,(byte[])row.get("nid_ciphertext")));
+            if (checks.containsValue(false)) return Map.of("matched",false);
+            UUID version = UUID.randomUUID();
+            int changed = db.update("""
+                    insert into identity_review(user_id,version,status,cloud_consent,matched_fields,reviewed_at)
+                    values (?,?,'APPROVED',?,7,now())
+                    on conflict(user_id) do update set version=excluded.version, status='APPROVED',
+                    cloud_consent=excluded.cloud_consent,matched_fields=7,reviewed_at=now(),submitted_at=now(),
+                    reviewed_by=null,photo=null where identity_review.status='DECLINED'
+                    or (identity_review.status='PENDING' and identity_review.submitted_at < now()-interval '7 days')
+                    """,user,version,consent && scanner.enabled());
+            if (changed == 0) return Map.of("matched",false);
+            audit(user,null,version,"NID_MATCHED");
+            notifyReview(user,"APPROVED");
+            return Map.of("matched",true);
+        });
+    }
+
     @PostMapping("/user/verification")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void submit(Principal principal, @RequestParam("file") MultipartFile file, @RequestParam(defaultValue="false") boolean consent) throws IOException {
@@ -196,6 +235,30 @@ public class VerificationController {
             case "REVOKED" -> "Your verification has been removed. Review your profile.";
             default -> "Your ID could not be verified. Check your details and try again.";
         });
+    }
+
+    @PostMapping("/responder-application/submit")
+    public ResponderApplicationService.Application submitCredential(Principal principal,
+            @jakarta.validation.Valid @RequestBody ResponderApplicationService.Request request,
+            @RequestParam UUID version, @RequestParam(defaultValue="false") boolean manual) throws IOException {
+        UUID user = actor(principal);
+        String name = db.queryForObject("select full_name from users where id=?",String.class,user);
+        if (!manual) {
+            var content = documents.read(user,user,false);
+            if (!version.equals(content.id())) throw stale();
+            var app = new ResponderApplicationService.Application(user,request.responderType(),
+                    request.badgeNumber().strip().toUpperCase(Locale.ROOT),request.branchName().strip(),
+                    request.address(),request.workLatitude(),request.workLongitude(),"DRAFT",null,null);
+            boolean cloud = Boolean.TRUE.equals(db.queryForObject("""
+                    select exists(select 1 from responder_documents where user_id=? and media_id=?
+                    and cloud_consent and field_comparison_consent and expires_at>now())
+                    """, Boolean.class,user,version));
+            var checks = scanner.compareStaff(content.bytes(),content.type(),app,name,cloud);
+            if (checks.isEmpty()) checks = DocumentMatch.credential(ocr.read(content.bytes(),content.type()),app,name);
+            if (checks.size()!=4 || checks.containsValue(false))
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Credential did not match.");
+        }
+        return applications.submitChecked(user,request,version,name,!manual);
     }
 
     @PostMapping("/admin/responder-applications/{id}/check")

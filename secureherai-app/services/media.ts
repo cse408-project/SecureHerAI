@@ -11,15 +11,9 @@ type PickResult =
   | { success: true; canceled?: false; assets: MediaAsset[] }
   | { success: false; canceled?: boolean; assets?: undefined; error?: string };
 
-async function pickImage(camera: boolean): Promise<PickResult> {
+async function pickImage(): Promise<PickResult> {
   try {
-    if (camera && Platform.OS !== "web") {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) throw new Error("Camera permission was declined.");
-    }
-    const result = camera && Platform.OS !== "web"
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
     return result.canceled ? { success: false, canceled: true } : { success: true, assets: result.assets.map((asset) => ({ ...asset, fileName: asset.fileName ?? undefined, mimeType: asset.mimeType ?? undefined, type: asset.type ?? undefined })) };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Could not open image picker." };
@@ -45,8 +39,8 @@ export async function mediaForm(asset: string | MediaAsset) {
     const blob = await fetch(file.uri).then((response) => response.blob());
     data.append("file", blob, file.fileName ?? "attachment");
   } else {
-    data.append("file", { uri: file.uri, name: file.fileName ?? "attachment",
-      type: file.mimeType ?? "application/octet-stream" } as unknown as Blob);
+    // Expo fetch serializes File.bytes(). A legacy { uri, name, type } part is rejected.
+    data.append("file", new File(file.uri));
   }
   return data;
 }
@@ -62,7 +56,7 @@ async function upload(asset: string | MediaAsset): Promise<UploadResult> {
 }
 
 const resumableThreshold = 1024 * 1024;
-const evidenceLimit = 25 * 1024 * 1024;
+export const evidenceLimit = 5 * 1024 * 1024;
 type UploadState = { receivedBytes: number; chunkSize: number; reference?: string | null };
 
 const sha256 = Crypto.CryptoDigestAlgorithm.SHA256;
@@ -86,7 +80,7 @@ async function uploadDraftEvidence(asset: MediaAsset, id: string,
   }) : null;
   const file = Platform.OS === "web" ? null : new File(asset.uri);
   const size = blob?.size ?? file?.size ?? 0;
-  if (size > evidenceLimit) throw new Error("Choose a file up to 25 MB.");
+  if (size > evidenceLimit) throw new Error("Choose a file up to 5 MB.");
   if (size <= resumableThreshold) {
     const form = blob ? new FormData() : await mediaForm(asset);
     if (blob) form.append("file", blob, asset.fileName ?? "attachment");
@@ -146,9 +140,7 @@ async function uploadDraftEvidence(asset: MediaAsset, id: string,
 }
 
 const media = {
-  takePhotoWithCamera: () => pickImage(true),
-  takeEvidencePhotoWithCamera: () => pickImage(true),
-  pickImageFromGallery: () => pickImage(false),
+  pickImageFromGallery: pickImage,
   async pickMultipleFilesFromGallery(): Promise<PickResult> {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -167,11 +159,6 @@ const media = {
     await api.request<void>(`/media/uploads/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
   },
   uploadProfilePicture: upload,
-  async uploadProfilePictureWithPicker(option: "camera" | "gallery"): Promise<UploadResult> {
-    const result = await pickImage(option === "camera");
-    const asset = result.assets?.[0];
-    return asset ? upload(asset.uri) : { success: false, error: result.success ? undefined : result.error };
-  },
   async deleteFileByUrl(reference: string): Promise<UploadResult> {
     if (!reference.startsWith("/api/media/")) return { success: false };
     try {

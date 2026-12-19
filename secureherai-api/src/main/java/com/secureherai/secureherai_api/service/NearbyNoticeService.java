@@ -21,7 +21,7 @@ import java.util.UUID;
 public class NearbyNoticeService {
     public record Preferences(boolean available, boolean shareArea, boolean receiveNotices) {}
     public record Notice(UUID id, double latitude, double longitude, OffsetDateTime time, OffsetDateTime expiresAt) {}
-    private record Area(int latitude, int longitude) {
+    record Area(int latitude, int longitude) {
         double centerLatitude() { return (latitude + 0.5) / 100; }
         double centerLongitude() { return (longitude + 0.5) / 100; }
     }
@@ -210,7 +210,7 @@ public class NearbyNoticeService {
         db.update("delete from nearby_notice where expires_at <= now()");
     }
 
-    private static Area area(double latitude, double longitude) {
+    static Area area(double latitude, double longitude) {
         return new Area(Math.min(8999, (int) Math.floor(latitude * 100)),
                 Math.min(17999, (int) Math.floor(longitude * 100)));
     }

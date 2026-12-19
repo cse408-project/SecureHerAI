@@ -1,6 +1,9 @@
 package com.secureherai.secureherai_api.repository;
 
 import com.secureherai.secureherai_api.entity.Alert;
+import com.secureherai.secureherai_api.entity.AlertResponder;
+import com.secureherai.secureherai_api.entity.IncidentReport;
+import com.secureherai.secureherai_api.entity.Responder;
 import com.secureherai.secureherai_api.entity.User;
 import com.secureherai.secureherai_api.enums.AlertStatus;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +62,31 @@ class AlertRepositoryTest {
         // Not persisting the alert here as different tests will need to persist it differently
     }
     
+    @Test
+    void resolvedCasesOnlyIncludeTheRespondersAssignmentsAndFollowReportCreation() {
+        testUser2.setRole(User.Role.RESPONDER);
+        var responder = new Responder();
+        responder.setUser(testUser2);
+        responder.setResponderType(Responder.ResponderType.MEDICAL);
+        responder.setBadgeNumber("Test-" + counter.get());
+        responder.setStatus(Responder.Status.AVAILABLE);
+        responder.setIsActive(true);
+        entityManager.persistAndFlush(responder);
+        UUID id = entityManager.persistAndFlush(testAlert).getId();
+        entityManager.persistAndFlush(new AlertResponder(id, testUser2.getId(), AlertStatus.RESOLVED));
+        assertTrue(alertRepository.resolvedCases(testUser.getId()).isEmpty());
+        assertNull(alertRepository.resolvedCases(testUser2.getId()).getFirst().getReportId());
+        var report = new IncidentReport(testUser.getId(), "emergency", "Response notes",
+                LocalDateTime.now(), "private", false);
+        report.setAlertId(id);
+        entityManager.persistAndFlush(report);
+        assertEquals(report.getId(), alertRepository.reportIds(List.of(id)).get(id));
+        var item = alertRepository.resolvedCases(testUser2.getId()).getFirst();
+        assertEquals(id, item.getId());
+        assertNotNull(item.getTriggeredAt());
+        assertEquals(report.getId(), item.getReportId());
+    }
+
     private User createTestUser(int uniqueId) {
         User user = new User();
         user.setFullName("Test User " + uniqueId);

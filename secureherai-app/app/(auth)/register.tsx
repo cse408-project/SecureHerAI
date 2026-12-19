@@ -46,7 +46,7 @@ export default function RegisterScreen() {
           keyboardType="phone-pad" autoComplete="tel" />}
         <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password"
           placeholder="At least 8 characters" />
-        <Action title={busy ? "Creating account..." : "Create account"} disabled={busy || (!firebaseEnabled && !emailCodeEnabled) || !name.trim() || !email.trim() || (!firebaseEnabled && !phone.trim()) || password.length < 8}
+        <Action loading={Boolean(busy)} title={busy ? "Creating account..." : "Create account"} disabled={busy || (!firebaseEnabled && !emailCodeEnabled) || !name.trim() || !email.trim() || (!firebaseEnabled && !phone.trim()) || password.length < 8}
           primary onPress={() => { void submit(); }} />
         {firebaseEnabled && <Action title="Continue with Google" disabled={busy} onPress={() => {
           setBusy(true);

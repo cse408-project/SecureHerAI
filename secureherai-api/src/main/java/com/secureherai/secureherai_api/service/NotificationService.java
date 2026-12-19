@@ -586,7 +586,7 @@ public class NotificationService {
     /**
      * Calculate distance between two points using Haversine formula
      */
-    private double calculateDistance(BigDecimal lat1, BigDecimal lon1, BigDecimal lat2, BigDecimal lon2) {
+    static double calculateDistance(BigDecimal lat1, BigDecimal lon1, BigDecimal lat2, BigDecimal lon2) {
         if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) {
             return Double.MAX_VALUE; // Responder location not available
         }

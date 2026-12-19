@@ -34,6 +34,14 @@ public class ReportController {
     
     @Autowired
     private JwtService jwtService;
+
+    public record FileVisibility(UUID reportId, String reference, boolean allow) {}
+
+    @PutMapping("/evidence/visibility")
+    public ResponseEntity<Void> changeVisibility(java.security.Principal principal, @RequestBody FileVisibility input) {
+        reportService.setEvidencePublic(input.reportId(), UUID.fromString(principal.getName()), input.reference(), input.allow());
+        return ResponseEntity.noContent().build();
+    }
     
     /**
      * Get incident report by alert ID

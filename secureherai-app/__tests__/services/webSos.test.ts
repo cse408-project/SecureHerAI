@@ -58,3 +58,16 @@ test("an account conflict removes the pending retry", async () => {
   await expect(sendManualSos(user, "changed-user", null)).rejects.toThrow("Account changed");
   expect(await deviceSosState(user.userId)).toBeNull();
 });
+
+test("hands-free retries keep the trigger time beyond the manual five minute window", async () => {
+  const clock = jest.spyOn(Date, "now").mockReturnValue(10000);
+  request.mockRejectedValueOnce(new TypeError("Offline"));
+  await expect(sendManualSos(user, "voice-request", null, 10000)).rejects.toThrow();
+  clock.mockReturnValue(610000);
+  request.mockResolvedValueOnce({ success: true, alertId: "voice-alert" });
+  await reconcileDeviceSos(user.userId);
+  expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body))).toEqual({
+    requestId: "voice-request", voiceAt: 10000, expectedOwner: user.userId,
+  });
+  expect(await deviceSosState(user.userId)).toBeNull();
+});

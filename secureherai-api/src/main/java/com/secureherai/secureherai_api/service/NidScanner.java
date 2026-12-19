@@ -145,10 +145,19 @@ public class NidScanner {
         for (String field: staff ? STAFF : NID) {
             if (!data.path(field).isTextual() || data.path(field).asText().length()>200) return Fields.EMPTY;
         }
-        String number=data.path("nid").asText().replaceAll("[ -]","");
+        String number=normalizeNumber(data.path("nid").asText());
         if (!number.matches("[0-9]{10}|[0-9]{13}|[0-9]{17}")) number="";
         return new Fields(data.path("name").asText(),data.path("dateOfBirth").asText(),number,
                 data.path("badgeNumber").asText(),data.path("service").asText(),data.path("branch").asText());
+    }
+
+    static String normalizeNumber(String raw) {
+        StringBuilder value = new StringBuilder();
+        raw.codePoints().forEach(c -> {
+            if (Character.isDigit(c)) value.append(Character.digit(c, 10));
+            else if (!Character.isSpaceChar(c) && c != '-') value.appendCodePoint(c);
+        });
+        return value.toString();
     }
 
     public void validateImage(MultipartFile photo) {

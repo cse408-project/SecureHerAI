@@ -1,3 +1,4 @@
+import { Reveal } from "./Motion";
 import { Text, View } from "../display/Primitives";
 import { useEffect, useState } from "react";
 import { router } from "expo-router";
@@ -11,9 +12,15 @@ export function incidentLabel(value: string) {
   return value ? value[0].toUpperCase() + value.slice(1).replaceAll("_", " ") : "Incident";
 }
 
-export default function MapReportPreview({ reportId, type, generated, onZoom }: {
+type PreviewProps = {
   reportId: string; type: string; generated?: boolean; onZoom: () => void;
-}) {
+};
+
+export default function MapReportPreview(props: PreviewProps) {
+  return <ReportSummary key={props.reportId} {...props} />;
+}
+
+function ReportSummary({ reportId, type, generated, onZoom }: PreviewProps) {
   const [report, setReport] = useState<ReportDetails>();
   const [failed, setFailed] = useState(false);
 
@@ -28,7 +35,7 @@ export default function MapReportPreview({ reportId, type, generated, onZoom }: 
     return () => request.abort();
   }, [reportId]);
 
-  return <>
+  return <Reveal><View style={{ gap: 12 }}>
     <View style={styles.row}>
       {(generated || report?.generated) && <GeneratedFlag />}
       <IconTile icon={getIncidentTypeIcon(type)} danger />
@@ -44,5 +51,5 @@ export default function MapReportPreview({ reportId, type, generated, onZoom }: 
       <Action title="View full report" icon="arrow-forward" onPress={() => router.push({ pathname: "/reports/details", params: { id: reportId } })} />
       <Action title="Zoom in" variant="quiet" onPress={onZoom} />
     </View>
-  </>;
+  </View></Reveal>;
 }

@@ -31,7 +31,7 @@ export default function VerifyLogin() {
     <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
     <Field label="Verification code" value={code} onChangeText={(value) => setCode(value.replace(/[^0-9]/g, ""))}
       keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={submit} />
-    <Action title={busy ? "Verifying..." : "Verify and sign in"} primary disabled={busy || !email.trim() || code.length !== 6}
+    <Action loading={Boolean(busy)} title={busy ? "Verifying..." : "Verify and sign in"} primary disabled={busy || !email.trim() || code.length !== 6}
       onPress={() => { void submit(); }} />
     <Action title="Back to sign-in" variant="quiet" onPress={() => router.dismissTo("/(auth)/login")} />
     {message ? <Text copy accessibilityLiveRegion="polite" style={styles.error}>{message}</Text> : null}

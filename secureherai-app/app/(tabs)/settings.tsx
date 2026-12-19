@@ -1,3 +1,6 @@
+import EvidenceCapture from "../../components/EvidenceCapture";
+import { demo } from "../../services/demo";
+import DetectorSettings from "../../components/DetectorSettings";
 import { useDisplay } from "../../display/Preferences";
 import { Text, View } from "../../display/Primitives";
 import { AccountRole } from "../../components/AccountRole";
@@ -76,7 +79,7 @@ export default function SettingsScreen() {
   const [coverage, setCoverage] = useState<Coverage>();
   const suggestApplying = coverage && (coverage.responders < 3 || coverage.sameService === 0);
   const [photo, setPhoto] = useState("");
-  const [newPhrase, setNewPhrase] = useState<string>();
+  const [detectorsOpen, setDetectorsOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -184,25 +187,24 @@ export default function SettingsScreen() {
 
   useFocusEffect(useCallback(() => {
     if (!edit || !profile || draft) return;
-    if (edit === "phrase" && !preferences) return;
     router.setParams({ edit: undefined });
-    if (edit === "phrase") setNewPhrase(preferences!.sosKeyword);
+    if (edit === "detectors" || edit === "phrase") setDetectorsOpen(true);
     else if (edit === "delivery") setDeliveryOpen(true);
     else if (["profile", "medical", "nid"].includes(edit)) {
       editProfile();
       if (edit !== "profile") selectSection(edit === "medical" ? "Medical" : "National ID");
     }
-  }, [edit, profile, draft, editProfile, preferences, selectSection]));
+  }, [edit, profile, draft, editProfile, selectSection]));
 
-  function pickPhoto(camera: boolean) {
+  function pickPhoto() {
     void change(async () => {
-      const result = await (camera ? media.takePhotoWithCamera() : media.pickImageFromGallery());
+      const result = await media.pickImageFromGallery();
       if (result.success && result.assets[0]) setPhoto(result.assets[0].uri);
       else if (!result.success && !result.canceled) throw new Error(result.error ?? "Could not select a photo.");
     });
   }
 
-  function saveProfile() {
+  function saveProfile(manual = false) {
     if (!draft || !draft.fullName.trim()) return;
     const { workplace, occupation, ...personal } = draft;
     const workAddress = workplace.workAddress?.trim() ?? "";
@@ -243,7 +245,12 @@ export default function SettingsScreen() {
       }
       if (details && openedDetails.current) {
         try {
-          await saveDetails(details);
+          if (!await saveDetails(details, manual)) {
+            setSection("National ID");
+            setDetails({ ...details, unmatched: true });
+            await load();
+            return;
+          }
         } catch {
           await load();
           setError((personalChanged ? "Personal details saved. " : "") + "Could not confirm medical or ID changes. Check your profile before retrying.");
@@ -257,7 +264,7 @@ export default function SettingsScreen() {
       setRevision(previous => previous + 1);
       if (personalChanged) await checkAuthState();
       await load();
-      setNotice(details?.review ? "Profile saved. Verification submitted." : "Profile saved.");
+      setNotice(manual ? "Profile saved. Verification submitted." : details?.card ? "NID checked" : "Profile saved.");
     });
   }
 
@@ -274,18 +281,6 @@ export default function SettingsScreen() {
         await syncTrustedContacts(user).catch(() => {});
         await directSmsSetup().then(setSim).catch(() => {});
       }
-    });
-  }
-
-  function savePhrase() {
-    const phrase = newPhrase?.trim();
-    if (!phrase) return;
-    void change(async () => {
-      await api.request("/settings/sos-keyword", { method: "PUT", body: JSON.stringify({ sosKeyword: phrase }) });
-      setPreferences((previous) => previous && ({ ...previous, sosKeyword: phrase }));
-      setNewPhrase(undefined);
-      setNotice("SOS phrase saved.");
-      setRevision(value => value + 1);
     });
   }
 
@@ -306,7 +301,6 @@ export default function SettingsScreen() {
   const dialogError = error ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null;
   const closeProfile = () => { if (!isBusy.current) { editRequest.current++; setDraft(undefined); setDetails(undefined); setPhoto(""); setError(""); } };
   const closeDeletion = () => { if (!isBusy.current) { setDeleting(false); setError(""); } };
-  const closePhrase = () => { if (!isBusy.current) { setNewPhrase(undefined); setError(""); } };
 
   const deliveryControls = <>
           {preferences ? preferenceLabels.map(([key, label]) => <Preference key={key} label={label}
@@ -389,7 +383,7 @@ export default function SettingsScreen() {
       {!!notice && <Text copy style={styles.body} accessibilityLiveRegion="polite">{notice}</Text>}
       <Action title="Done" primary disabled={busy} onPress={() => setDeliveryOpen(false)} />
     </Dialog>}
-    {!draft && !deleting && newPhrase === undefined ? dialogError : null}
+    {!draft && !deleting && !detectorsOpen ? dialogError : null}
     {notice ? <Text copy style={styles.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
     <View style={{ flexDirection: desktop ? "row" : "column", gap: 16, alignItems: desktop ? "flex-start" : "stretch" }}>
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
@@ -481,18 +475,16 @@ export default function SettingsScreen() {
           <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Nearby safety</Text>
           {([
             ["shareArea", "Share an approximate area during SOS"],
-            ["receiveNotices", "Receive nearby notices during a trip"],
+            ["receiveNotices", "Receive nearby notices during Safety Mode"],
           ] as const).map(([key, label]) => <Preference key={key} label={label}
             value={nearby[key]} disabled={busy} onValueChange={value => updateNearby(key, value)} />)}
           <Text copy style={styles.body}>People nearby can see an approximate area for a limited time. Only responders can accept the SOS.</Text>
         </Panel>}
-        {preferences && profile ? <Panel>
-          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Voice SOS</Text>
-          <Text style={styles.body}>{t("Current phrase ·")} {preferences.sosKeyword}</Text>
-          <View style={styles.row}><Action title="Edit SOS phrase" icon="mic-none" disabled={busy} onPress={() => {
-            setError(""); setNewPhrase(preferences.sosKeyword);
-          }} /></View>
-        </Panel> : null}
+        {!demo && <Panel>
+          <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Safety Mode</Text>
+          <Text copy style={styles.body}>Choose your automatic SOS triggers for this device.</Text>
+          <Action title="Set up detectors" icon="tune" onPress={() => setDetectorsOpen(true)} />
+        </Panel>}
       </View>
     </View>
 
@@ -511,8 +503,8 @@ export default function SettingsScreen() {
           {photo || draft.profilePicture ? <Action title="Remove photo" disabled={busy} onPress={() => {
             setPhoto(""); setDraft({ ...draft, profilePicture: "" });
           }} /> : null}
-          <Action title="Choose photo" icon="image" disabled={busy} onPress={() => pickPhoto(false)} />
-          {Platform.OS !== "web" ? <Action title="Take photo" icon="photo-camera" disabled={busy} onPress={() => pickPhoto(true)} /> : null}
+          <Action title="Choose photo" icon="image" disabled={busy} onPress={() => pickPhoto()} />
+          <EvidenceCapture photoOnly disabled={busy} onKeep={asset => setPhoto(asset.uri)} />
         </View>
         <Field label="Full name" value={draft.fullName} onChangeText={(fullName) => setDraft({ ...draft, fullName })} maxLength={100} editable={!busy} />
         <Field label="Phone number (optional)" value={draft.phoneNumber} onChangeText={(phoneNumber) => setDraft({ ...draft, phoneNumber })}
@@ -550,20 +542,16 @@ export default function SettingsScreen() {
         : <IdentityFields details={details} update={setDetails} verification={verification} busy={busy} change={change} />)}
       {dialogError}
       <View style={styles.row}>
-        <Action title={busy ? "Please wait..." : details?.review ? "Save and request verification" : "Save profile"} primary disabled={busy || !draft.fullName.trim() || (section !== "Personal" && !details)} onPress={saveProfile} />
+        <Action loading={Boolean(busy)} title={busy ? "Please wait..." : details?.card ? "Save and verify" : "Save profile"} primary disabled={busy || !draft.fullName.trim() || (section !== "Personal" && !details)} onPress={() => saveProfile()} />
+        {details?.unmatched && section === "National ID" && <Action title="Send for review" disabled={busy} onPress={() => saveProfile(true)} />}
         <Action title="Cancel" disabled={busy} onPress={closeProfile} />
       </View>
     </Dialog> : null}
 
-    {newPhrase !== undefined ? <Dialog visible title="Edit SOS phrase" onClose={closePhrase}>
-      <Text copy style={styles.body}>Say this phrase after you start Voice SOS.</Text>
-      <Field label="SOS phrase" value={newPhrase} onChangeText={setNewPhrase} autoCapitalize="none" editable={!busy} />
-      {dialogError}
-      <View style={styles.row}>
-        <Action title={busy ? "Saving..." : "Save phrase"} primary disabled={busy || !newPhrase.trim()} onPress={savePhrase} />
-        <Action title="Cancel" disabled={busy} onPress={closePhrase} />
-      </View>
-    </Dialog> : null}
+    {detectorsOpen && <Dialog visible title="Safety Mode" onClose={() => setDetectorsOpen(false)}>
+      <DetectorSettings />
+      <Action title="Done" primary onPress={() => setDetectorsOpen(false)} />
+    </Dialog>}
 
     {deleting ? <Dialog visible title="Delete account" onClose={closeDeletion}>
       <Text copy style={styles.body}>This permanently removes your account and its data. Type {deletionPhrase} to confirm.</Text>
@@ -571,7 +559,7 @@ export default function SettingsScreen() {
       <Field label="Confirmation text" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" editable={!busy} />
       {dialogError}
       <View style={styles.row}>
-        <Action title={busy ? "Deleting..." : "Delete my account"} variant="danger"
+        <Action loading={Boolean(busy)} title={busy ? "Deleting..." : "Delete my account"} variant="danger"
           disabled={busy || confirmation !== deletionPhrase || (requiresPassword && !password)} onPress={() => {
             void change(async () => {
               await api.request("/auth/delete-account", { method: "DELETE", body: JSON.stringify({ password, confirmationText: confirmation }) });

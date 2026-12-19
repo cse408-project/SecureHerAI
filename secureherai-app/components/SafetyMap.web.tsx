@@ -1,3 +1,4 @@
+import { useReducedMotion } from "./Motion";
 import { emptyAreas } from "./mapAreas";
 import palette from "../constants/palette.json";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -11,6 +12,8 @@ export default function SafetyMap(props: MapProps) {
   const instance = useRef<LibreMap | null>(null);
   const latest = useRef(props);
   useLayoutEffect(() => { latest.current = props; }, [props]);
+  const reduced = useReducedMotion();
+  const duration = reduced ? 0 : 420;
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
 
@@ -113,14 +116,14 @@ export default function SafetyMap(props: MapProps) {
   const lat = props.center?.[1];
   useEffect(() => {
     if (!ready) return;
-    if (props.overview) instance.current?.fitBounds([[88, 20.5], [92.8, 26.7]], { padding: 18 });
-    else instance.current?.easeTo({ center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: props.zoom ?? (lng != null ? 14 : 12) });
-  }, [ready, lng, lat, props.overview, props.recenter, props.zoom]);
+    if (props.overview) instance.current?.fitBounds([[88, 20.5], [92.8, 26.7]], { padding: 18, duration });
+    else instance.current?.easeTo({ duration, center: lng != null && lat != null ? [lng, lat] : centerOfDhaka, zoom: props.zoom ?? (lng != null ? 14 : 12) });
+  }, [ready, duration, lng, lat, props.overview, props.recenter, props.zoom]);
 
   useEffect(() => {
     const bounds = routeBounds(props.route);
-    if (ready && !props.overview && bounds) instance.current?.fitBounds(bounds, { padding: 45, maxZoom: 16 });
-  }, [ready, props.route, props.overview]);
+    if (ready && !props.overview && bounds) instance.current?.fitBounds(bounds, { padding: 45, maxZoom: 16, duration });
+  }, [ready, duration, props.route, props.overview]);
 
   return <div style={{ height: "100%", width: "100%", position: "relative" }}>
     <div ref={container} role="region" aria-label="OpenStreetMap" style={{ height: "100%", width: "100%" }} />
