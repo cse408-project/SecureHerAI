@@ -13,13 +13,10 @@ import TripCard from "../../components/TripCard";
 import api from "../../services/api";
 import { listSavedPlaces, type SavedPlace } from "../../services/savedPlaces";
 import MapReportPreview, { incidentLabel } from "../../components/MapReportPreview";
-import { chooseRoute, type Route } from "../../services/routeChoice";
+import { chooseRoute, travelModes, type TravelMode, type Route } from "../../services/routeChoice";
 import { getIncidentTypeColor } from "../../utils/incidentHelpers";
 
 type Incident = { id: string; latitude: number; longitude: number; incidentType: string; generated?: boolean };
-type TravelMode = "walking" | "cycling" | "driving";
-const travelModes = [["walking", "Walking", "directions-walk"], ["cycling", "Cycling", "directions-bike"], ["driving", "Driving", "directions-car"]] as const;
-
 export default function MapScreen() {
   const desktop = useDesktopWeb();
   const focused = useIsFocused();

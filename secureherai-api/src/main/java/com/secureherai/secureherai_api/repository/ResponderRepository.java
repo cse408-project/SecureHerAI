@@ -22,7 +22,7 @@ public interface ResponderRepository extends JpaRepository<Responder, UUID> {
     boolean existsByBadgeNumberIgnoreCase(String badgeNumber);
     boolean existsByBadgeNumberIgnoreCaseAndUserIdNot(String badgeNumber, UUID userId);
 
-    @Query("SELECT r FROM Responder r WHERE r.status = :status AND r.isActive = true")
+    @Query("SELECT r FROM Responder r JOIN FETCH r.user WHERE r.status = :status AND r.isActive = true")
     List<Responder> findByStatusAndIsActiveTrue(@Param("status") Responder.Status status);
 
     @Query("SELECT r FROM Responder r WHERE r.responderType = :type AND r.isActive = true")
@@ -45,12 +45,17 @@ public interface ResponderRepository extends JpaRepository<Responder, UUID> {
      * Search responders by badge number, name (from user), or branch name
      * Returns only active responders, excludes the current responder
      */
-    @Query("SELECT r FROM Responder r JOIN r.user u WHERE r.isActive = true AND r.userId != :excludeResponderId " +
-            "AND (LOWER(r.badgeNumber) LIKE LOWER(CONCAT('%', :query, '%')) " +
-            "OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :query, '%')) " +
-            "OR LOWER(r.branchName) LIKE LOWER(CONCAT('%', :query, '%')))")
+    @Query("""
+            select r from Responder r join fetch r.user u
+            where r.isActive=true and r.userId<>:excludeResponderId and r.status=AVAILABLE
+              and u.isEnabled=true and u.role=RESPONDER and
+              (lower(r.badgeNumber) like lower(concat('%', :query, '%'))
+                or lower(u.fullName) like lower(concat('%', :query, '%'))
+                or lower(r.branchName) like lower(concat('%', :query, '%')))
+            order by u.generated, u.fullName, u.id
+            """)
     List<Responder> searchResponders(@Param("query") String query,
-            @Param("excludeResponderId") UUID excludeResponderId);
+            @Param("excludeResponderId") UUID excludeResponderId, org.springframework.data.domain.Pageable page);
 
     /**
      * Get all active responders except the current one
@@ -61,6 +66,6 @@ public interface ResponderRepository extends JpaRepository<Responder, UUID> {
     /**
      * Find responders by list of IDs
      */
-    @Query("SELECT r FROM Responder r WHERE r.userId IN :responderIds")
+    @Query("SELECT r FROM Responder r JOIN FETCH r.user WHERE r.userId IN :responderIds")
     List<Responder> findByUserIdIn(@Param("responderIds") List<UUID> responderIds);
 }

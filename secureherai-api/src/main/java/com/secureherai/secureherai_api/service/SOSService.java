@@ -22,7 +22,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -223,6 +222,12 @@ public class SOSService {
         alert.setStatus(AlertStatus.DELETED);
         alert.setCanceledAt(now);
         alert.setDeletedAt(now);
+        for (var assignment : alertResponderRepository.findByAlertId(alertId)) {
+            if (assignment.getStatus().isActiveSection() || assignment.getStatus().isPendingSection()) {
+                assignment.setStatus(AlertStatus.CANCELED);
+                notificationService.refreshInboxAfterCommit(assignment.getResponderId());
+            }
+        }
         return alertRepository.save(alert);
     }
 
@@ -338,89 +343,65 @@ public class SOSService {
         return result;
     }
 
-    /**
-     * Update alert status by responder (resolved, rejected)
-     * Note: EN_ROUTE, ARRIVED, RESOLVED are responder statuses
-     * (AlertResponder.status)
-     * This method updates the Alert.status field which should only be: ACTIVE,
-     * FINISHED, DELETED, EXPIRED
-     *
-     * @param alertId     The alert ID to update
-     * @param responderId The responder ID making the update
-     * @param newStatus   The new status for the alert (FINISHED or DELETED)
-     * @param notes       Optional notes about the status update
-     * @return The updated alert or null if not found/unauthorized
-     */
+    // Serialize all response routes with cancellation, reassignment and access revocation.
     @Transactional
-    public Alert updateAlertStatus(UUID alertId, UUID responderId, String newStatus, String notes) {
-        log.info("Updating alert {} to status {} by responder {}", alertId, newStatus, responderId);
-
-        // Find the alert
-        Optional<Alert> alertOpt = alertRepository.findById(alertId);
-        if (alertOpt.isEmpty()) {
-            log.warn("Alert not found: {}", alertId);
-            return null;
+    public Alert respond(UUID alertId, UUID responderId, int version, AlertStatus next, String eta, String notes) {
+        if (alertId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an alert.");
+        var account = userRepository.lockById(responderId)
+                .filter(user -> user.isEnabled() && user.getRole() == User.Role.RESPONDER && user.getAccessVersion() == version)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Responder access is unavailable."));
+        var staff = responderRepository.findByUserId(responderId).filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Responder access is unavailable."));
+        var alert = alertRepository.lockById(alertId).filter(a -> !a.getUserId().equals(account.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Alert unavailable."));
+        var assignment = alertResponderRepository.findByAlertIdAndResponderId(alertId, responderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No invitation for this alert."));
+        var current = assignment.getStatus();
+        if (current == next) return alert;
+        if (!alert.getStatus().isAlertOngoing() || !current.canTransitionTo(next)
+                || (current.isActiveSection() && alert.getStatus() != AlertStatus.ACTIVE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This request has changed. Refresh your inbox.");
         }
+        if (next == AlertStatus.ACCEPTED && staff.getStatus() != Responder.Status.AVAILABLE)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Set your duty status to Available before accepting.");
+        if ((eta != null && eta.length() > 80) || (notes != null && notes.length() > 200))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shorten the response notes or ETA.");
 
-        Alert alert = alertOpt.get();
-
-        // Verify this responder is assigned to the alert
-        Optional<AlertResponder> alertResponderOpt = alertResponderRepository.findByAlertIdAndResponderId(alertId,
-                responderId);
-        if (alertResponderOpt.isEmpty()) {
-            log.warn("Responder {} is not assigned to alert {}", responderId, alertId);
-            return null;
+        assignment.setStatus(next);
+        var now = LocalDateTime.now();
+        if (next == AlertStatus.ACCEPTED) assignment.setAcceptedAt(now);
+        if (next == AlertStatus.ARRIVED) assignment.setArrivalTime(now);
+        if (eta != null && !eta.isBlank()) assignment.setEta(eta.strip());
+        if (notes != null && !notes.isBlank()) assignment.setNotes(notes.strip());
+        alertResponderRepository.saveAndFlush(assignment);
+        String event = next.name();
+        if (next == AlertStatus.ACCEPTED && alert.getStatus() == AlertStatus.WAITING) {
+            alert.setStatus(AlertStatus.ACTIVE);
+            alertResponderRepository.deleteOtherPendingByAlertId(alertId, responderId);
+        } else if (next == AlertStatus.RESOLVED || next == AlertStatus.CANCELED) {
+            boolean last = alertResponderRepository.countActiveByAlertId(alertId) == 0;
+            if (last && next == AlertStatus.RESOLVED) {
+                alert.setStatus(AlertStatus.FINISHED);
+                alert.setResolvedAt(now);
+            } else if (last) {
+                alert.setStatus(AlertStatus.WAITING);
+                jobRepository.queueReplacementResponders(alertId);
+            } else {
+                event = next == AlertStatus.RESOLVED ? "RESPONSE_COMPLETE" : "WITHDRAWN";
+            }
         }
+        if (next != AlertStatus.REJECTED)
+            notificationService.sendAlertStatusUpdate(alert.getUserId(), alertId, event, responderId);
+        notificationService.refreshInboxAfterCommit(responderId);
+        return alert;
+    }
 
-        // Valid Alert statuses that responders can set (not responder statuses)
-        // RESOLVED/REJECTED -> FINISHED (alert is complete)
-        List<AlertStatus> validAlertStatuses = Arrays.asList(AlertStatus.FINISHED);
-        AlertStatus statusEnum;
-        try {
-            statusEnum = AlertStatus.fromString(newStatus);
-        } catch (IllegalArgumentException e) {
-            log.warn("Invalid status: {}", newStatus);
-            throw new IllegalArgumentException("Invalid status: " + newStatus);
-        }
-
-        if (!validAlertStatuses.contains(statusEnum)) {
-            log.warn("Invalid alert status for responder update: {}", newStatus);
-            throw new IllegalArgumentException(
-                    "Invalid status: " + newStatus + ". Responders can only set Alert status to FINISHED.");
-        }
-
-        // Update alert status
-        alert.setStatus(statusEnum);
-
-        // If finishing the alert, set resolved time
-        if (AlertStatus.FINISHED.equals(statusEnum)) {
-            alert.setResolvedAt(LocalDateTime.now());
-        }
-
-        // Add notes if provided
-        if (notes != null && !notes.trim().isEmpty()) {
-            AlertResponder alertResponder = alertResponderOpt.get();
-            alertResponder.setNotes(notes);
-            alertResponderRepository.save(alertResponder);
-        }
-
-        // Save and return the updated alert
-        Alert updatedAlert = alertRepository.save(alert);
-
-        // Note: This method updates Alert.status only.
-        // AlertResponder.status should be updated via the ResponderController
-        // endpoints.
-
-        // Notify the user about the status change
-        try {
-            notificationService.sendAlertStatusUpdate(updatedAlert.getUserId(), alertId, statusEnum.getValue(),
-                    responderId);
-            log.info("Alert status updated to {} for alert {}", statusEnum.getValue(), alertId);
-        } catch (Exception e) {
-            log.error("Error sending notification for alert status update", e);
-        }
-
-        return updatedAlert;
+    private boolean assignedToActiveAlert(Alert alert, UUID userId) {
+        return alert.getStatus() == AlertStatus.ACTIVE
+                && alertResponderRepository.findByAlertIdAndResponderId(alert.getId(), userId)
+                   .filter(entry -> entry.getStatus().isActiveSection()).isPresent()
+                && userRepository.findById(userId).filter(user -> user.isEnabled() && user.getRole() == User.Role.RESPONDER).isPresent()
+                && responderRepository.findByUserId(userId).filter(r -> Boolean.TRUE.equals(r.getIsActive())).isPresent();
     }
 
     /**
@@ -438,30 +419,10 @@ public class SOSService {
         log.info("Updating alert {} severity to {} by user {}", alertId, newSeverity, userId);
 
         // Find the alert
-        Optional<Alert> alertOpt = alertRepository.findById(alertId);
-        if (alertOpt.isEmpty()) {
-            log.warn("Alert not found: {}", alertId);
-            return null;
-        }
-
-        Alert alert = alertOpt.get();
-
-        // Check authorization: user must be victim OR assigned responder
+        var alert = alertRepository.lockById(alertId).filter(a -> a.getStatus().isAlertOngoing()).orElse(null);
+        if (alert == null) return null;
         boolean isVictim = alert.getUserId().equals(userId);
-        boolean isAssignedResponder = false;
-
-        if (!isVictim) {
-            // Check if user is an assigned responder with ACCEPTED, EN_ROUTE, or ARRIVED
-            // status
-            Optional<AlertResponder> alertResponderOpt = alertResponderRepository.findByAlertIdAndResponderId(alertId,
-                    userId);
-            if (alertResponderOpt.isPresent()) {
-                AlertStatus responderStatus = alertResponderOpt.get().getStatus();
-                isAssignedResponder = responderStatus == AlertStatus.ACCEPTED ||
-                        responderStatus == AlertStatus.EN_ROUTE ||
-                        responderStatus == AlertStatus.ARRIVED;
-            }
-        }
+        boolean isAssignedResponder = !isVictim && assignedToActiveAlert(alert, userId);
 
         if (!isVictim && !isAssignedResponder) {
             log.warn("User {} is not authorized to update severity for alert {}", userId, alertId);
@@ -507,17 +468,7 @@ public class SOSService {
 
         Alert alert = alertOpt.get();
 
-        // Check authorization - must be either the alert creator or an assigned
-        // responder
-        boolean isAuthorized = alert.getUserId().equals(userId);
-
-        if (!isAuthorized) {
-            // Check if user is a responder for this alert
-            Optional<AlertResponder> alertResponderOpt = alertResponderRepository.findByAlertIdAndResponderId(alertId,
-                    userId);
-            isAuthorized = alertResponderOpt.isPresent();
-        }
-
+        boolean isAuthorized = alert.getUserId().equals(userId) || assignedToActiveAlert(alert, userId);
         if (!isAuthorized) {
             log.warn("User {} is not authorized to view alert {}", userId, alertId);
             result.put("success", false);
@@ -535,6 +486,7 @@ public class SOSService {
             List<Map<String, Object>> responderInfoList = new java.util.ArrayList<>();
 
             for (AlertResponder alertResponder : alertResponders) {
+                if (!alertResponder.getStatus().isActiveSection()) continue;
                 Optional<Responder> responderOpt = responderRepository.findById(alertResponder.getResponderId());
                 if (responderOpt.isPresent()) {
                     Responder responder = responderOpt.get();
@@ -550,7 +502,6 @@ public class SOSService {
                     responderInfo.put("badgeNumber", responder.getBadgeNumber());
                     responderInfo.put("status", alertResponder.getStatus());
                     responderInfo.put("acceptedAt", alertResponder.getAcceptedAt());
-                    responderInfo.put("notes", alertResponder.getNotes());
 
                     responderInfoList.add(responderInfo);
                 }

@@ -1,6 +1,9 @@
 import type { Zone } from "../components/mapAreas";
 import type { Coordinate } from "../components/SafetyMap.types";
 
+export type TravelMode = "walking" | "cycling" | "driving";
+export const travelModes = [["walking", "Walking", "directions-walk"], ["cycling", "Cycling", "directions-bike"], ["driving", "Driving", "directions-car"]] as const;
+
 export type Route = { coordinates: Coordinate[]; kilometers: number; seconds: number; alternatives?: Route[] };
 type Cell = Zone & { generated?: boolean };
 

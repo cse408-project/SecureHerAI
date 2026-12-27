@@ -401,7 +401,10 @@ public class SOSController {
             }
 
             // Update alert status
-            Alert updatedAlert = sosService.updateAlertStatus(UUID.fromString(alertId), userId, newStatus, notes);
+            if (!"FINISHED".equalsIgnoreCase(newStatus))
+                throw new IllegalArgumentException("Only FINISHED is supported by this route.");
+            Alert updatedAlert = sosService.respond(UUID.fromString(alertId), userId, jwtService.extractAccessVersion(token),
+                    com.secureherai.secureherai_api.enums.AlertStatus.RESOLVED, null, notes);
 
             if (updatedAlert == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -426,6 +429,8 @@ public class SOSController {
                     .body(Map.of(
                             "success", false,
                             "error", e.getMessage()));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error updating alert status for alert: {}", alertId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

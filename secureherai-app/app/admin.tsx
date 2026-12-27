@@ -35,7 +35,7 @@ export default function AdminDashboard() {
       if (active) setActivity(days);
     }).catch(() => { if (active) setActivity([]); });
     return () => { active=false; };
-  },[user?.role]));
+  },[user?.role, user?.userId]));
   const max = Math.max(1, ...(activity ?? []).flatMap(day => [day.alerts, day.reports]));
   const examples = activity?.reduce((sum, day) => sum + day.generated, 0);
   if (user?.role !== "ADMIN") return null;
@@ -59,7 +59,7 @@ export default function AdminDashboard() {
     <View style={{flexDirection:desktop?"row":"column",gap:16}}>
       <Panel style={desktop && {flex:1}}>
         <Text copy style={styles.heading}>Accounts and access</Text>
-        <Text style={styles.body}>{stats?.accounts ?? "…"} enabled accounts</Text>
+        <Text copy style={styles.body}>{stats?.accounts ?? "…"} enabled accounts</Text>
         <Action title="Account directory" primary icon="search" onPress={() => router.push("/directory")} />
         <Text copy style={styles.body}>{stats?.responders != null ? stats.responders+" responders with access" : "Responder access"}</Text>
         <Action title="Manage responders" icon="groups" onPress={() => router.push({pathname:"/responder-access",params:{view:"active"}})} />
@@ -87,7 +87,7 @@ export default function AdminDashboard() {
         {activity?.length === 0 && <Text copy style={styles.body}>Activity unavailable. Refresh counts to try again.</Text>}
       </Panel>
     </View>
-    <EvidenceQueue />
+    <EvidenceQueue key={user.userId} />
     {stats?.documentSamples && <DocumentTests />}
   </SafetyScreen>;
 }
@@ -126,27 +126,39 @@ type EvidenceCase = CaseInfo & { victimName?: string; status?: string; id: strin
 
 function EvidenceQueue() {
   const [rows, setRows] = useState<EvidenceCase[]>();
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState<number>();
+  const [hasMore, setHasMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  async function open(index: number) {
-    if (busy) return;
-    setBusy(true);
+  const refresh = useRefreshOnFocus(useCallback(() => {
+    let active = true;
     setError(false);
-    try {
-      setRows(await api.request<EvidenceCase[]>(`/admin/evidence?page=${index}`));
-      setPage(index);
-    } catch { setError(true); }
-    finally { setBusy(false); }
-  }
+    setHasMore(false);
+    setBusy(page !== undefined);
+    if (page !== undefined) {
+      void api.request<{ items: EvidenceCase[]; hasMore: boolean }>(`/admin/evidence?page=${page}&paged=true`)
+        .then(result => {
+          if (!active) return;
+          if (page > 0 && !result.items.length) setPage(page - 1);
+          setRows(result.items);
+          setHasMore(result.hasMore);
+        })
+        .catch(() => { if (active) setError(true); })
+        .finally(() => { if (active) setBusy(false); });
+    }
+    return () => { active = false; setRows(undefined); };
+  }, [page]));
   return <Panel>
     <View style={styles.pageTitle}>
       <Text copy style={styles.heading}>Case evidence</Text>
-      <Action title={rows ? "Close" : "Review files"} icon="folder" loading={busy} disabled={busy}
-        onPress={() => rows ? setRows(undefined) : void open(0)} />
+      <Action title={page !== undefined ? "Close" : "Review files"} icon="folder" loading={busy} disabled={busy}
+        onPress={() => setPage(page === undefined ? 0 : undefined)} />
     </View>
-    {error && <Text copy style={styles.error}>Could not load case evidence.</Text>}
-    {rows?.length === 0 && <Text copy style={styles.body}>No more files.</Text>}
+    {error && <View style={styles.row}>
+      <Text copy style={styles.error}>Could not load case evidence.</Text>
+      <Action title="Retry" icon="refresh" onPress={refresh} />
+    </View>}
+    {rows?.length === 0 && <Text copy style={styles.body}>No case evidence yet.</Text>}
     {rows?.map(item => <View key={item.kind + item.id} style={styles.pageTitle}>
       <View style={{ flex: 1, minWidth: 190, gap: 6 }}>
         <CaseSummary item={item} name={item.victimName} status={item.kind} />
@@ -161,9 +173,10 @@ function EvidenceQueue() {
         ? { pathname: "/sos-evidence", params: { id: item.id, access: "admin" } }
         : { pathname: "/reports/details", params: { id: item.id } })} />
     </View>)}
-    {rows && <View style={styles.row}>
-      {page > 0 && <Action title="Previous" disabled={busy} onPress={() => void open(page - 1)} />}
-      {rows.length === 12 && <Action title="Next" disabled={busy} onPress={() => void open(page + 1)} />}
+    {rows && page !== undefined && (page > 0 || hasMore) && <View style={styles.row}>
+      <Action title="Previous" disabled={busy || !page} onPress={() => setPage(page - 1)} />
+      <Text copy style={styles.body}>Page {page + 1}</Text>
+      <Action title="Next" disabled={busy || !hasMore} onPress={() => setPage(page + 1)} />
     </View>}
   </Panel>;
 }

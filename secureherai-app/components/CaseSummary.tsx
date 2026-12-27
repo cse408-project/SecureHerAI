@@ -23,10 +23,23 @@ const label = (value?: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+export function ProfilePhoto({ photo, name, size = 52 }: { photo: string; name: string; size?: number }) {
+  const [preview, setPreview] = useState(false);
+  const { t } = useDisplay();
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={t("View photo") + " · " + name} onPress={() => setPreview(true)}>
+      <MediaImage source={{ uri: photo }} style={{ width: size, height: size, borderRadius: 14 }} />
+    </Pressable>
+    {preview && <Dialog visible title={name} onClose={() => setPreview(false)}>
+      <MediaImage source={{ uri: photo }} resizeMode="contain" style={{ width: "100%", height: 300 }} />
+      <Action title="Close" onPress={() => setPreview(false)} />
+    </Dialog>}
+  </>;
+}
+
 export default function CaseSummary({ item, name, photo, status, ageBand }: {
   item: CaseInfo; name?: string; photo?: string; status: string; ageBand?: string;
 }) {
-  const [preview, setPreview] = useState(false);
   const { t, bn } = useDisplay();
   const deviceTime = item.alertMessage?.match(/^Device (?:voice|motion) trigger at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)$/)?.[1];
   const time = new Date(deviceTime ?? item.triggeredAt ?? "");
@@ -39,15 +52,7 @@ export default function CaseSummary({ item, name, photo, status, ageBand }: {
   const priority = ({ HIGH: "High priority", MEDIUM: "Medium priority", LOW: "Low priority", CRITICAL: "Critical priority" } as Record<string,string>)[item.severity?.toUpperCase() ?? ""];
   const facts = [item.generated && "Generated", method, item.incidentType?.toLowerCase() !== "emergency" && label(item.incidentType), priority];
   return <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, flexShrink: 1 }}>
-    {photo && name ? <>
-      <Pressable accessibilityRole="button" accessibilityLabel={t("View photo") + " · " + name} onPress={() => setPreview(true)}>
-        <MediaImage source={{ uri: photo }} style={{ width: 52, height: 52, borderRadius: 14 }} />
-      </Pressable>
-      {preview && <Dialog visible title={name} onClose={() => setPreview(false)}>
-        <MediaImage source={{ uri: photo }} resizeMode="contain" style={{ width: "100%", height: 300 }} />
-        <Action title="Close" onPress={() => setPreview(false)} />
-      </Dialog>}
-    </> : null}
+    {photo && name ? <ProfilePhoto photo={photo} name={name} /> : null}
     <View style={{ flexShrink: 1, gap: 5 }}>
       <Text style={styles.heading}>{name?.trim() || t(status)}</Text>
       <View style={styles.row}>

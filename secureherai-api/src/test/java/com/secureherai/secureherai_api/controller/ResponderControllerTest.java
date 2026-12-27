@@ -77,4 +77,18 @@ class ResponderControllerTest {
         assertEquals(AlertStatus.PENDING, invitation.getStatus());
         verify(alertResponders, never()).save(any());
     }
+    @Test
+    void forwardingCannotReopenADeclinedInvitation() {
+        var account = new User();
+        account.setRole(User.Role.RESPONDER);
+        var responder = new Responder(account, Responder.ResponderType.OTHER, "TEST-03");
+        when(responders.findByUserIdIn(List.of(recipient))).thenReturn(List.of(responder));
+        var declined = new AlertResponder(alertId, recipient, AlertStatus.REJECTED);
+        when(alertResponders.findByAlertIdAndResponderId(alertId, recipient)).thenReturn(Optional.of(declined));
+        var request = new ResponderController.ForwardInvitation(alertId, List.of(recipient), null);
+        var error = assertThrows(ResponseStatusException.class, () -> controller.forwardAlert(sender::toString, request));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(AlertStatus.REJECTED, declined.getStatus());
+        verify(alertResponders, never()).save(any());
+    }
 }

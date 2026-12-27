@@ -143,7 +143,8 @@ public class NotificationService {
     private void sendNearbyResponderNotifications(Alert alert, Set<UUID> excluded) {
         // Get all active responders
         List<Responder> activeResponders = responderRepository.findByStatusAndIsActiveTrue(Responder.Status.AVAILABLE).stream()
-                .filter(responder -> !excluded.contains(responder.getUserId()) && responder.getUser().isEnabled()
+                .filter(responder -> !responder.getUserId().equals(alert.getUserId()) && !excluded.contains(responder.getUserId())
+                        && responder.getUser().isEnabled()
                         && responder.getUser().getRole() == User.Role.RESPONDER)
                 .toList();
 
@@ -167,31 +168,12 @@ public class NotificationService {
         sendEmergencyBatch(alert, sortedResponders, 1);
     }
 
-    /**
-     * Send emergency response accepted notification
-     */
     @Transactional
-    public void sendEmergencyAcceptedNotification(UUID alertUserId, UUID responderId, String responderName) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("responderId", responderId);
-        payload.put("responderName", responderName);
-        payload.put("acceptedAt", LocalDateTime.now());
-
-        String title = "✅ Emergency Response Accepted";
-        String message = String.format("Your emergency alert has been accepted by %s. Help is on the way!",
-                responderName);
-
-        NotificationCreateDto notificationDto = new NotificationCreateDto(
-                alertUserId,
-                Notification.NotificationType.EMERGENCY_ACCEPTED,
-                Notification.NotificationChannel.IN_APP,
-                title,
-                message,
-                payload,
-                8 // High priority
-        );
-
-        createNotification(notificationDto);
+    public void inviteForwardedResponder(Alert alert, UUID recipient) {
+        createNotificationWithTTL(recipient, Notification.NotificationType.EMERGENCY_NEARBY,
+                Notification.NotificationChannel.IN_APP, "SOS invitation",
+                "A responder forwarded an SOS to you. Open Alerts to review it.",
+                createAlertPayload(alert), 15, alert.getId(), 1);
     }
 
     /**
@@ -277,110 +259,11 @@ public class NotificationService {
      * notifications)
      */
     public Map<String, Object> getAllNotificationsForAlert(UUID alertId, UUID requestingUserId) {
-        try {
-            log.info("Getting all notifications for alert: {} requested by user: {}", alertId, requestingUserId);
-
-            // Get in-app notifications from database
-            List<Notification> allInAppNotifications = notificationRepository.findByAlertIdAndType(
-                    alertId, Notification.NotificationType.EMERGENCY_NEARBY);
-
-            // Convert to response DTOs
-            List<NotificationResponseDto> inAppNotificationDtos = allInAppNotifications.stream()
-                    .map(NotificationResponseDto::fromEntity)
-                    .sorted(Comparator.comparing(NotificationResponseDto::getCreatedAt))
-                    .collect(Collectors.toList());
-
-            // Get trusted contacts that would have been notified
-            // We need to find the user who triggered the alert from the first notification
-            UUID alertUserId = null;
-            if (!allInAppNotifications.isEmpty()) {
-                // Get alert user ID from the alert payload or find the user who created the
-                // alert
-                Map<String, Object> payload = allInAppNotifications.get(0).getPayload();
-                if (payload != null && payload.containsKey("alertUserId")) {
-                    alertUserId = UUID.fromString(payload.get("alertUserId").toString());
-                } else {
-                    // Try to find the alert and get the user who created it
-                    // For now, we'll use the requesting user as a fallback
-                    alertUserId = requestingUserId;
-                }
-            } else {
-                alertUserId = requestingUserId;
-            }
-
-            List<TrustedContact> trustedContacts = trustedContactRepository.findByUserId(alertUserId);
-
-            // Create email notification information
-            List<Map<String, Object>> emailNotifications = new ArrayList<>();
-            for (TrustedContact contact : trustedContacts) {
-                Map<String, Object> emailNotification = new HashMap<>();
-                emailNotification.put("contactId", contact.getId());
-                emailNotification.put("contactName", contact.getName());
-                emailNotification.put("contactPhone", contact.getPhone());
-                emailNotification.put("contactEmail", contact.getEmail());
-                emailNotification.put("relationship", contact.getRelationship());
-                emailNotification.put("type", "EMERGENCY_TRUSTED_CONTACT");
-                emailNotification.put("channel", contact.getEmail() != null ? "EMAIL" : "PHONE_ONLY");
-                emailNotification.put("status", contact.getEmail() != null ? "EMAIL_SENT" : "NO_EMAIL_ADDRESS");
-                emailNotification.put("title", "🚨 Emergency Alert - Immediate Attention Required");
-                emailNotification.put("message", String.format(
-                        "Emergency alert from %s. Please contact them immediately at %s or go to their location.",
-                        contact.getName(), contact.getPhone()));
-
-                // Add timing information if available from logs
-                emailNotification.put("sentAt",
-                        inAppNotificationDtos.isEmpty() ? null : inAppNotificationDtos.getFirst().getCreatedAt());
-
-                emailNotifications.add(emailNotification);
-            }
-
-            // Create summary statistics
-            Map<String, Object> summary = new HashMap<>();
-            summary.put("alertId", alertId);
-            summary.put("totalNotifications", inAppNotificationDtos.size() + emailNotifications.size());
-            summary.put("inAppNotifications", inAppNotificationDtos.size());
-            summary.put("emailNotifications", emailNotifications.size());
-            summary.put("trustedContacts", trustedContacts.size());
-            summary.put("respondersNotified", inAppNotificationDtos.size());
-            summary.put("emailsSent", emailNotifications.stream()
-                    .mapToInt(email -> "EMAIL_SENT".equals(email.get("status")) ? 1 : 0).sum());
-
-            // Count by status
-            Map<String, Long> statusCounts = allInAppNotifications.stream()
-                    .collect(Collectors.groupingBy(
-                            n -> n.getStatus().toString(),
-                            Collectors.counting()));
-            summary.put("statusCounts", statusCounts);
-
-            // Count by batch if available
-            Map<Integer, Long> batchCounts = allInAppNotifications.stream()
-                    .filter(n -> n.getBatchNumber() != null)
-                    .collect(Collectors.groupingBy(
-                            Notification::getBatchNumber,
-                            Collectors.counting()));
-            summary.put("batchCounts", batchCounts);
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "All notifications for alert retrieved successfully");
-            response.put("alertId", alertId);
-            response.put("summary", summary);
-            response.put("inAppNotifications", inAppNotificationDtos);
-            response.put("emailNotifications", emailNotifications);
-
-            log.info("Retrieved {} in-app notifications and {} email notifications for alert: {}",
-                    inAppNotificationDtos.size(), emailNotifications.size(), alertId);
-
-            return response;
-
-        } catch (Exception e) {
-            log.error("Error getting notifications for alert: {}", alertId, e);
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "Failed to get notifications for alert: " + e.getMessage());
-            errorResponse.put("alertId", alertId);
-            return errorResponse;
-        }
+        if (alertRepository.findById(alertId).filter(a -> a.getUserId().equals(requestingUserId)).isEmpty())
+            return Map.of("success", false, "message", "Alert unavailable.");
+        var notices = notificationRepository.findByAlertIdAndType(alertId, Notification.NotificationType.EMERGENCY_NEARBY);
+        return Map.of("success", true, "alertId", alertId, "delivery", delivery.status(alertId),
+                "summary", Map.of("respondersNotified", notices.stream().map(Notification::getUserId).distinct().count()));
     }
 
     /**
@@ -496,36 +379,6 @@ public class NotificationService {
     }
 
     /**
-     * Handle responder acceptance (stops TTL for this alert)
-     */
-    @Transactional
-    public void handleResponderAcceptance(UUID alertId, UUID responderId) {
-        // Create AlertResponder record to track the acceptance
-        AlertResponder alertResponder = new AlertResponder();
-        alertResponder.setAlertId(alertId);
-        alertResponder.setResponderId(responderId);
-        alertResponder.setStatus(AlertStatus.ACCEPTED);
-        alertResponderRepository.save(alertResponder);
-
-        // Mark all pending notifications for this alert as no longer needed
-        List<Notification> pendingNotifications = notificationRepository.findByAlertIdAndTypeAndStatus(
-                alertId,
-                Notification.NotificationType.EMERGENCY_NEARBY,
-                Notification.NotificationStatus.PENDING);
-
-        pendingNotifications.forEach(notification -> {
-            if (!notification.getUserId().equals(responderId)) {
-                notification.setStatus(Notification.NotificationStatus.READ); // Cancel other invitations
-                notificationRepository.save(notification);
-            }
-        });
-
-        log.info(
-                "Responder {} accepted alert {}, created AlertResponder record, cancelled {} other pending invitations",
-                responderId, alertId, pendingNotifications.size() - 1);
-    }
-
-    /**
      * Send notification asynchronously
      */
     private void sendNotificationAsync(Notification notification) {
@@ -604,22 +457,25 @@ public class NotificationService {
         return distance;
     }
 
+    static double dispatchDistance(Alert alert, Responder responder, LocalDateTime now) {
+        var person = responder.getUser();
+        if (InvitationPreview.hasRecentLocation(person, now))
+            return calculateDistance(alert.getLatitude(), alert.getLongitude(),
+                    person.getCurrentLatitude(), person.getCurrentLongitude());
+        if (!InvitationPreview.hasWorkLocation(responder)) return Double.MAX_VALUE;
+        return calculateDistance(alert.getLatitude(), alert.getLongitude(),
+                BigDecimal.valueOf(responder.getWorkLatitude()), BigDecimal.valueOf(responder.getWorkLongitude()));
+    }
+
     private List<ResponderWithDistance> selectResponders(Alert alert, List<Responder> available, int limit) {
+        if (alert.getLatitude() == null || alert.getLongitude() == null)
+            return available.stream().limit(limit).map(r -> new ResponderWithDistance(r, Double.MAX_VALUE)).toList();
         var now = LocalDateTime.now();
-        var fresh = available.stream().filter(responder -> {
-            User person = responder.getUser();
-            return person != null && person.getLastLocationUpdate() != null
-                    && person.getLastLocationUpdate().isAfter(now.minusMinutes(15));
-        }).map(responder -> new ResponderWithDistance(responder,
-                calculateDistance(alert.getLatitude(), alert.getLongitude(), responder.getUser().getCurrentLatitude(),
-                        responder.getUser().getCurrentLongitude())))
+        return available.stream()
+                .map(r -> new ResponderWithDistance(r, dispatchDistance(alert, r, now)))
                 .filter(candidate -> candidate.getDistance() <= 15)
                 .sorted(Comparator.comparingDouble(ResponderWithDistance::getDistance))
                 .limit(limit).toList();
-        if (!fresh.isEmpty()) return fresh;
-        return available.stream().filter(responder -> responder.getUser() != null
-                && (alert.getLatitude() == null || responder.getUser().getLastLocationUpdate() == null))
-                .limit(limit).map(responder -> new ResponderWithDistance(responder, Double.MAX_VALUE)).toList();
     }
 
     /**
@@ -692,42 +548,20 @@ public class NotificationService {
         String message;
         Notification.NotificationType notificationType;
 
-        switch (newStatus.toUpperCase()) {
-            case "ACCEPTED":
-                title = "✅ Help is on the way!";
-                message = String.format("%s has accepted your emergency alert and is coming to help.", responderName);
+        notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
+        switch (newStatus) {
+            case "ACCEPTED" -> {
+                title = "Responder accepted";
+                message = responderName + " accepted your SOS.";
                 notificationType = Notification.NotificationType.EMERGENCY_ACCEPTED;
-                break;
-            case "EN_ROUTE":
-                title = "🚗 Responder en route";
-                message = String.format("%s is on their way to your location.", responderName);
-                notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
-                break;
-            case "ARRIVED":
-                title = "📍 Responder arrived";
-                message = String.format("%s has arrived at your location.", responderName);
-                notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
-                break;
-            case "RESOLVED":
-                title = "✨ Alert resolved";
-                message = String.format("Your emergency alert has been resolved by %s. Stay safe!", responderName);
-                notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
-                break;
-            case "CANCELED":
-                title = "🔴 Response canceled";
-                message = String.format("%s has canceled their response. We are finding another responder.",
-                        responderName);
-                notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
-                break;
-            case "FORWARDED":
-                title = "➡️ Alert forwarded";
-                message = String.format("%s has forwarded your alert to additional responders.", responderName);
-                notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
-                break;
-            default:
-                title = "🔔 Alert update";
-                message = String.format("Your emergency alert status has been updated to: %s", newStatus);
-                notificationType = Notification.NotificationType.SYSTEM_NOTIFICATION;
+            }
+            case "EN_ROUTE" -> { title = "Responder en route"; message = responderName + " is on the way."; }
+            case "ARRIVED" -> { title = "Responder arrived"; message = responderName + " reported arrival."; }
+            case "RESOLVED" -> { title = "SOS resolved"; message = responderName + " marked your SOS resolved."; }
+            case "CANCELED" -> { title = "Response withdrawn"; message = responderName + " withdrew. Your SOS is still waiting for a responder."; }
+            case "WITHDRAWN" -> { title = "Response withdrawn"; message = responderName + " withdrew. Another responder is still assigned."; }
+            case "RESPONSE_COMPLETE" -> { title = "Response complete"; message = responderName + " finished their response. Your SOS remains active."; }
+            default -> throw new IllegalArgumentException("Unsupported response status");
         }
 
         // Create payload
@@ -742,7 +576,7 @@ public class NotificationService {
         NotificationCreateDto notificationDto = new NotificationCreateDto(
                 userId,
                 notificationType,
-                Notification.NotificationChannel.BOTH, // Send via push and in-app
+                Notification.NotificationChannel.IN_APP,
                 title,
                 message,
                 payload,
@@ -772,7 +606,8 @@ public class NotificationService {
         List<Responder> activeResponders = responderRepository.findByStatusAndIsActiveTrue(Responder.Status.AVAILABLE)
                 .stream()
                 .filter(r -> !excludeIds.contains(r.getUserId()))
-                .filter(r -> r.getUser() != null)
+                .filter(r -> !r.getUserId().equals(alert.getUserId()) && r.getUser() != null
+                        && r.getUser().isEnabled() && r.getUser().getRole() == User.Role.RESPONDER)
                 .toList();
 
         if (activeResponders.isEmpty()) {

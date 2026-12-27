@@ -24,6 +24,11 @@ public class SosEvidenceController {
         return evidence.list(id, UUID.fromString(principal.getName()));
     }
 
+    @GetMapping("/workspace")
+    public SosEvidenceService.Workspace workspace(@PathVariable UUID id, Principal principal) {
+        return evidence.workspace(id, UUID.fromString(principal.getName()));
+    }
+
     @PostMapping
     public SosEvidenceService.Attachment attach(@PathVariable UUID id, Principal principal, @Valid @RequestBody EvidenceInput input) {
         return evidence.attach(id, UUID.fromString(principal.getName()), input.reference());

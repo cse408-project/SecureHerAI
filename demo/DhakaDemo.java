@@ -1,5 +1,6 @@
 import com.secureherai.secureherai_api.SecureHerAiApiApplication;
-import com.secureherai.secureherai_api.controller.ResponderController;
+import com.secureherai.secureherai_api.service.SOSService;
+import com.secureherai.secureherai_api.enums.AlertStatus;
 import com.secureherai.secureherai_api.repository.UserRepository;
 import com.secureherai.secureherai_api.service.*;
 import org.springframework.boot.SpringApplication;
@@ -33,7 +34,7 @@ public class DhakaDemo {
     private final JwtService tokens;
     private final UserRepository people;
     private final EmergencyIdentity identity;
-    private final ResponderController responders;
+    private final SOSService responders;
     private final NotificationService inbox;
     private volatile boolean ready;
     private final Set<UUID> auto = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -55,7 +56,7 @@ public class DhakaDemo {
         });
     }
 
-    DhakaDemo(JdbcTemplate db, JwtService tokens, UserRepository people, ResponderController responders,
+    DhakaDemo(JdbcTemplate db, JwtService tokens, UserRepository people, SOSService responders,
               NotificationService inbox, EmergencyIdentity identity) {
         this.identity=identity;
         this.db=db;
@@ -173,13 +174,14 @@ public class DhakaDemo {
             var job=jobs.getFirst();
             UUID alert=(UUID)job.get("alert_id");
             if (steps.getOrDefault(alert,LocalDateTime.MIN).isAfter(now)) continue;
-            String auth="Bearer "+tokens.generateToken(people.findById((UUID)job.get("responder_id")).orElseThrow());
-            String state=(String)job.get("status");
-            if (state.equals("PENDING")) responders.acceptAlert(Map.of("alertId",alert.toString()),auth);
-            else {
-                String next=switch(state){case "ACCEPTED"->"EN_ROUTE";case "EN_ROUTE"->"ARRIVED";default->"RESOLVED";};
-                responders.updateAlertResponderStatus(Map.of("alertId",alert.toString(),"status",next),auth);
-            }
+            var staff = people.findById((UUID)job.get("responder_id")).orElseThrow();
+            var next = switch ((String) job.get("status")) {
+                case "PENDING" -> AlertStatus.ACCEPTED;
+                case "ACCEPTED" -> AlertStatus.EN_ROUTE;
+                case "EN_ROUTE" -> AlertStatus.ARRIVED;
+                default -> AlertStatus.RESOLVED;
+            };
+            responders.respond(alert, staff.getId(), staff.getAccessVersion(), next, null, null);
             steps.put(alert,now.plusSeconds(10));
         }
     }

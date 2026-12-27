@@ -52,7 +52,7 @@ public class MapController {
             }
         }
     }
-    public record Directions(Point origin, Point destination, String mode, boolean compare) {
+    public record Directions(Point origin, Point destination, String mode, Boolean compare) {
         public Directions(Point origin, Point destination, String mode) { this(origin,destination,mode,false); }
     }
     public record Route(List<List<Double>> coordinates, double kilometers, int seconds, List<Route> alternatives) {}
@@ -129,11 +129,11 @@ public class MapController {
         payload.putArray("locations").addPOJO(toValhalla(input.origin())).addPOJO(toValhalla(input.destination()));
         payload.put("costing", costing);
         payload.put("shape_format", "polyline6");
-        if (input.compare()) payload.put("alternates", 2);
+        if (Boolean.TRUE.equals(input.compare())) payload.put("alternates", 2);
         var result = call(new Request.Builder().url(provider + "/route")
                 .post(okhttp3.RequestBody.create(payload.toString(), MediaType.get("application/json"))).build());
         var alternatives = new ArrayList<Route>();
-        if (input.compare()) {
+        if (Boolean.TRUE.equals(input.compare())) {
             for (var alternate : result.path("alternates")) {
                 if (alternatives.size() == 2) break;
                 try {

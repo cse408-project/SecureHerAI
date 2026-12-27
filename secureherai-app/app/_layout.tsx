@@ -26,14 +26,16 @@ function Routes() {
         <Stack.Protected guard={user?.role === "ADMIN"}>
           <Stack.Screen name="admin" />
           <Stack.Screen name="directory" />
+          <Stack.Screen name="verification" />
         </Stack.Protected>
         <Stack.Screen name="reports" />
         <Stack.Screen name="places" />
         <Stack.Screen name="navigation" />
         <Stack.Screen name="responder-access" />
         <Stack.Screen name="sos-evidence" />
-        <Stack.Screen name="emergency-profile" />
-        <Stack.Screen name="verification" />
+        <Stack.Protected guard={user?.role === "RESPONDER"}>
+          <Stack.Screen name="emergency-profile" />
+        </Stack.Protected>
         <Stack.Screen name="archive" />
       </Stack.Protected>
       <Stack.Protected guard={!user}>

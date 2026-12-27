@@ -6,6 +6,7 @@ import { AppState, Image } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Action, PageTitle, Panel, SafetyScreen, SafetySwitch, styles } from "../components/SafetyUI";
 import { FieldResults, VerificationBadges, type Fields } from "../components/Verification";
+import { useAlert } from "../context/AlertContext";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 
@@ -16,13 +17,15 @@ export default function VerificationScreen() {
   const { user } = useAuth();
   const { review } = useLocalSearchParams<{ review?: string }>();
   if (review !== "1" || user?.role !== "ADMIN") return <Redirect href="/(tabs)/settings" />;
-  return <ReviewQueue />;
+  return <ReviewQueue key={user.userId} />;
 }
 
 function ReviewQueue() {
+  const { showConfirmAlert } = useAlert();
   const [queue, setQueue] = useState<Applicant[]>([]);
   const [approved, setApproved] = useState(false);
-  const visible = queue.filter(item => (item.status === "APPROVED") === approved);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [check, setCheck] = useState<Check>();
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,8 +43,13 @@ function ReviewQueue() {
     const current = generation.current;
     setError("");
     setBusy(true);
-    const request = api.request<Applicant[]>("/admin/identities").then(rows => {
-      if (current === generation.current) setQueue(rows);
+    setHasMore(false);
+    const request = api.request<{ items: Applicant[]; hasMore: boolean }>(
+      `/admin/identities?approved=${approved}&page=${page}`).then(result => {
+      if (current !== generation.current) return;
+      if (page && !result.items.length) setPage(page - 1);
+      setHasMore(result.hasMore);
+      setQueue(result.items);
     });
     void request.catch(() => {
       if (current === generation.current) setError("Unable to load verification status.");
@@ -51,7 +59,7 @@ function ReviewQueue() {
       else clear();
     });
     return () => { sub.remove(); clear(); };
-  }, []));
+  }, [approved, page]));
 
   async function run(task: () => Promise<void>, reloadAfter = true) {
     if (busy) return;
@@ -90,9 +98,10 @@ function ReviewQueue() {
     <PageTitle title="Review identities" description="Check the saved details against the card before approval."
       action={<Action title="Admin dashboard" icon="arrow-back" onPress={() => router.dismissTo("/admin")} />} />
     <View style={styles.row}>
-      <Action title="Pending NID checks" selected={!approved} disabled={busy} onPress={() => setApproved(false)} />
+      <Action title="Pending NID checks" selected={!approved} disabled={busy} onPress={() => { setApproved(false); setPage(0); }} />
       <Action title="Verified identities" selected={approved} disabled={busy} onPress={() => {
         setApproved(true);
+        setPage(0);
         setCheck(undefined);
         setConfirmed(false);
       }} />
@@ -100,14 +109,15 @@ function ReviewQueue() {
     </View>
     {!!(error) && <Text copy style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
     {busy && <Text copy style={styles.body} accessibilityLiveRegion="polite">Processing request...</Text>}
-    {!visible.length && !busy && !error && <Text copy style={styles.body}>{approved ? "No verified identities yet." : "No identities to review."}</Text>}
-    {visible.map(item => <Panel key={item.version} style={{ maxWidth: 820 }}>
+    {!queue.length && !busy && !error && <Text copy style={styles.body}>{approved ? "No verified identities yet." : "No identities to review."}</Text>}
+    {queue.map(item => <Panel key={item.version} style={{ maxWidth: 820 }}>
       <Text style={styles.heading}>{item.fullName}</Text>
       {item.generated && <GeneratedFlag />}
         <Text style={styles.body}>{item.email}</Text>
       {item.status === "APPROVED" ? <>
         <VerificationBadges identityVerified />
-        <View style={styles.row}><Action title="Revoke verification" disabled={busy} onPress={() => decide(item.version, "REVOKED")} /></View>
+        <View style={styles.row}><Action title="Revoke verification" disabled={busy} onPress={() => showConfirmAlert("Revoke identity verification?",
+          item.fullName, () => decide(item.version, "REVOKED"), undefined, "error")} /></View>
       </> : check?.version === item.version ? <>
         <Image accessibilityLabel="Submitted NID" source={{ uri: check.image }} resizeMode="contain" style={{ width: "100%", height: 360 }} />
         <Text copy style={styles.label}>Saved birth date · {check.birth}</Text>
@@ -119,10 +129,16 @@ function ReviewQueue() {
         </View>
         <View style={styles.row}>
           <Action title="Approve identity" primary disabled={busy || !confirmed} onPress={() => decide(item.version, "APPROVED")} />
-          <Action title="Decline" disabled={busy} onPress={() => decide(item.version, "DECLINED")} />
+          <Action title="Decline" disabled={busy} onPress={() => showConfirmAlert("Decline identity verification?",
+            item.fullName, () => decide(item.version, "DECLINED"), undefined, "error")} />
           <Action title="Close" disabled={busy} onPress={() => setCheck(undefined)} />
         </View>
       </> : <View style={styles.row}><Action title="Review NID" disabled={busy} onPress={() => inspect(item.version)} /></View>}
     </Panel>)}
+    {(page > 0 || hasMore) && <View style={styles.row}>
+      <Action title="Previous" disabled={busy || !page} onPress={() => setPage(page - 1)} />
+      <Text copy style={styles.body}>Page {page + 1}</Text>
+      <Action title="Next" disabled={busy || !hasMore} onPress={() => setPage(page + 1)} />
+    </View>}
   </SafetyScreen>;
 }

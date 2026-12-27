@@ -23,7 +23,13 @@ public class SosEvidenceService {
     private final AlertResponderRepository responders;
     private final StoredMediaService media;
 
+    public record Workspace(List<Attachment> files, boolean owner, boolean canEdit) {}
+
     public List<Attachment> list(UUID alertId, UUID user) {
+        return workspace(alertId, user).files();
+    }
+
+    public Workspace workspace(UUID alertId, UUID user) {
         var alert = alerts.findById(alertId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         boolean owner = alert.getUserId().equals(user);
         String role = db.queryForObject("select role from users where id=? and is_enabled", String.class, user);
@@ -34,7 +40,7 @@ public class SosEvidenceService {
                     default -> false;
                 }).orElse(false);
         if (!owner && !staff && !assigned) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return db.query("""
+        var files = db.query("""
                 select m.id, m.extension, e.shared_with_responders, e.public_allowed, e.voice_trigger,
                     exists(select 1 from incident_reports r where r.alert_id=e.alert_id and r.user_id=?
                         and r.visibility='public'), m.content_type, null::uuid, m.owner=?, e.created_at
@@ -54,6 +60,7 @@ public class SosEvidenceService {
                             row.getBoolean(4), row.getBoolean(5), row.getBoolean(6), row.getString(7),
                             row.getObject(8, UUID.class), row.getBoolean(9));
                 }, alert.getUserId(), user, alertId, owner || staff, user, alertId, alert.getUserId());
+        return new Workspace(files, owner, owner || assigned);
     }
 
     @Transactional

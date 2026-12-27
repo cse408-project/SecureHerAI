@@ -39,7 +39,7 @@ public class ResponderApplicationService {
                               String address, Double workLatitude, Double workLongitude, String status, OffsetDateTime submittedAt, String reviewNote) {}
     public record ReviewItem(String fullName, String email, Application application, UUID documentVersion, boolean generated, boolean matched) {}
     public record ActiveResponder(UUID userId, String fullName, Responder.ResponderType responderType,
-                                  String badgeNumber, String branchName, int accessVersion, boolean generated) {}
+                                  String badgeNumber, String branchName, int accessVersion, boolean generated, String status, String address) {}
     public record Revocation(@NotNull @PositiveOrZero Integer accessVersion, @NotBlank @Size(max = 300) String reason) {}
 
     private static final RowMapper<Application> APPLICATION = (row, index) -> new Application(row.getObject("user_id", UUID.class),
@@ -165,15 +165,31 @@ public class ResponderApplicationService {
                 row.getBoolean("matched")), applicant, applicant, Math.max(0L, page) * 50);
     }
 
+    public record StaffPage(List<ActiveResponder> responders, boolean hasMore) {}
+
+    public StaffPage active(int page, String query) {
+        if (page < 0 || page > 10000 || query.length() > 120)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid responder search.");
+        var results = staff(query.strip(), 13, page * 12);
+        return new StaffPage(results.subList(0, Math.min(12, results.size())), results.size() > 12);
+    }
+
     public List<ActiveResponder> active() {
+        return staff("", null, 0);
+    }
+
+    private List<ActiveResponder> staff(String query, Integer limit, int offset) {
         return db.query("""
-                select u.id, u.full_name, r.responder_type, r.badge_number, r.branch_name, u.access_version, u.generated
+                select u.id, u.full_name, r.responder_type, r.badge_number, r.branch_name, u.access_version, u.generated,
+                       r.status, r.address
                 from responders r join users u on u.id = r.user_id
-                where u.role = 'RESPONDER'
-                order by u.generated, u.full_name, u.id
+                where u.role = 'RESPONDER' and u.is_enabled and r.is_active
+                  and strpos(lower(concat_ws(' ',u.full_name,r.branch_name,r.badge_number,r.responder_type,r.address)),lower(?))>0
+                order by u.generated, u.full_name, u.id limit ? offset ?
                 """, (row, index) -> new ActiveResponder(row.getObject("id", UUID.class), row.getString("full_name"),
                 Responder.ResponderType.valueOf(row.getString("responder_type")), row.getString("badge_number"),
-                row.getString("branch_name"), row.getInt("access_version"), row.getBoolean("generated")));
+                row.getString("branch_name"), row.getInt("access_version"), row.getBoolean("generated"),
+                row.getString("status"), row.getString("address")), query, limit, offset);
     }
 
     @Transactional

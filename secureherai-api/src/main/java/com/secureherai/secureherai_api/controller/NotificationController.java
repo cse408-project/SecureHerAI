@@ -30,6 +30,7 @@ public class NotificationController {
     
     private final NotificationService notificationService;
     private final JwtService jwtService;
+    private final com.secureherai.secureherai_api.service.SOSService sosService;
     private final com.secureherai.secureherai_api.service.NearbyNoticeService nearby;
     
     /**
@@ -249,56 +250,15 @@ public class NotificationController {
      * POST /api/notifications/accept-emergency
      */
     @PostMapping("/accept-emergency")
-    public ResponseEntity<Map<String, Object>> acceptEmergencyResponse(
-            @RequestBody @Valid AcceptEmergencyDto request,
-            @RequestHeader("Authorization") String authHeader) {
-        
-        try {
-            // Extract token and validate
-            String token = authHeader.replace("Bearer ", "");
-            if (!jwtService.isTokenValid(token)) {
-                Map<String, Object> errorResponse = Map.of(
-                    "success", false,
-                    "message", "Authentication token is invalid or expired"
-                );
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
-            }
-            
-            UUID userId = jwtService.extractUserId(token);
-            
-            // Handle the acceptance
-            notificationService.handleResponderAcceptance(request.getAlertId(), userId);
-            
-            // Send confirmation notification to the person who triggered SOS
-            notificationService.sendEmergencyAcceptedNotification(
-                request.getAlertUserId(), 
-                userId, 
-                request.getResponderName()
-            );
-            
-            Map<String, Object> response = Map.of(
-                "success", true,
-                "message", "Emergency response accepted successfully",
-                "alertId", request.getAlertId()
-            );
-            
-            return ResponseEntity.ok(response);
-            
-        } catch (Exception e) {
-            log.error("Error accepting emergency response", e);
-            Map<String, Object> errorResponse = Map.of(
-                "success", false,
-                "message", "Failed to accept emergency response: " + e.getMessage()
-            );
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
-        }
+    public Map<String,Object> acceptEmergencyResponse(@RequestBody @Valid AcceptEmergencyDto request,
+            java.security.Principal principal) {
+        int version = principal instanceof org.springframework.security.core.Authentication auth
+                && auth.getDetails() instanceof Integer number ? number : 0;
+        sosService.respond(request.getAlertId(), UUID.fromString(principal.getName()), version,
+                com.secureherai.secureherai_api.enums.AlertStatus.ACCEPTED, null, null);
+        return Map.of("success", true, "message", "Alert accepted successfully");
     }
-    
-    /**
-     * Get all notifications for a specific alert (both in-app and email notifications)
-     * 
-     * GET /api/notifications/alert/{alertId}
-     */
+
     @GetMapping("/alert/{alertId}")
     public ResponseEntity<Map<String, Object>> getNotificationsForAlert(
             @PathVariable String alertId,
@@ -322,8 +282,9 @@ public class NotificationController {
             
             Map<String, Object> response = notificationService.getAllNotificationsForAlert(alertUuid, userId);
             
-            return ResponseEntity.ok(response);
-            
+            return Boolean.TRUE.equals(response.get("success")) ? ResponseEntity.ok(response) :
+                    ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format for alertId: {}", alertId, e);
             Map<String, Object> errorResponse = Map.of(

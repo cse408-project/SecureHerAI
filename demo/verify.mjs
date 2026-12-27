@@ -44,6 +44,21 @@ assert.equal((await request(onboarding,starter)).voiceConfigured,true);
 assert.equal((await request(onboarding,student)).step,0);
 assert.equal((await request(onboarding,student)).reviewed,true);
 console.log("Setup steps, skip, account isolation and explicit phrase confirmation passed");
+for (const path of ["/admin/evidence?paged=true", "/admin/identities?approved=true", "/admin/identities?approved=false"]) {
+  await request(path+"&page=0",student,undefined,"GET",403);
+  await request(path+"&page=-1",admin,undefined,"GET",400);
+  const first=await request(path+"&page=0",admin);
+  assert.ok(first.items.length<=12);
+  if (path.includes("identities")) assert.ok(first.items.every(row=>row.status===(path.endsWith("true")?"APPROVED":"PENDING")));
+  if (first.hasMore) {
+    assert.equal(first.items.length,12);
+    const next=await request(path+"&page=1",admin);
+    assert.ok(next.items.length);
+    const keys=[...first.items,...next.items].map(row=>row.version ?? row.kind+row.id);
+    assert.equal(keys.length,new Set(keys).size);
+  }
+}
+console.log("Admin identity and case evidence pages passed");
 const pending=await request("/admin/responder-applications",admin);
 assert.equal(pending.length,50);
 pending.push(...await request("/admin/responder-applications?page=1",admin));
@@ -109,7 +124,16 @@ await request("/user/profile",student,{occupation:"Medical",workAddress:"Remote 
 assert.equal((await request("/responder-application/coverage",student)).responders,0);
 await request("/user/profile",student,{occupation:"Teacher",clearWorkplace:true},"PUT");
 await request("/responder-application/coverage",student,undefined,"GET",204);
-console.log("Directory, approved workplace changes and local coverage passed");
+const roster="/admin/responder-access/search";
+await request(roster,student,{page:0,query:""},"POST",403);
+const first=await request(roster,admin,{page:0,query:""});
+const second=await request(roster,admin,{page:1,query:""});
+assert.equal(first.responders.length,12);
+assert.equal(first.hasMore,true);
+assert.ok(!second.responders.some(a=>first.responders.some(b=>a.userId===b.userId)));
+const match=await request(roster,admin,{page:0,query:first.responders[0].badgeNumber});
+assert.ok(match.responders.some(a=>a.userId===first.responders[0].userId));
+console.log("Directory, staff search, approved workplace changes and local coverage passed");
 const area=await request("/safety/area-activity?latitudeCell=2375&longitudeCell=9039",student);
 assert.deepEqual([2373,2374,2375,2376].map(lat=>area.cells.find(c=>c.latitudeCell===lat&&c.longitudeCell===9039)?.level),
   ["UNKNOWN","GREEN","YELLOW","RED"]);
@@ -146,11 +170,32 @@ assert.ok((await request("/notifications/count",contact)).unreadCount>before.unr
 const notice=await request("/notifications/count",neighbor);
 assert.ok(notice.nearby.length>initialNearby.nearby.length);
 assert.ok(notice.nearby.every(n=>!n.userId&&!n.alertId&&!n.name));
+const invitation=(await request("/responder/pending-alerts",police)).data.find(a=>a.id===alertId);
+assert.ok(invitation && invitation.preview && Number.isInteger(invitation.preview.latitudeCell));
+assert.ok(!invitation.victim && !invitation.latitude && !invitation.address && !invitation.alertMessage);
+await request("/sos/alerts/"+alertId+"/details",police,undefined,"GET",404);
+await request("/notifications/alert/"+alertId,neighbor,undefined,"GET",404);
+const evidenceSpace="/sos/alerts/"+alertId+"/evidence/workspace";
+await request(evidenceSpace,police,undefined,"GET",404);
+assert.equal((await request(evidenceSpace,student)).owner,true);
+assert.equal((await request(evidenceSpace,admin)).canEdit,false);
 await request("/responder/accept-alert",police,{alertId},"PUT");
+await request("/responder/accept-alert",police,{alertId},"PUT");
+assert.equal((await request(evidenceSpace,police)).canEdit,true);
+const assignment=(await request("/responder/accepted-alerts",police)).data.find(a=>a.id===alertId);
+assert.ok(assignment?.victim?.fullName && assignment.latitude);
+const historyEntry = async () => (await request("/responder/my-alerts",police)).data.find(row=>row.id===alertId);
+assert.equal((await historyEntry()).userFullName,assignment.victim.fullName);
+assert.equal((await request("/sos/alerts/"+alertId+"/details",police)).success,true);
 await request("/responder/alerts/"+alertId+"/emergency-profile",police);
 for(const status of ["EN_ROUTE","ARRIVED","RESOLVED"]) await request("/responder/update-status",police,{alertId,status},"PUT");
 const finished=(await request("/sos/alerts",student)).alerts.find(a=>a.id===alertId);
 assert.equal(finished.status,"FINISHED");
+const closed=await historyEntry();
+assert.equal(closed.status,"FINISHED");
+for(const key of ["userFullName","userEmail","userPhone","userId","address","latitude","longitude","alertMessage"])
+  assert.ok(!(key in closed));
+await request("/responder/alert-details/"+alertId,police,undefined,"GET",404);
 const login=async id=>(await request("/demo/login/"+id,null,{})).token;
 const teamOwner=await login(24);
 const currentTeam=async ()=>(await request("/sos/alerts",teamOwner)).alerts;
@@ -208,4 +253,39 @@ const sampleFields=await request(samplePath+"/check?version="+attachment.id,admi
 console.log("Sample PDF field comparison",sampleFields);
 if (process.argv.includes("--require-ocr")) {
   assert.deepEqual(sampleFields,{Name:true,Branch:true,Service:true,Badge:true});
+}
+
+{
+  const medical=await login(163);
+  const duty=async status=>request("/responder/availability",medical,{status},"PUT");
+  const search=async ()=>(await request("/responder/search?query=SIM-163",police)).data;
+  const [target]=await search();
+  assert.equal(target.badgeNumber,"SIM-163");
+  assert.ok(!target.email && !target.phone);
+  const invites=async actor=>(await request("/responder/pending-alerts",actor)).data;
+  const entry=(await invites(police)).find(row=>row.status==="WAITING" && row.responderStatus==="PENDING");
+  assert.ok(entry);
+  const alertId=entry.id;
+  const handoff={alertId,responderIds:[target.id]};
+  await duty("OFF_DUTY");
+  assert.equal((await search()).length,0);
+  await request("/responder/forward-alert",police,handoff,"PUT",409);
+  await duty("AVAILABLE");
+  for(const count of [1,0]) {
+    assert.equal((await request("/responder/forward-alert",police,handoff,"PUT")).forwardedCount,count);
+  }
+  await request("/responder/accept-alert",police,{alertId},"PUT",409);
+  await request("/responder/alert-details/"+alertId,police,undefined,"GET",404);
+  assert.ok((await invites(medical)).find(row=>row.id===alertId)?.forwarded);
+  await duty("BUSY");
+  await request("/responder/accept-alert",medical,{alertId},"PUT",409);
+  await duty("AVAILABLE");
+  await request("/responder/accept-alert",medical,{alertId},"PUT");
+  await request("/responder/alert-details/"+alertId,medical);
+  await request("/responder/cancel-alert",medical,{alertId},"PUT");
+  await request("/responder/alert-details/"+alertId,medical,undefined,"GET",404);
+  const history=(await request("/responder/my-alerts",medical)).data.find(row=>row.id===alertId);
+  assert.equal(history.status,"WAITING");
+  assert.ok(!history.userFullName && !history.latitude);
+  console.log("Responder duty, forwarding, retries, withdrawal and access expiry passed");
 }

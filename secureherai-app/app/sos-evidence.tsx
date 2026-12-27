@@ -13,10 +13,9 @@ import { useCaseFiles, type Evidence } from "../components/LinkedEvidence";
 
 export default function SosEvidence() {
   const { id, access } = useLocalSearchParams<{ id?: string; access?: string }>();
-  const canEdit = !access || access === "responder";
   const { showConfirmAlert } = useAlert();
   const [busy, setBusy] = useState(false);
-  const { files, view, setView, path, load, error, setError } = useCaseFiles(id);
+  const { files, owner, canEdit, view, setView, path, load, error, setError } = useCaseFiles(id);
   const attachments = useReportAttachments(`sos-evidence:${id ?? ""}`, Math.max(0, 2 - files.filter(file => !file.reportId).length));
 
   function back() {
@@ -75,12 +74,14 @@ export default function SosEvidence() {
           icon={item.contentType?.startsWith("audio/") ? "headphones" : item.contentType?.startsWith("video/") ? "videocam"
             : item.contentType === "application/pdf" ? "picture-as-pdf" : "image"}
           onView={() => setView(item.reference)}
-          onRemove={(canEdit && (item.mine ?? !access)) || (!access && item.reportId) ? () => showConfirmAlert("Remove attachment",
+          onRemove={(canEdit && (item.mine ?? owner)) || (owner && item.reportId) ? () => showConfirmAlert("Remove attachment",
             "Remove this file from the SOS and report?", () => void update(item), undefined, "error") : undefined}
-          onChange={canEdit && (item.mine ?? !access) ? allow => void update(item, allow) : undefined} />
+          onChange={canEdit && (item.mine ?? owner) ? allow => void update(item, allow) : undefined} />
         {!item.sharedWithResponders && <Text copy style={styles.body}>Previously saved without responder access.</Text>}
       </View>)}
-    </Panel> : !canEdit && !error ? <Panel><Text copy style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
+    </Panel> : canEdit === false && !error ? <Panel><Text copy style={styles.body}>No evidence has been shared with you.</Text></Panel> : null}
+    {canEdit == null && !error && <Text copy style={styles.body}>Loading...</Text>}
+    {canEdit == null && !!error && <Action title="Retry" onPress={() => void load()} />}
     {!!id && canEdit && <>
       <ReportAttachments attachments={attachments} target={{ alertId: id }} onSaved={load} disabled={busy} />
       {attachments.files.length > 0 && <Action loading={busy} title={busy ? "Saving..." : "Save evidence"}

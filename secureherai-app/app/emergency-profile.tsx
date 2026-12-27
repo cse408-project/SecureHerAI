@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { AppState, Linking } from "react-native";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Action, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../components/SafetyUI";
-import MediaImage from "../components/MediaImage";
+import { ProfilePhoto } from "../components/CaseSummary";
 import api from "../services/api";
 
 type Point = { latitude: number | null; longitude: number | null; observedAt?: string; lastUpdate?: string; triggeredAt?: string; address?: string };
@@ -80,7 +80,7 @@ function AssignedProfile({ alertId }: { alertId: string }) {
     {profile && <View style={{ gap: 16, flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch" }}>
       <View style={{ gap: 16, flex: desktop ? 1 : undefined }}>
         <Panel>
-          {!!(profile.profilePicture) && <MediaImage source={{ uri: profile.profilePicture }} style={{ height: 136, width: 136, borderRadius: 12 }} />}
+          {!!(profile.profilePicture) && <ProfilePhoto photo={profile.profilePicture} name={profile.fullName} size={136} />}
           <Text style={styles.heading}>{profile.fullName}</Text>
           <VerificationBadges {...profile} />
           <Text selectable style={styles.body}>{[profile.phone, profile.email, profile.dateOfBirth].filter(Boolean).join(" · ")}</Text>

@@ -172,13 +172,19 @@ public class VerificationController {
     }
 
     @GetMapping("/admin/identities")
-    public ResponseEntity<?> queue(Principal principal) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(db.queryForList("""
+    public ResponseEntity<?> queue(Principal principal, @RequestParam(required=false) Integer page,
+                                   @RequestParam(defaultValue="false") boolean approved) {
+        if (page != null && (page < 0 || page > 100000)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var rows = db.queryForList("""
             select i.version,i.status,u.full_name as "fullName",u.email,u.generated from identity_review i join users u on u.id=i.user_id
             where u.is_enabled and u.id<>? and (i.status='APPROVED' or
                 (i.status='PENDING' and i.submitted_at>=now()-interval '7 days'))
-            order by i.status desc,i.submitted_at
-            """,actor(principal)));
+              and (? or i.status=?)
+            order by i.status desc,i.submitted_at,i.version limit ? offset ?
+            """, actor(principal), page == null, approved ? "APPROVED" : "PENDING",
+                page == null ? null : 13, page == null ? 0 : page * 12);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(page == null ? rows :
+                Map.of("items", rows.subList(0, Math.min(12, rows.size())), "hasMore", rows.size() > 12));
     }
 
     @PostMapping("/admin/identities/{version}/check")

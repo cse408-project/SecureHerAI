@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { AccountRole, roleName } from "../components/AccountRole";
 import { WorkPin } from "../components/Workplace";
-import MediaImage from "../components/MediaImage";
+import { ProfilePhoto } from "../components/CaseSummary";
 import GeneratedFlag from "../components/GeneratedFlag";
 import { Action, Field, PageTitle, Panel, SafetyScreen, styles, useDesktopWeb } from "../components/SafetyUI";
 import { ConfirmedStatus, VerificationBadges } from "../components/Verification";
@@ -44,7 +44,7 @@ function AccountDetails({ data }: { data: Details }) {
         {data.generated && <GeneratedFlag />}
         <Text copy style={styles.label}>{!data.enabled ? "Disabled" : !data.unlocked ? "Locked" : "Enabled"}</Text>
       </View>
-      {!!data.profilePicture && <MediaImage source={{ uri: data.profilePicture }} style={{ width: 84, height: 84, borderRadius: 12 }} />}
+      {!!data.profilePicture && <ProfilePhoto photo={data.profilePicture} name={data.fullName} size={84} />}
       <Text selectable style={styles.body}>{data.email}</Text>
       {data.verified ? <ConfirmedStatus label="Email verified" /> : <Text copy style={styles.body}>Email unverified</Text>}
       <VerificationBadges {...data} />
@@ -113,8 +113,8 @@ export default function Directory() {
         }
       } catch { if (current) setError(true); }
     }, !id && query ? 300 : 0);
-    return () => { current = false; clearTimeout(timer); };
-  }, [id, user?.role, query, role, page]));
+    return () => { current = false; clearTimeout(timer); setDetails(undefined); setResults(undefined); };
+  }, [id, user?.role, user?.userId, query, role, page]));
   if (user?.role !== "ADMIN") return null;
   return <SafetyScreen>
     <PageTitle title={id ? details?.fullName ?? "Account details" : "Account directory"}

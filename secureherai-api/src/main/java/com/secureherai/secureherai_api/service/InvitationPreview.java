@@ -19,10 +19,8 @@ public record InvitationPreview(String initials, String ageBand, Integer latitud
         if (alert.getLatitude() == null || alert.getLongitude() == null)
             return new InvitationPreview(initials, band, null, null, null, false);
         var cell = NearbyNoticeService.area(alert.getLatitude().doubleValue(), alert.getLongitude().doubleValue());
-        boolean fresh = viewer.getLastLocationUpdate() != null
-                && viewer.getLastLocationUpdate().isAfter(LocalDateTime.now().minusMinutes(15))
-                && viewer.getCurrentLatitude() != null && viewer.getCurrentLongitude() != null;
-        boolean fromWork = !fresh && workplace != null && workplace.getWorkLatitude() != null && workplace.getWorkLongitude() != null;
+        boolean fresh = hasRecentLocation(viewer, LocalDateTime.now());
+        boolean fromWork = !fresh && hasWorkLocation(workplace);
         Long distance = null;
         if (fresh || fromWork) {
             // Measure to the cell center so repeated requests cannot reveal a more precise point.
@@ -32,6 +30,16 @@ public record InvitationPreview(String initials, String ageBand, Integer latitud
                     fresh ? viewer.getCurrentLongitude() : BigDecimal.valueOf(workplace.getWorkLongitude())));
         }
         return new InvitationPreview(initials, band, cell.latitude(), cell.longitude(), distance, fromWork);
+    }
+
+    static boolean hasRecentLocation(User viewer, LocalDateTime now) {
+        return viewer != null && viewer.getLastLocationUpdate() != null
+                && viewer.getLastLocationUpdate().isAfter(now.minusMinutes(15))
+                && viewer.getCurrentLatitude() != null && viewer.getCurrentLongitude() != null;
+    }
+
+    static boolean hasWorkLocation(Responder workplace) {
+        return workplace != null && workplace.getWorkLatitude() != null && workplace.getWorkLongitude() != null;
     }
 
     public static String ageBand(User owner) {

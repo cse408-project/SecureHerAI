@@ -37,6 +37,26 @@ class InvitationPreviewTest {
     }
 
     @Test
+    void dispatchUsesTheRegisteredWorkplaceOnlyWhenTheDeviceLocationIsUnavailable() {
+        var viewer = new User();
+        var responder = new Responder(viewer, Responder.ResponderType.OTHER, "TEST-04");
+        var alert = new Alert();
+        alert.setLatitude(new BigDecimal("23.79747"));
+        alert.setLongitude(new BigDecimal("90.42404"));
+        var now = LocalDateTime.now();
+        assertEquals(Double.MAX_VALUE, NotificationService.dispatchDistance(alert, responder, now));
+        responder.setWorkLatitude(23.82);
+        responder.setWorkLongitude(90.425);
+        assertTrue(NotificationService.dispatchDistance(alert, responder, now) < 3);
+        viewer.setCurrentLatitude(new BigDecimal("22.0"));
+        viewer.setCurrentLongitude(new BigDecimal("90.425"));
+        viewer.setLastLocationUpdate(now);
+        assertTrue(NotificationService.dispatchDistance(alert, responder, now) > 15);
+        viewer.setLastLocationUpdate(now.minusMinutes(16));
+        assertTrue(NotificationService.dispatchDistance(alert, responder, now) < 3);
+    }
+
+    @Test
     void hidesInitialsForMinorsAndHandlesMissingProfileOrLocation() {
         var owner = new User();
         owner.setFullName("Test Example");

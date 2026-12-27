@@ -47,6 +47,13 @@ public class ResponderApplicationController {
         return applications.active();
     }
 
+    public record StaffSearch(int page, String query) {}
+
+    @org.springframework.web.bind.annotation.PostMapping("/admin/responder-access/search")
+    public ResponderApplicationService.StaffPage search(@RequestBody StaffSearch search) {
+        return applications.active(search.page(), search.query() == null ? "" : search.query());
+    }
+
     @PutMapping("/admin/responder-access/{userId}/revoke")
     public ResponseEntity<Void> revoke(Principal principal, @PathVariable UUID userId,
                                        @Valid @RequestBody ResponderApplicationService.Revocation revocation) {

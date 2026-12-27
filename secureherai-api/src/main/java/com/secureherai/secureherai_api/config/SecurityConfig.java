@@ -41,7 +41,7 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password", "/api/auth/reset-password")
                             .access((authentication, context) -> new AuthorizationDecision(localOtp))
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/responder/**").hasRole("RESPONDER")
+                        .requestMatchers("/api/responder/**", "/api/notifications/accept-emergency").hasRole("RESPONDER")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint))
                 .addFilterBefore(authFilter, UsernamePasswordAuthenticationFilter.class)

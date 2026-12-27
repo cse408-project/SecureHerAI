@@ -38,16 +38,16 @@ public class AdminController {
     }
 
     @GetMapping("/evidence")
-    public ResponseEntity<?> evidence(@RequestParam(defaultValue = "0") int page) {
+    public ResponseEntity<?> evidence(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue="false") boolean paged) {
         if (page < 0 || page > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(db.queryForList("""
+        var rows = db.queryForList("""
                 with cases as (
                     select alert_id as id, 'SOS' as kind, count(*) as files, max(created_at) as recent
                         from sos_evidence group by alert_id
                     union all
                     select report_id, 'Report', count(*), max(uploaded_at)
                         from report_evidence group by report_id
-                    order by recent desc, id, kind limit 12 offset ?
+                    order by recent desc, id, kind limit 13 offset ?
                 )
                 select c.*, coalesce(a.incident_type,r.incident_type) as "incidentType",
                     coalesce(a.triggered_at,r.incident_time) as "triggeredAt", a.trigger_method as "triggerMethod",
@@ -59,7 +59,10 @@ public class AdminController {
                 left join incident_reports r on c.kind='Report' and r.id=c.id
                 left join users u on u.id=coalesce(a.user_id,r.user_id)
                 order by c.recent desc, c.id, c.kind
-                """,page * 12));
+                """,page * 12);
+        var items = rows.subList(0, Math.min(12, rows.size()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(paged
+                ? java.util.Map.of("items", items, "hasMore", rows.size() > 12) : items);
     }
 
     @GetMapping("/stats")
@@ -71,7 +74,8 @@ public class AdminController {
                  and i.submitted_at>=now()-interval '7 days') as identities,
                 (select count(*) from responder_applications a join users u on u.id=a.user_id
                  where u.is_enabled and u.role in ('USER','RESPONDER') and a.status='PENDING') as applications,
-                (select count(*) from users where role='RESPONDER') as responders,
+                (select count(*) from users u join responders r on r.user_id=u.id
+                 where u.role='RESPONDER' and u.is_enabled and r.is_active) as responders,
                 (select count(*) from district_archive where state='STAGED') as staged,
                 (select count(*) from district_archive where state='PUBLISHED') as published,
                 (select count(*) from district_feedback) as corrections

@@ -18,6 +18,10 @@ export function bangla(value: string): string {
   if (phone) return phone[1] + " কল করুন";
   const attachment = /^View attachment (\d+)$/.exec(key);
   if (attachment) return "ফাইল " + digits(attachment[1]) + " দেখুন";
+  const route = /^(Walking|Cycling|Driving) · ([\d.]+) km · about (\d+) min$/.exec(key);
+  if (route) return bangla(route[1]) + " · " + digits(route[2]) + " কিমি · প্রায় " + digits(route[3]) + " মিনিট";
+  const total = /^(\d+) (responders with access|published summaries)$/.exec(key);
+  if (total) return digits(total[1]) + " " + bangla(total[2]);
   const forward = /^Forward to (\d+) responders?$/.exec(key);
   if (forward) return digits(forward[1]) + " জন সহায়তাকারীকে পাঠান";
   const notifications = /^Notifications, (\d+) unread$/.exec(key);

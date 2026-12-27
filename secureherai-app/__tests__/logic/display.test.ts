@@ -1,6 +1,12 @@
 import { bangla } from "../../display/bangla";
 import messages from "../../display/bn.json";
 
+test("localizes responder route estimates and admin totals", () => {
+  expect(bangla("Driving · 2.3 km · about 6 min")).toContain("২.৩ কিমি · প্রায় ৬ মিনিট");
+  expect(bangla("25 responders with access")).toBe("২৫ অনুমোদিত সহায়তাকারী");
+  expect(bangla("12 published summaries")).toBe("১২ প্রকাশিত সারসংক্ষেপ");
+});
+
 test("English emergency actions stay distinct in Bangla", () => {
   expect(bangla("Call 999")).toBe("999 কল করুন");
   expect(bangla("Send SOS")).toBe("SOS পাঠান");

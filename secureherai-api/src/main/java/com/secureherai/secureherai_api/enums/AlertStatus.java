@@ -185,14 +185,13 @@ public enum AlertStatus {
     public AlertStatus[] getValidNextStatuses() {
         switch (this) {
             case PENDING:
-            case FORWARDED:
                 return new AlertStatus[] { ACCEPTED, REJECTED };
             case ACCEPTED:
-                return new AlertStatus[] { EN_ROUTE, ARRIVED, RESOLVED, CANCELED };
+                return new AlertStatus[] { EN_ROUTE, RESOLVED, CANCELED };
             case EN_ROUTE:
-                return new AlertStatus[] { ACCEPTED, ARRIVED, RESOLVED, CANCELED };
+                return new AlertStatus[] { ARRIVED, RESOLVED, CANCELED };
             case ARRIVED:
-                return new AlertStatus[] { ACCEPTED, EN_ROUTE, RESOLVED, CANCELED };
+                return new AlertStatus[] { RESOLVED, CANCELED };
             case RESOLVED:
             case REJECTED:
             case CANCELED:

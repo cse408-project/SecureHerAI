@@ -1,3 +1,4 @@
+import { services } from "../../components/Workplace";
 import SafetyMap from "../../components/SafetyMap";
 import { activityAreas } from "../../components/mapAreas";
 import { useDisplay } from "../../display/Preferences";
@@ -8,7 +9,7 @@ import { Text, TextInput, View } from "../../display/Primitives";
 import CancelSos from "../../components/CancelSos";
 import { NotificationFeed } from "../../components/NotificationCenter";
 import { AssignedTeam } from "../../components/Verification";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -20,7 +21,7 @@ type InvitationPreview = { initials?: string; ageBand?: string; latitudeCell?: n
   distanceKm?: number; fromWork: boolean };
 type Alert = CaseInfo & { preview?: InvitationPreview; id: string; reportId?: string; status: string; triggeredAt: string; severity?: string; canceledAt?: string;
   responderStatus?: string; victimName?: string; victim?: { fullName?: string; profilePicture?: string; ageBand?: string }; timeline?: AlertTimeline; forwardedFrom?: string };
-type Responder = { id: string; fullName: string; badgeNumber?: string; branchName?: string };
+type Responder = { generated?: boolean; responderType?: keyof typeof services; id: string; fullName: string; badgeNumber?: string; branchName?: string };
 type AlertTimeline = { recordedAt: string; firstProviderAcceptedAt?: string | null; firstResponderAcceptedAt?: string | null };
 type Delivery = { channel: string; state: string; count: number };
 type ResponderAlerts = { success: boolean; data: Alert[] };
@@ -29,6 +30,12 @@ const readable = (value = "") => value.charAt(0).toUpperCase() + value.slice(1).
 const ongoing = (status: string) => ["ACTIVE", "WAITING"].includes(status);
 
 export default function Alerts() {
+  const { user } = useAuth();
+  return user ? <AlertWorkspace key={user.userId + user.role} /> : null;
+}
+
+function AlertWorkspace() {
+  const { t } = useDisplay();
   const { user, checkAuthState } = useAuth();
   const { showConfirmAlert } = useAlert();
   const [deleting, setDeleting] = useState<string>();
@@ -47,36 +54,47 @@ export default function Alerts() {
   const [pending, setPending] = useState<Alert[]>([]);
   const [accepted, setAccepted] = useState<Alert[]>([]);
   const [deliveries, setDeliveries] = useState<{ alertId: string; counts: Delivery[] }>();
+  const generation = useRef(0);
+  const acting = useRef(false);
+  const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    const currentLoad = ++generation.current;
     try {
       if (responding) {
         const [invitations, assignments] = await Promise.all([
           api.request<ResponderAlerts>("/responder/pending-alerts"),
           api.request<ResponderAlerts>("/responder/accepted-alerts"),
         ]);
+        if (currentLoad !== generation.current) return;
         setPending(invitations.data ?? []);
         setAccepted(assignments.data ?? []);
       } else {
         const self = await api.request<{ alerts: Alert[]; timelines?: Record<string, AlertTimeline> }>("/sos/alerts");
         const history = self.alerts.map((alert) => ({ ...alert, timeline: self.timelines?.[alert.id] }))
           .sort((a, b) => b.triggeredAt.localeCompare(a.triggeredAt));
+        if (currentLoad !== generation.current) return;
         setOwn(history);
         const current = history.find((alert) => ongoing(alert.status));
-        setDeliveries(current ? { alertId: current.id, counts: await api.request<Delivery[]>(`/sos/alerts/${current.id}/delivery`) } : undefined);
+        const delivery = current ? { alertId: current.id, counts: await api.request<Delivery[]>(`/sos/alerts/${current.id}/delivery`) } : undefined;
+        if (currentLoad !== generation.current) return;
+        setDeliveries(delivery);
       }
       setNotice("");
     } catch (error) {
+      if (currentLoad !== generation.current) return;
+      if (responding) { setPending([]); setAccepted([]); }
       setNotice(error instanceof Error ? error.message : "Could not load alerts.");
     } finally {
-      setLoading(false);
+      if (currentLoad === generation.current) setLoading(false);
     }
   }, [responding]);
 
   useFocusEffect(useCallback(() => {
     if (view === "inbox" || view === "nearby") return;
+    setLoading(true);
     void load();
     let tick = 0;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,7 +103,14 @@ export default function Alerts() {
       refreshTimer = setTimeout(() => { refreshTimer = undefined; void load(); }, 150);
     });
     const timer = setInterval(() => { if (++tick % 5 === 0 || !websocketService.isConnected()) void load(); }, 6500);
-    return () => { clearInterval(timer); clearTimeout(refreshTimer); unsubscribe(); };
+    return () => {
+      generation.current++;
+      clearInterval(timer);
+      clearTimeout(refreshTimer);
+      unsubscribe();
+      setAccepted([]);
+      setPending([]);
+    };
   }, [load, view]));
 
   function askDelete(alert: Alert) {
@@ -124,12 +149,19 @@ export default function Alerts() {
   }
 
   async function change(path: string, data: object, method = "PUT") {
+    if (acting.current) return;
+    acting.current = true;
+    setWorking(true);
     try {
       await api.request(path, { method, body: JSON.stringify(data) });
       refreshLiveAlerts();
       await load();
     } catch (error) {
+      await load();
       setNotice(error instanceof Error ? error.message : "Could not update this alert.");
+    } finally {
+      acting.current = false;
+      setWorking(false);
     }
   }
 
@@ -141,44 +173,51 @@ export default function Alerts() {
       <Action title="Notifications" icon="notifications-none" selected={view === "inbox" || view === "nearby"}
         onPress={() => router.setParams({ view: "inbox" })} />
     </View>
-    {notice && !showingInbox ? <Text copy style={styles.error} accessibilityLiveRegion="polite">{notice}</Text> : null}
+    {notice && !showingInbox ? <View style={styles.row}>
+      <Text copy style={[styles.error,{flexShrink:1}]} accessibilityLiveRegion="polite">{notice}</Text>
+      <Action title="Retry" icon="refresh" disabled={working} onPress={() => void load()} />
+    </View> : null}
     {view === "nearby" || view === "inbox" ? focused && <NotificationFeed key={view} nearbyOnly={view === "nearby"} /> : <>
-      {responding ? <Panel>
-        <Text copy style={styles.heading}>{[user.responderInfo?.responderType, user.responderInfo?.branchName].filter(Boolean).join(" / ") || "Responder"}</Text>
-        <Text copy style={styles.label}>Duty status</Text>
-        <View style={styles.row}>
-          {(["AVAILABLE","BUSY","OFF_DUTY"] as const).map(status =>
-            <Action key={status} title={{AVAILABLE:"Available",BUSY:"Busy",OFF_DUTY:"Off duty"}[status]}
-              disabled={changingDuty || user.responderInfo?.status===status} selected={user.responderInfo?.status===status}
-              onPress={() => { void changeDuty(status); }} />)}
-        </View>
-        <Text copy style={styles.body}>Choose Available to receive new SOS invitations.</Text>
-        {!!(dutyError) && <Text style={styles.error}>{dutyError}</Text>}
-        <Text copy style={styles.label}>{pending.length} {pending.length === 1 ? "invitation" : "invitations"} · {accepted.length} {accepted.length === 1 ? "assignment" : "assignments"}</Text>
-        {!pending.length && !accepted.length ? <Text copy style={styles.body}>No pending or accepted alerts.</Text> : null}
-        {pending.map((alert) => <Panel key={alert.id}>
-          <CaseSummary item={{ generated: alert.generated, triggeredAt: alert.triggeredAt, incidentType: alert.incidentType,
-            triggerMethod: alert.triggerMethod, severity: alert.severity }} status="SOS invitation"
-            name={alert.preview?.initials} ageBand={alert.preview?.ageBand} />
-          {alert.preview && <InvitationArea preview={alert.preview} />}
-          {alert.forwardedFrom ? <Text copy style={styles.body}>Forwarded by {alert.forwardedFrom}</Text> : null}
-          {alert.responderStatus === "FORWARDED" ? <Text copy style={styles.body}>Forwarded</Text> : <View style={styles.row}>
-            <Action title="Accept" primary onPress={() => { void change("/responder/accept-alert", { alertId: alert.id }); }} />
-            <Action title="Decline" onPress={() => { void change("/responder/reject-alert", { alertId: alert.id }); }} />
-          </View>}
-          <ForwardInvitation alertId={alert.id} onForwarded={load} />
-        </Panel>)}
+      {responding ? <>
+        <Panel>
+          <Text copy style={styles.heading}>{[user.responderInfo && t(services[user.responderInfo.responderType]), user.responderInfo?.branchName].filter(Boolean).join(" / ") || "Responder"}</Text>
+          <View style={styles.row}>
+            <Action title="Responder details" icon="badge" onPress={() => router.push("/responder-access")} />
+            <Action title="Refresh" icon="refresh" disabled={loading || working} onPress={() => void load()} />
+          </View>
+          <Text copy style={styles.label}>Duty status</Text>
+          <View style={styles.row}>
+            {(["AVAILABLE","BUSY","OFF_DUTY"] as const).map(status =>
+              <Action key={status} title={{AVAILABLE:"Available",BUSY:"Busy",OFF_DUTY:"Off duty"}[status]}
+                disabled={working || changingDuty} selected={user.responderInfo?.status===status}
+                onPress={() => { if (user.responderInfo?.status !== status) void changeDuty(status); }} />)}
+          </View>
+          {user.responderInfo?.status !== "AVAILABLE" &&
+            <Text copy style={styles.body}>Choose Available to receive new SOS invitations.</Text>}
+          {!!(dutyError) && <Text copy style={styles.error}>{dutyError}</Text>}
+          <Text copy style={styles.label}>{pending.length} {pending.length === 1 ? "invitation" : "invitations"} · {accepted.length} {accepted.length === 1 ? "assignment" : "assignments"}</Text>
+          {loading && <Text copy style={styles.body}>Loading requests...</Text>}
+          {!loading && !notice && !pending.length && !accepted.length ? <Text copy style={styles.body}>No pending or accepted alerts.</Text> : null}
+        </Panel>
+        {!!accepted.length && <Text copy style={styles.heading}>Active assignments</Text>}
         {accepted.map((alert) => <Panel key={alert.id}>
           <CaseSummary item={alert} name={alert.victim?.fullName || alert.victimName} photo={alert.victim?.profilePicture} ageBand={alert.victim?.ageBand}
             status={readable(alert.responderStatus) || "Accepted SOS"} />
           <View style={styles.row}>
-            {(alert.responderStatus === "ACCEPTED" || !alert.responderStatus) && <Action title="En route"
+            {(alert.responderStatus === "ACCEPTED" || !alert.responderStatus) && <Action title="En route" disabled={working}
               onPress={() => { void change("/responder/update-status", { alertId: alert.id, status: "EN_ROUTE" }); }} />}
-            {alert.responderStatus === "EN_ROUTE" && <Action title="Arrived"
+            {alert.responderStatus === "EN_ROUTE" && <Action title="Arrived" disabled={working}
               onPress={() => { void change("/responder/update-status", { alertId: alert.id, status: "ARRIVED" }); }} />}
-            <Action title="Resolve" onPress={() => { void change("/responder/update-status", { alertId: alert.id, status: "RESOLVED" }); }} />
+            <Action title="Resolve" disabled={working} icon="check-circle" onPress={() => showConfirmAlert("Finish your response?",
+              "If you are the last responder, this closes the SOS and stops live tracking.",
+              () => void change("/responder/update-status", { alertId: alert.id, status: "RESOLVED" }))} />
+            <Action title="Withdraw" disabled={working} variant="quiet" onPress={() => showConfirmAlert("Withdraw from this SOS?",
+              "You will lose live access. If nobody else is assigned, the SOS will request a replacement.",
+              () => void change("/responder/cancel-alert", { alertId: alert.id }), undefined, "error")} />
+          </View>
+          <View style={styles.row}>
             <Action title="Emergency profile" icon="person" onPress={() => router.push({ pathname: "/emergency-profile", params: { alertId: alert.id } })} />
-            <Action title="Directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />
+            <Action title="Directions" icon="directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />
             <AlertReportAction alert={alert} responder />
             <Action title="Shared evidence" icon="attach-file"
               onPress={() => router.push({ pathname: "/sos-evidence", params: { id: alert.id, access: "responder" } })} />
@@ -186,8 +225,21 @@ export default function Alerts() {
           <LiveLocation alertId={alert.id} />
           <SosPath id={alert.id} active />
         </Panel>)}
+        {!!pending.length && <Text copy style={styles.heading}>Invitations</Text>}
+        {pending.map((alert) => <Panel key={alert.id}>
+          <CaseSummary item={{ generated: alert.generated, triggeredAt: alert.triggeredAt, incidentType: alert.incidentType,
+            triggerMethod: alert.triggerMethod, severity: alert.severity }} status="SOS invitation"
+            name={alert.preview?.initials} ageBand={alert.preview?.ageBand} />
+          {alert.preview && <InvitationArea preview={alert.preview} />}
+          {alert.forwardedFrom ? <Text copy style={styles.body}>Forwarded by {alert.forwardedFrom}</Text> : null}
+          {alert.responderStatus === "FORWARDED" ? <Text copy style={styles.body}>Forwarded</Text> : <View style={styles.row}>
+            <Action title="Accept" primary disabled={working || changingDuty || user.responderInfo?.status !== "AVAILABLE"} onPress={() => { void change("/responder/accept-alert", { alertId: alert.id }); }} />
+            <Action title="Decline" disabled={working} onPress={() => { void change("/responder/reject-alert", { alertId: alert.id }); }} />
+          </View>}
+          {alert.responderStatus !== "FORWARDED" && <ForwardInvitation alertId={alert.id} onForwarded={load} disabled={working} />}
+        </Panel>)}
         <ResolvedCases key={accepted.map(item => item.id).join(",")} />
-      </Panel> : <>
+      </> : <>
       {loading && !own.length ? <Text copy style={styles.body}>Loading SOS history...</Text> :
         !own.length && !notice ? <EmptyState icon="history" title="No SOS alerts yet" message="After you send an SOS, you can check delivery and responder updates here." /> : null}
       {own.map((alert) => <Panel key={alert.id}>
@@ -215,7 +267,7 @@ export default function Alerts() {
           </Text>) : <Text copy style={styles.body}>No notification delivery has been confirmed yet.</Text>)}
           <View style={styles.row}>
             <CancelSos key={alert.id} onConfirm={() => { void change("/sos/cancel", { alertId: alert.id }, "POST"); }} />
-            {alert.status === "ACTIVE" && <Action title="Directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />}
+            {alert.status === "ACTIVE" && <Action title="Directions" icon="directions" onPress={() => router.push({ pathname: "/navigation", params: { alertId: alert.id } })} />}
           </View>
         </View>}
         <View style={styles.row}>
@@ -272,17 +324,20 @@ function ResolvedCases() {
     {open && (loading ? <Text copy style={styles.body}>Loading SOS history...</Text> :
       error ? <Text copy style={styles.error}>Could not load alerts.</Text> :
       !cases.length ? <Text copy style={styles.body}>No resolved alerts yet.</Text> :
-      cases.map(item => <View key={item.id} style={styles.pageTitle}>
+      cases.map(item => <Panel key={item.id}>
         <CaseSummary item={item} status="Resolved" />
-        <Action title="Shared evidence" icon="attach-file"
-          onPress={() => router.push({ pathname: "/sos-evidence", params: { id: item.id, access: "responder" } })} />
-        <AlertReportAction alert={item} responder />
-      </View>))}
+        <View style={styles.row}>
+          <Action title="Shared evidence" icon="attach-file"
+            onPress={() => router.push({ pathname: "/sos-evidence", params: { id: item.id, access: "responder" } })} />
+          <AlertReportAction alert={item} responder />
+        </View>
+      </Panel>))}
   </>;
 }
 
-function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwarded: () => Promise<void> }) {
+function ForwardInvitation({ alertId, onForwarded, disabled }: { alertId: string; disabled: boolean; onForwarded: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
+  const { t } = useDisplay();
   const [query, setQuery] = useState("");
   const [responders, setResponders] = useState<Responder[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -290,7 +345,7 @@ function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwar
   const [message, setMessage] = useState("");
 
   async function search() {
-    if (!query.trim() || busy) return;
+    if (!query.trim() || busy || disabled) return;
     setBusy(true);
     setMessage("");
     setResponders([]);
@@ -307,6 +362,7 @@ function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwar
   }
 
   async function forward() {
+    if (busy || disabled || !selected.length) return;
     setBusy(true);
     setMessage("");
     try {
@@ -323,21 +379,23 @@ function ForwardInvitation({ alertId, onForwarded }: { alertId: string; onForwar
     }
   }
 
-  if (!open) return <Action title="Forward invitation" icon="forward" onPress={() => setOpen(true)} />;
+  if (!open) return <Action title="Forward invitation" disabled={disabled} icon="forward" onPress={() => setOpen(true)} />;
 
   return <View style={{ gap: 8 }}>
     <Text copy style={styles.label}>Forward to another responder</Text>
     <TextInput accessibilityLabel="Find a responder" placeholder="Name, badge, or branch" value={query}
-      onChangeText={setQuery} maxLength={100} style={styles.field} onSubmitEditing={() => { void search(); }} />
+      editable={!busy && !disabled} onChangeText={value => { setQuery(value); setResponders([]); setSelected([]); setMessage(""); }} maxLength={100} style={styles.field} onSubmitEditing={() => { void search(); }} />
     <View style={styles.row}>
-      <Action title="Find responders" disabled={busy || !query.trim()} onPress={() => { void search(); }} />
-      <Action title="Cancel forwarding" disabled={busy} onPress={() => setOpen(false)} />
+      <Action title="Find responders" disabled={busy || disabled || !query.trim()} onPress={() => { void search(); }} />
+      <Action title="Cancel forwarding" disabled={busy} onPress={() => {
+        setOpen(false); setSelected([]); setResponders([]); setQuery(""); setMessage("");
+      }} />
     </View>
-    {responders.map((responder) => <Action key={responder.id} title={[responder.fullName, responder.badgeNumber, responder.branchName].filter(Boolean).join(" · ")}
+    {responders.map((responder) => <Action key={responder.id} title={[responder.fullName, responder.responderType && t(services[responder.responderType]), responder.badgeNumber, responder.branchName, responder.generated && t("Generated")].filter(Boolean).join(" · ")}
       selected={selected.includes(responder.id)} disabled={busy || selected.length >= 20 && !selected.includes(responder.id)}
       onPress={() => setSelected((current) => current.includes(responder.id) ? current.filter((id) => id !== responder.id) : [...current, responder.id])} />)}
     {selected.length ? <Action title={`Forward to ${selected.length} responder${selected.length === 1 ? "" : "s"}`}
-      primary disabled={busy} onPress={() => { void forward(); }} /> : null}
+      primary disabled={busy || disabled} onPress={() => { void forward(); }} /> : null}
     {message ? <Text copy style={styles.body} accessibilityLiveRegion="polite">{message}</Text> : null}
   </View>;
 }

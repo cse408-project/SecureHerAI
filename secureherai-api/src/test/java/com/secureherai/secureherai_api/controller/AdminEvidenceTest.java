@@ -24,7 +24,11 @@ class AdminEvidenceTest {
             db.execute("insert into incident_reports values(3,1,'theft',now(),true,true,'submitted','Other area')");
             db.execute("insert into sos_evidence values(2,now()),(2,now())");
             db.execute("insert into report_evidence values(3,timestamp '2020-01-01 12:00:00')");
-            var rows = (List<?>) new AdminController(db,null,null).evidence(0).getBody();
+            var controller = new AdminController(db, null, null);
+            var rows = (List<?>) controller.evidence(0, false).getBody();
+            var page = (Map<?, ?>) controller.evidence(0, true).getBody();
+            assertEquals(rows, page.get("items"));
+            assertEquals(false, page.get("hasMore"));
             assertEquals(2, rows.size());
             var first = (Map<?,?>) rows.get(0);
             assertEquals("Sample User", first.get("victimName"));
