@@ -1,5 +1,41 @@
 ﻿# SecureHerAI implementation plan
 
+## Continuous delivery for the Azure pilot
+
+1. Check pull requests and pushes to `dev` and `main`. Test the API, OCR, district data, app, native module registration and web and Android exports.
+2. Publish credential-free builds only from successful `main` runs. Keep server credentials and SSH out of GitHub. The VM checks for new releases at boot and while running. A push never starts the VM.
+3. Match each release to a successful build and its checksum, then switch the API and site together. Check readiness and restore the previous release on failure. Back up data before migrations. Keep nightly deallocation and restricted pilot access.
+4. Configure Firebase for the HTTPS origin and signing certificate. Verify HTTPS, API health, protected routes and WebSockets without sending an emergency alert. Distribute Android builds privately and independently of web releases.
+
+## Azure pilot deployment · 28 December 2026
+
+1. Azure for Students is enabled and Expo sign-in works. Use a 2-vCPU, 4-GiB x64 VM in Indonesia Central. Start it manually on test days and schedule Azure to deallocate it every midnight in Bangladesh (18:00 UTC). Leave automatic startup off. Check the shutdown schedule before starting and confirm deallocation after testing. Recheck provider registration, quota and current prices with [the read-only pilot check](deploy/check-azure.ps1). Track remaining student credit separately. Keep generated data during the pilot. Use consenting recipients only.
+2. Use the VM's Azure DNS name and Caddy for one HTTPS origin serving the static Expo website, Spring Boot API and WebSocket. Keep Supabase PostgreSQL and private storage. Use EAS Build for a standalone Android preview APK. Devices connect over ordinary Wi-Fi or mobile data. See [DEPLOYMENT.md](DEPLOYMENT.md) for setup, automation and rollback.
+3. The owner confirmed voice and motion triggers, SMS, email and phone notifications on a test device. Measure detector delay, misses and false activations before adjusting thresholds. Measure delivery separately on trusted-contact and responder phones, including locked, offline and reconnect cases.
+4. Keep release promotion, real-recipient checks, credential changes and database recovery under operator control. Automate repeatable builds and non-dispatch checks. Record the tested commit and app version with every pilot result.
+5. Restrict SSH to the operator and pilot HTTPS traffic to approved source addresses. Verify access from both allowed and excluded networks. Mobile carrier addresses can change or be shared. Add account-level admission before wider field trials. Before public launch, isolate synthetic accounts, reports and activity scores and verify that they cannot affect live warnings or dispatch.
+
+**Infrastructure check.** The Azure VM, static IP and nightly Logic App are provisioned. A manual start and a test run of the actual shutdown workflow reached `PowerState/deallocated`. Check the first unattended midnight run in Azure. Java and Caddy are installed. Finish Firebase domain setup, secure API configuration and release deployment before testing hosted sign-in or delivery. See [pilot commands](DEPLOYMENT.md#start-a-test-day).
+
+## Role consistency review · 21 December 2026
+
+1. Trace personal, responder and administrator entry points from Overview, Alerts, Settings, notifications and direct links. Preserve personal SOS for every account. Keep sensitive data out of loading, sign-out and account-switch states.
+2. Compare invitation previews with accepted, forwarded, declined, withdrawn, cancelled and resolved cases. Check duty changes, duplicate taps, concurrent decisions, assignment transitions, navigation, evidence, history and linked reports against the API. Keep precise location and personal data within their permitted scope.
+3. Review the admin dashboard, directory, identity queue, responder applications, access management, case evidence and archive links. Verify role checks, queue refresh, pagination, empty results, errors and confirmation for consequential changes. Keep generated records identifiable.
+4. Reuse the shared layouts, actions, language and theme controls. Check narrow screens, readable timestamps, role labels and feedback after actions. Avoid duplicate reads, stale responses and polling on hidden screens.
+5. Add regression tests for each changed rule. Run backend, app, localization, static checks and isolated role walkthroughs where available. Record what still requires a device or live account. Use test data with outbound delivery disabled.
+
+### Implemented role rules
+
+- Personal SOS and notification history remain available to every role. An invitation shows an approximate area and a limited preview. Assigned responders can open the emergency profile, directions and shared case files. The server controls evidence actions. Resolved responders retain the permitted case evidence and report workflow. Historical responses omit personal contact details, precise coordinates and private alert text.
+- Only an available responder can accept an invitation. Forwarding ends the sender's invitation and leaves previous declines intact. Repeating a successful decision does not create another assignment. The last withdrawal returns a case to waiting and requests another responder. The last resolution finishes the case. Owner cancellation ends live assignments.
+- For a located SOS, use an available responder's position from the past 15 minutes or their registered workplace when that fix is unavailable. Apply the same 15 km limit to both. The invitation only shows the rounded distance to the approximate area. Dispatch without an SOS fix retains the existing fallback.
+- Administrators can search approved staff by name, service, badge, branch or address. Staff, identity reviews and case evidence load in pages of 12. The dashboard counts use the same enabled-account rules as the queues. Identity declines and revocations require confirmation.
+
+### Role verification
+
+The isolated PostgreSQL scenario uses fictional records and disables external delivery. Edge checks covered the personal account, responder and administrator at widths from 360 to 1280 pixels, including directory search, queue pagination, role redirects, acceptance, profile access, evidence, route changes, withdrawal and duty changes. Walking, cycling and driving showed distinct simulated travel estimates. External tiles were blocked in the isolated browser. Repeat on Android hardware with a development build to check native map rendering, permissions, background delivery and notification taps. Use test recipients for live delivery checks.
+
 ## Case access and usage limits
 
 - Show the invitation time, trigger, priority and age band before acceptance. Use initials only for known adults. Show a shaded area about a kilometre across. Measure approximate distance to its center from a recent responder position or the registered workplace. Omit unavailable information.

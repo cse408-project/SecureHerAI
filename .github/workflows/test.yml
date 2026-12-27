@@ -1,56 +1,131 @@
-name: Verify SecureHerAI
+name: Verify and release SecureHerAI
 on:
   pull_request:
   push:
-    branches: [main, modified2]
+    branches: [main, dev]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   district-data:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -B research/test_districts.py
+      - run: python -B -m unittest discover -s deploy
+
   api:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: secureherai-api
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: secureherai-api/ocr/package-lock.json
-      - working-directory: secureherai-api
+      - name: Prepare offline OCR
+        working-directory: secureherai-api/ocr
         run: |
-          npm ci --prefix ocr
-          bash mvnw -B -Docr.integration=true test
+          npm ci --ignore-scripts
+          node read.cjs --prepare
+      - run: bash mvnw -B -Docr.integration=true verify
+      - name: Stage API and offline OCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          mkdir -p ../bundle
+          cp target/secureherai-api-*.jar ../bundle/api.jar
+          tar --exclude='ocr/node_modules/.bin' -czf ../bundle/ocr.tar.gz ocr/read.cjs ocr/node_modules
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: api
+          path: bundle/
+          retention-days: 2
+          if-no-files-found: error
+
   app:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: secureherai-app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: secureherai-app/package-lock.json
       - run: npm ci
-      - name: Verify Android SIM module is included and linked
+      - name: Verify Android SIM module linkage
         run: |
           test -f modules/safety-sms/android/src/main/java/com/secureherai/sms/SafetySmsModule.kt
-          npx expo-modules-autolinking resolve --platform android --json | grep -q 'com.secureherai.sms.SafetySmsModule'
+          npx expo-modules-autolinking resolve --platform android --json > "$RUNNER_TEMP/modules.json"
+          grep -q 'com.secureherai.sms.SafetySmsModule' "$RUNNER_TEMP/modules.json"
       - run: npm run typecheck
       - run: npx eslint app components context services types utils plugins public --no-error-on-unmatched-pattern --max-warnings 0
       - run: npm test -- --runInBand --watchAll=false
-      - run: npm run build:web
-      - run: npm run build:android:bundle
+      - name: Export website with deployment placeholders
+        run: node ../deploy/build-web.cjs
+      - run: npm run build:android:bundle -- --output-dir dist-android
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: web
+          path: secureherai-app/dist/
+          retention-days: 2
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [district-data, api, app]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.release.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: api
+          path: bundle
+      - uses: actions/download-artifact@v7
+        with:
+          name: web
+          path: bundle/web
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test -s bundle/api.jar && test -s bundle/web/index.html
+          tar -xzf bundle/ocr.tar.gz -C bundle
+          tar -czf pilot.tar.gz -C bundle api.jar ocr web
+          echo "digest=$(sha256sum pilot.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          gh release create "pilot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" pilot.tar.gz \
+            --target "$GITHUB_SHA" --prerelease --title "Pilot ${GITHUB_SHA:0:10}" \
+            --notes "Verified API and unconfigured web build for $GITHUB_SHA."
+  receipt:
+    needs: publish
+    name: pilot-sha256-${{ needs.publish.outputs.digest }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo "Release checksum recorded for the pilot."
