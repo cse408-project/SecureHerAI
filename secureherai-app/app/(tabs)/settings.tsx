@@ -41,7 +41,7 @@ type Draft = {
 const preferenceLabels = [
   ["emailAlerts", "Email trusted contacts during SOS"],
   ["smsAlerts", "Text trusted contacts during SOS"],
-  ["pushNotifications", "Push notifications"],
+  ["pushNotifications", "Push notifications on registered devices"],
 ] as const;
 const applicationLabels = {
   PENDING: "Application under review",
@@ -66,6 +66,7 @@ export default function SettingsScreen() {
   const { t } = useDisplay();
   const { edit, fromSetup } = useLocalSearchParams<{ edit?: string; fromSetup?: string }>();
   const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [pushIssue, setPushIssue] = useState("");
   const [section, setSection] = useState<"Personal" | "Medical" | "National ID">("Personal");
   const [details, setDetails] = useState<DetailsDraft>();
   const openedDetails = useRef(false);
@@ -140,6 +141,7 @@ export default function SettingsScreen() {
       subscription?.remove();
       editRequest.current++;
       setDeliveryOpen(false);
+      setPushIssue("");
       setDraft(undefined);
       setDetails(undefined);
       setPhoto("");
@@ -275,6 +277,7 @@ export default function SettingsScreen() {
       const { emailAlerts, smsAlerts, pushNotifications } = next;
       await api.request("/settings/notifications", { method: "PUT", body: JSON.stringify({ preferences: { emailAlerts, smsAlerts, pushNotifications } }) });
       setPreferences(next);
+      if (key === "pushNotifications") setPushIssue("");
       setNotice("Notification preferences saved.");
       setRevision(value => value + 1);
       if (key === "smsAlerts" && user && Platform.OS === "android") {
@@ -305,6 +308,22 @@ export default function SettingsScreen() {
   const deliveryControls = <>
           {preferences ? preferenceLabels.map(([key, label]) => <Preference key={key} label={label}
             value={preferences[key]} disabled={busy} onValueChange={value => updatePreference(key, value)} />) : <Text copy style={styles.body}>{error ? "Preferences unavailable." : "Loading notification preferences..."}</Text>}
+          {preferences?.pushNotifications && (backgroundReady
+            ? <ConfirmedStatus label={Platform.OS === "web" ? "This browser is registered for notifications" : "This device is registered for notifications"} />
+            : <View style={{ gap: 8 }}>
+              {Platform.OS === "web" && <Text copy style={styles.body}>Background notifications are off in this browser. You can still check your inbox.</Text>}
+              {!!pushIssue && <Text copy accessibilityLiveRegion="polite" style={styles.body}>{pushIssue}</Text>}
+              <View style={styles.row}><Action title={pushIssue ? "Retry notification setup" : "Enable background notifications"} icon="notifications-active" disabled={busy} onPress={() => {
+                void change(async () => {
+                  setPushIssue("");
+                  try {
+                    if (!await enableBackgroundNotifications()) setPushIssue("Background notifications are unavailable or permission was declined.");
+                  } catch (cause) {
+                    setPushIssue(Platform.OS === "web" && cause instanceof Error ? cause.message : "Could not enable notifications. Please try again.");
+                  }
+                });
+              }} /></View>
+            </View>)}
           {preferences?.smsAlerts && <>
             <Text copy style={styles.body}>Add Bangladeshi mobile numbers in Trusted contacts and enable automatic texts for each recipient.</Text>
             {Platform.OS === "android" && <Text copy style={styles.body}>Offline texts use this phone’s SMS SIM. Cellular SMS service and any required carrier credit still apply.</Text>}
@@ -314,7 +333,7 @@ export default function SettingsScreen() {
             {sim?.supported && sim.simReady && sim.savedRecipients === null && <Text copy style={styles.body}>
               Sync contacts while online before relying on offline texts.
             </Text>}
-            {!sim?.supported && !smsRelay?.phone &&
+            {!sim?.supported && !smsRelay &&
               <Text copy style={styles.body}>Link a phone with a default SMS SIM in the Android app to send automatic texts.</Text>}
             <View style={styles.row}>
               <Action title="Manage trusted contacts" icon="group" disabled={busy} onPress={() => router.push("/(tabs)/contacts")} />
@@ -362,13 +381,6 @@ export default function SettingsScreen() {
               }} />}
             </View>
           </View>}
-          {preferences?.pushNotifications && (backgroundReady
-            ? <ConfirmedStatus label="This device is registered for notifications" />
-            : <View style={styles.row}><Action title="Enable background notifications" icon="notifications-active" disabled={busy} onPress={() => {
-              void change(async () => {
-                if (!await enableBackgroundNotifications()) setNotice("Background notifications are unavailable or permission was declined.");
-              });
-            }} /></View>)}
   </>;
 
   return <SafetyScreen>

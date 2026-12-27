@@ -265,9 +265,14 @@ function AccountNotifications({ children }: NotificationProviderProps) {
   // Initialize push notifications
   async function enableBackgroundNotifications() {
     const request = ++registration.current;
-    const enabled = await pushNotificationService.enable();
-    if (request === registration.current) setBackgroundReady(enabled);
-    return enabled;
+    try {
+      const enabled = await pushNotificationService.enable();
+      if (request === registration.current) setBackgroundReady(enabled);
+      return enabled;
+    } catch (cause) {
+      if (request === registration.current) setBackgroundReady(false);
+      throw cause;
+    }
   }
 
   const checkPermission = useEffectEvent(async () => {
@@ -290,7 +295,8 @@ function AccountNotifications({ children }: NotificationProviderProps) {
       pushNotificationService.addNotificationListener(() => { void refreshNotificationCount(); });
       pushNotificationService.addResponseListener(() => router.push({ pathname: "/(tabs)/sos", params: { view: "inbox" } }));
     } catch (err) {
-      console.error("Failed to initialize push notifications:", err);
+      if (isActive() && request === registration.current) setBackgroundReady(false);
+      if (Platform.OS !== "web") console.error("Failed to initialize push notifications:", err);
     }
   });
 

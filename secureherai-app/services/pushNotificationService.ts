@@ -3,7 +3,7 @@ import type * as Notifications from "expo-notifications";
 import { nativeNotifications } from "./nativeNotifications";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
-import { disableBrowserPush, enableBrowserPush } from "./browserPush";
+import { browserPushActive, disableBrowserPush, enableBrowserPush } from "./browserPush";
 import api from "./api";
 
 if (Platform.OS !== "web") nativeNotifications().setNotificationHandler({
@@ -27,9 +27,9 @@ class PushNotificationService {
 
   async initialize(prompt = false): Promise<string | null> {
     if (demo) return null;
+    if (Platform.OS === "web") return enableBrowserPush(prompt);
     if (Platform.OS === "android") await this.configureAndroidChannel();
-    const cfg = await api.request<{ android: boolean; vapidPublicKey: string }>("/push/config");
-    if (Platform.OS === "web") return enableBrowserPush(cfg.vapidPublicKey, prompt);
+    const cfg = await api.request<{ android: boolean }>("/push/config");
     if (Platform.OS !== "android" || !cfg.android) return null;
     const permissions = prompt ? await nativeNotifications().requestPermissionsAsync() : await nativeNotifications().getPermissionsAsync();
     if (!permissions.granted) return null;
@@ -39,7 +39,7 @@ class PushNotificationService {
   }
 
   async hasPermission(): Promise<boolean> {
-    if (Platform.OS === "web") return typeof Notification !== "undefined" && Notification.permission === "granted";
+    if (Platform.OS === "web") return browserPushActive();
     return (await nativeNotifications().getPermissionsAsync()).granted;
   }
 
