@@ -35,7 +35,7 @@ export default function AdminDashboard() {
       if (active) setActivity(days);
     }).catch(() => { if (active) setActivity([]); });
     return () => { active=false; };
-  },[user?.role, user?.userId]));
+  },[user]));
   const max = Math.max(1, ...(activity ?? []).flatMap(day => [day.alerts, day.reports]));
   const examples = activity?.reduce((sum, day) => sum + day.generated, 0);
   if (user?.role !== "ADMIN") return null;

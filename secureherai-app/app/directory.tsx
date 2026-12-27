@@ -114,7 +114,7 @@ export default function Directory() {
       } catch { if (current) setError(true); }
     }, !id && query ? 300 : 0);
     return () => { current = false; clearTimeout(timer); setDetails(undefined); setResults(undefined); };
-  }, [id, user?.role, user?.userId, query, role, page]));
+  }, [id, user, query, role, page]));
   if (user?.role !== "ADMIN") return null;
   return <SafetyScreen>
     <PageTitle title={id ? details?.fullName ?? "Account details" : "Account directory"}
