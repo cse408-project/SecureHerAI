@@ -23,13 +23,16 @@ export default function AlertDirections() {
   const generation = useRef(0);
   const alertId = params.alertId;
 
-  useFocusEffect(useCallback(() => () => {
-    generation.current++;
-    setTarget(undefined);
-    setOrigin(undefined);
-    setRoute(undefined);
-    setMessage("");
-    setBusy(false);
+  useFocusEffect(useCallback(() => {
+    if (!alertId) return;
+    return () => {
+      generation.current++;
+      setTarget(undefined);
+      setOrigin(undefined);
+      setRoute(undefined);
+      setMessage("");
+      setBusy(false);
+    };
   }, [alertId]));
 
   async function directions(selected: TravelMode) {

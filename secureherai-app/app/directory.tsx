@@ -97,7 +97,7 @@ export default function Directory() {
   const [details, setDetails] = useState<Details>();
   const [error, setError] = useState(false);
   const refresh = useRefreshOnFocus(useCallback(() => {
-    if (user?.role !== "ADMIN") return () => {};
+    if (!user?.userId || user.role !== "ADMIN") return () => {};
     let current = true;
     setError(false);
     setDetails(undefined);

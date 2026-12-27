@@ -45,7 +45,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           node read.cjs --prepare
-      - run: bash mvnw -B -Docr.integration=true verify
+      - run: bash ./mvnw -B -Docr.integration=true verify
       - name: Stage API and offline OCR
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |

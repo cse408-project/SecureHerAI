@@ -23,7 +23,7 @@ export default function AdminDashboard() {
   const [error,setError] = useState("");
   const [activity, setActivity] = useState<Day[]>();
   const refresh = useRefreshOnFocus(useCallback(() => {
-    if (user?.role !== "ADMIN") return () => {};
+    if (!user?.userId || user.role !== "ADMIN") return () => {};
     let active=true;
     setStats(undefined);
     setError("");

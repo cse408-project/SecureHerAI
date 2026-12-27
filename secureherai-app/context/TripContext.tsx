@@ -81,8 +81,13 @@ export function TripProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!native || !owner || !configured || choices.tested || detector.state !== "tiltTested") return;
     const next = { ...choices, tested: true };
-    setSaved({ owner, choices: next });
-    void AsyncStorage.setItem(storageKey, JSON.stringify(next)).catch(() => setError("Could not save detector settings."));
+    void AsyncStorage.setItem(storageKey, JSON.stringify(next)).then(() => {
+      if (ownerRef.current === owner) {
+        setSaved(previous => previous?.choices === choices ? { owner, choices: next } : previous);
+      }
+    }).catch(() => {
+      if (ownerRef.current === owner) setError("Could not save detector settings.");
+    });
   }, [native, owner, configured, choices, detector.state, storageKey]);
 
   async function change(patch: Partial<Choices>) {
