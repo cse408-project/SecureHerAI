@@ -16,20 +16,23 @@ The existing VM is `secureher-pilot` in `rg-secureher-pilot`. Use PowerShell fro
 
 Alternatively use **Azure portal → Virtual machines → secureher-pilot → Start** or **Stop**. Look for **Stopped (deallocated)**. Disk and IPv4 charges continue. If your network changes, update the SSH and HTTPS source addresses in the NSG before connecting. Keep the operator key in `$HOME\.ssh\secureher-pilot.pem` private.
 
-### Resume the existing installation
+### Check a release
 
-Skip VM creation for the existing pilot. The Ubuntu host has Java 21, Caddy, a service account and the two configuration files in steps 4 and 5. Application services were left disabled pending release. To retrieve the hostname and use the pinned SSH host key from the setup laptop, run the following after starting the VM.
+After a successful [main workflow](https://github.com/cse408-project/SecureHerAI/actions/workflows/test.yml), the Azure host polls GitHub every five minutes while the VM is on. It also checks at boot. Run these commands from the setup laptop on the approved network.
 
 ```powershell
 $dnsName = az network public-ip show -g rg-secureher-pilot -n secureher-pilot-ip --query dnsSettings.fqdn -o tsv
 if ($LASTEXITCODE -or !$dnsName) { throw 'Could not get the pilot hostname' }
 $origin = "https://$dnsName"
 $remote = "azureuser@$dnsName"
-$key = "$HOME\.ssh\secureher-pilot.pem"
-ssh -o "UserKnownHostsFile=$HOME\.ssh\secureher-pilot.hosts" -o StrictHostKeyChecking=yes -i $key $remote
+$key = "$HOME\\.ssh\\secureher-pilot.pem"
+$sshOptions = @('-i', $key, '-o', "UserKnownHostsFile=$HOME\\.ssh\\secureher-pilot.hosts", '-o', 'StrictHostKeyChecking=yes')
+Invoke-RestMethod "$origin/version.json"
+Invoke-RestMethod "$origin/api/isOk"
+ssh @sshOptions $remote 'sudo systemctl list-timers secureher-release.timer; sudo journalctl -u secureher-release.service -n 10 --no-pager'
 ```
 
-Continue with [API and Firebase configuration](#3-configure-the-api-and-firebase), release artifacts and service activation. Keep other API instances stopped during the live cutover. Do not repeat the initial user and directory creation commands.
+Compare the revision with the latest successful main build. A healthy API returns `status=healthy`. If Supabase is paused, restore the existing project in the dashboard. Check the pooler hostname and SSL certificate before attempting to change any password. While waiting for the first database connection the site may render but online sign-in, reports, SOS dispatch and synchronization are unavailable. The first startup retries every five minutes. Keep other API instances stopped during cutover.
 
 ## Minimum setup for assisted deployment
 
@@ -146,153 +149,50 @@ In **Firebase Console → Authentication → Settings → Authorized domains**, 
 
 ## 4. Build and install the pilot
 
-### On the VM
+The existing VM already has the deployment tools. These steps are for a clean host or a reviewed change to the deployment scripts. Keep the tools root-owned. Updating the application through GitHub does not run repository shell scripts as root on the VM.
 
-Install [Caddy using the official Ubuntu package instructions](https://caddyserver.com/docs/install#debian-ubuntu-raspbian). On a fresh dedicated VM run the following once. Spring listens on loopback behind Caddy.
-
-```bash
-sudo apt update
-sudo apt install -y openjdk-21-jre-headless
-sudo useradd --system --home-dir /opt/secureher --shell /usr/sbin/nologin secureher
-sudo install -d -m 755 /opt/secureher /srv/secureher
-sudo install -d -m 750 -o root -g secureher /etc/secureher
-sudo install -d -m 750 -o secureher -g secureher /var/lib/secureher
-mkdir -m 700 ~/pilot-upload
-exit
-```
-
-### On Windows
-
-In the same PowerShell window from step 2, use Node 24 and JDK 21 or the project's compatible JDK 25. Expo loads your local public Firebase settings. Check that `$origin` matches Firebase before building. These commands assume a first install with an empty staging directory. Use a fresh release directory for later updates.
-
-```powershell
-if (!$origin -or !$remote -or !(Test-Path -LiteralPath $key)) { throw 'Complete step 2 first' }
-$env:EXPO_PUBLIC_API_BASE_URL = $origin
-$env:EXPO_PUBLIC_DHAKA_DEMO = '0'
-Push-Location secureherai-app
-try {
-    npm.cmd ci
-    if ($LASTEXITCODE) { throw 'Dependency installation failed' }
-    npm.cmd run build:web
-    if ($LASTEXITCODE) { throw 'Web export failed' }
-    Get-Item dist\index.html, dist\sos.html, dist\secureher-push.js -ErrorAction Stop
-    scp -i $key -r dist "${remote}:pilot-upload/web"
-    if ($LASTEXITCODE) { throw 'Website upload failed' }
-} finally { Pop-Location }
-
-Push-Location secureherai-api
-try {
-    .\mvnw.cmd -B clean package
-    if ($LASTEXITCODE) { throw 'API build failed' }
-    $jar = Get-Item target\secureherai-api-*.jar -ErrorAction Stop
-    scp -i $key $jar.FullName "${remote}:pilot-upload/api.jar"
-    if ($LASTEXITCODE) { throw 'API upload failed' }
-} finally { Pop-Location }
-ssh -i $key $remote
-```
-
-### On the VM
-
-1. Install the artifacts. Copy only the contents of the web export into the web root. Leave credentials outside that directory.
+1. Install Caddy from [its official Ubuntu repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian), Node 24 on the system PATH, Java 21, Python 3.12 and the database and font packages. Create the service account and directories once.
 
    ```bash
-   sudo install -m 644 ~/pilot-upload/api.jar /opt/secureher/api.jar
-   sudo cp -R ~/pilot-upload/web/. /srv/secureher/
-   sudo chmod -R a+rX /srv/secureher
-   sudo touch /etc/secureher/api.env
-   sudo chmod 600 /etc/secureher/api.env
-   sudoedit /etc/secureher/api.env
+   sudo apt-get update
+   sudo apt-get install -y openjdk-21-jre-headless python3-psycopg2 python3-venv libharfbuzz0b libfontconfig1 fonts-dejavu-core fonts-beng-extra
+   sudo useradd --system --home-dir /opt/secureher --shell /usr/sbin/nologin secureher
+   sudo install -d -m 750 -o root -g secureher /etc/secureher
+   mkdir -p -m 700 ~/pilot-upload
    ```
 
-2. Set the real server variables from step 3 in `/etc/secureher/api.env` with `sudoedit`. Use one `NAME=value` per line, no `export`, and quote values per [systemd environment rules](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#EnvironmentFile=). Use absolute Linux paths for the CA and Firebase Admin file. Make the environment file root-only and the two credential files readable by group `secureher`. Set these additional values, substituting your VM origin.
+2. Use a private channel to install the values from step 3 in `/etc/secureher/api.env` as root, mode 600. Use systemd environment syntax. Set the API to bind to loopback. Keep Firebase Admin and the database CA outside the website, owned by root with group secureher and mode 640. Use the existing database keys. Keep the local profile disabled.
 
    ```dotenv
    SERVER_ADDRESS=127.0.0.1
    SERVER_PORT=8080
-   WEB_ORIGIN=https://YOUR-LABEL.REGION.cloudapp.azure.com
    FIREBASE_SERVICE_ACCOUNT_PATH=/etc/secureher/firebase-adminsdk.json
+   DB_SSL_MODE=verify-full
    DB_SSL_ROOT_CERT=/etc/secureher/supabase-ca.crt
    MEDIA_DIRECTORY=/var/lib/secureher/media
    LOCAL_EMAIL_CODE_AUTH_ENABLED=false
-   SPEECH_ENABLED=false
-   LOCAL_OCR_ENABLED=false
+   LOCAL_OCR_ENABLED=true
+   LOCAL_OCR_DIRECTORY=/opt/secureher/current/ocr
+   SPEECH_URL=http://127.0.0.1:8090
    ```
 
-   Only the Spring **local** profile loads the repository's dotenv files. Keep that profile off on the VM. To restore CPU OCR, install Node 24, copy `secureherai-api/ocr/` without `node_modules`, run `npm ci` there as an unprivileged user, set `LOCAL_OCR_DIRECTORY` to its absolute path and enable OCR. Confirm the service can launch Node and read the language data.
+3. Install `/etc/secureher/web.json` as root, mode 600. It must contain only public client values. Use `ORIGIN` for the HTTPS origin and the keys listed in [build-web.cjs](deploy/build-web.cjs) without the `EXPO_PUBLIC_` prefix. Use an empty string for optional values. The release installer replaces the placeholders during deployment. Anyone who can open the website can see these public client values.
+4. From Windows use the SSH variables above and a reviewed checkout. Copy deployment tools, then install the timer, service units and Caddy configuration. For the optional CPU transcription service, also copy and install the speech worker. Set `SPEECH_ENABLED=true` only after checking its loopback health endpoint.
 
-   Copy the Firebase Admin file and CA through SSH or SFTP into the private upload directory. Use the filenames below in the private directory. Install them with the following permissions, then remove the temporary copies once verified.
-
-   ```bash
-   sudo install -o root -g secureher -m 640 ~/pilot-upload/firebase-adminsdk.json /etc/secureher/firebase-adminsdk.json
-   sudo install -o root -g secureher -m 640 ~/pilot-upload/supabase-ca.crt /etc/secureher/supabase-ca.crt
+   ```powershell
+   scp @sshOptions deploy/install.sh deploy/release.py deploy/database_ready.py "${remote}:pilot-upload/"
+   ssh @sshOptions $remote "sudo bash ~/pilot-upload/install.sh $dnsName"
+   scp @sshOptions deploy/speech.sh secureherai-api/speech/app.py secureherai-api/speech/requirements.txt "${remote}:pilot-upload/"
+   ssh @sshOptions $remote 'sudo bash ~/pilot-upload/speech.sh ~/pilot-upload'
    ```
 
-3. Create `/etc/systemd/system/secureher.service` with `sudoedit`.
-
-   ```ini
-   [Unit]
-   Description=SecureHerAI pilot API
-   After=network-online.target
-   Wants=network-online.target
-
-   [Service]
-   User=secureher
-   WorkingDirectory=/opt/secureher
-   EnvironmentFile=/etc/secureher/api.env
-   ExecStart=/usr/bin/java -jar /opt/secureher/api.jar
-   Restart=on-failure
-   RestartSec=10
-   UMask=0077
-
-   [Install]
-   WantedBy=multi-user.target
-   ```
+5. Keep shell files in LF format. Confirm the backup and migration plan before starting the API on a new database version. For the pilot with automatic migration disabled, apply reviewed migrations before promoting a release that changes the schema.
 
 ## 5. Enable HTTPS and check access
 
-On the VM, edit `/etc/caddy/Caddyfile` with `sudoedit`. Replace the default site on this dedicated machine. Put the **actual DNS hostname** on the first line. [Caddy's automatic HTTPS](https://caddyserver.com/docs/automatic-https#http-challenge) uses port 80 for certificate issuance and renewal here. The [TLS configuration](https://caddyserver.com/docs/caddyfile/directives/tls) disables validation over 443 because pilot HTTPS traffic is restricted.
+[install.sh](deploy/install.sh) configures HTTPS for the actual Azure hostname, forwards `/api/*` and `/ws/emergency` to loopback, and serves the Expo export from the active release directory. Port 80 must stay reachable for HTTP validation. Keep 443 restricted to approved networks.
 
-```caddyfile
-YOUR-LABEL.REGION.cloudapp.azure.com {
-    tls {
-        issuer acme {
-            disable_tlsalpn_challenge
-        }
-    }
-
-    @backend path /api/* /ws/emergency
-    handle @backend {
-        reverse_proxy 127.0.0.1:8080
-    }
-    handle {
-        root * /srv/secureher
-        try_files {path}.html {path} {path}/index.html =404
-        file_server
-    }
-}
-```
-
-The [reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) preserves the API path and handles WebSocket upgrades. [Static routing](https://caddyserver.com/docs/caddyfile/directives/try_files) handles direct visits to exported pages.
-
-```bash
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl daemon-reload
-sudo systemctl enable --now secureher
-sudo systemctl enable --now caddy
-sudo systemctl reload caddy
-sudo systemctl status secureher caddy --no-pager
-```
-
-Stop on any failed command. Allow Flyway, Spring and certificate issuance to finish. Run `curl --fail http://127.0.0.1:8080/api/isOk` on the VM. Check `sudo journalctl -u secureher -u caddy -n 60` privately if startup fails. Type `exit` to return to PowerShell.
-
-```powershell
-Invoke-RestMethod "$origin/api/isOk"
-foreach ($path in '/', '/sos', '/reports/details', '/secureher-push.js') {
-    (Invoke-WebRequest "$origin$path" -UseBasicParsing).StatusCode
-}
-```
-
-Expect `healthy` and HTTP 200 for each static path. This health endpoint checks the process only. Sign in, refresh a protected page, read an existing report and open a private test attachment. In the browser's Network panel confirm a successful WebSocket upgrade on `/ws/emergency`. Check that the session cookie is Secure and HTTP-only.
+Run the release check at the top. Check the desktop and mobile site, authenticated refresh, a report, a private test attachment, and the WebSocket upgrade. Inspect the secure HTTP-only session cookie. A successful static response alone cannot establish online service availability.
 
 On an allowed phone, open the HTTPS URL in a browser before installing the APK. Check that HTTPS is unreachable from an excluded network. A timeout after switching from Wi-Fi to mobile data can mean the network rule needs updating. A certificate error needs a DNS or Caddy fix. Never bypass certificate checks in the app.
 
@@ -325,10 +225,10 @@ Use [the existing preview profile](secureherai-app/eas.json). It creates an inte
 
 3. Run `npx.cmd eas-cli@latest credentials -p android`. Select the preview profile and inspect the signing keystore. Reuse the intended signing key or generate one for a new application. Back it up privately. If the CLI offers creation only during the first build, build once, then return here before testing login.
 4. In Firebase **Project settings → Your apps → Android**, verify `com.cse408project.secureheraiapp`. Add the EAS signing SHA-1 and SHA-256 alongside the debug fingerprints. Check the Android OAuth client in the same Google Cloud project. Download the refreshed Android config and replace the Preview **file variable** above. See [Firebase Android Google sign-in](https://firebase.google.com/docs/auth/android/google-signin).
-5. Build from `secureherai-app`. Review the project and environment shown by EAS. Choose **preview** if prompted.
+5. From the repository root on Windows, commit the app changes and run the preview helper. It exports the committed client into a separate temporary Git directory. It uses the installed app dependencies to evaluate the config and sends only the client snapshot to Expo. Use `-PrepareOnly` to check the snapshot without starting a cloud build. This helper skips the optional Expo fingerprint step because Windows paths can span drives. EAS still compiles the native app.
 
    ```powershell
-   npx.cmd eas-cli@latest build --platform android --profile preview
+   powershell.exe -NoProfile -File .\deploy\android-preview.ps1
    ```
 
 6. Restrict [internal distribution](https://docs.expo.dev/build/internal-distribution/) in the Expo project settings. By default anyone with the build URL can download it. Install on your test phones. Different signing keys can prevent installing over the debug app. Use another device or preserve unsynced evidence and end monitoring before removing an old build. Uninstalling clears device data.
@@ -366,15 +266,14 @@ Keep pilot network restrictions until the public release checks below are comple
 
 | Trigger | What happens automatically | Manual action or condition |
 | --- | --- | --- |
-| Git push or pull request | [Current CI](.github/workflows/test.yml) runs checks on pull requests, pushes to `main` or `modified2`, and manual dispatch. | A direct `dev` push alone is outside that filter. No deploy job is configured. Select a tested commit before releasing. |
-| First setup | EAS can provision a signing key. The API runs Flyway migrations on startup. | You choose the accounts, authorize Azure and Expo, configure Firebase fingerprints, prepare backups, supply server secrets and grant device permissions. |
-| Host restart | Enabled systemd services start on VM boot. Caddy manages certificate renewal. | Check the VM's external URL and sign-in after reboot. |
-| Website changes | Vercel can build a connected branch. Expo can use [Workflows](https://docs.expo.dev/eas/workflows/introduction/) after configuration. | For this pilot export again and replace only the static site. Changing a public variable requires a new export. |
-| API or server variable changes | The service reads environment variables and runs due jobs when running. | Replace the JAR for code changes, restart the service and retest. A secret-only change needs a restart. Keep an approval step for database changes. |
-| Android changes | EAS builds and signs an APK when requested. | Trigger the build and install the new APK. Native permissions, detector code, signing config and embedded URL changes require rebuilding. No automatic app update channel is assumed. |
-| Emergency delivery | The API queues delivery. The app can send or relay SMS when configured. Push and inbox updates depend on registration and connectivity. | Each tester grants permissions. Check actual receipt on the recipient's device. Web SMS relay requires the paired Android phone to receive the request. |
+| Git push or pull request | CI checks PRs, dev, main and manual runs. Successful main builds publish a prerelease containing the website template, API JAR and offline OCR. | Review changes before merging. The compiled assets contain no deployment credentials. |
+| Release available | The VM verifies the successful main workflow and the SHA-256 checksum recorded in its jobs, then switches releases. It restores the previous release if the API fails to start. | Check the deployed revision and health. GitHub success establishes publication only. VM downtime defers installation. |
+| Host restart | Caddy, API and release checks start on boot. The transcription service runs separately. | Start manually on test days. Verify the network allowlist and database availability. |
+| Server changes | Changes to the web and API build travel through CI. | Update protected settings, systemd files, database and worker dependencies separately. Restart affected services. A client setting change takes effect on the next new web release. |
+| Android changes | Expo builds an internal APK on request. CI separately checks Android bundle generation. | Use the preview profile, check Firebase SHA fingerprints and install the signed build on test phones. |
+| Alerts | Providers and delivery queues depend on connectivity and recipient permissions. | Arrange drills with consenting recipients and confirm receipt on each phone. |
 
-**What I can automate next.** With a chosen host and authorized access, I can prepare the deployment files, run builds, configure CI on `dev`, automate health and protected-route smoke tests with test accounts, and add an approval step before promotion. Account sign-in, payment approval, identity of participants, handset permission prompts, and confirmation of actual carrier receipt need your involvement. Use provider dashboards or protected secret stores for credentials.
+**Operational rollback.** Stop the timer before manual recovery. Review `/opt/secureher/releases`, point `/opt/secureher/current` at the prior verified directory, restart the API and check health. Re-enable the timer after promoting a corrected commit. Keep database recovery separate from application rollback. Do not roll back a schema automatically.
 
 ## 10. Verify the trial and measure delays
 

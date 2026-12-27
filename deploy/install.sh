@@ -7,7 +7,7 @@ getent passwd secureher >/dev/null
 install -d -m 755 /opt/secureher
 install -d -m 750 -o root -g secureher /etc/secureher
 install -d -m 750 -o secureher -g secureher /var/lib/secureher
-install -m 755 "$(dirname "$0")/release.py" /opt/secureher/release.py
+install -m 755 "$(dirname "$0")/release.py" "$(dirname "$0")/database_ready.py" /opt/secureher/
 cat > /etc/systemd/system/secureher.service <<'UNIT'
 [Unit]
 Description=SecureHerAI API
@@ -20,6 +20,7 @@ ConditionPathExists=/etc/secureher/api.env
 User=secureher
 WorkingDirectory=/opt/secureher/current
 EnvironmentFile=/etc/secureher/api.env
+ExecCondition=/usr/bin/python3 -B /opt/secureher/database_ready.py
 ExecStart=/usr/bin/java -XX:MaxRAMPercentage=45 -jar api.jar
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -27,7 +28,7 @@ ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/var/lib/secureher
 Restart=on-failure
-RestartSec=10
+RestartSec=60
 UMask=0077
 
 [Install]
@@ -88,5 +89,5 @@ caddy fmt --overwrite /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile
 systemctl daemon-reload
 systemctl enable secureher.service secureher-release.timer caddy
-systemctl restart caddy
+systemctl reload-or-restart caddy
 systemctl start secureher-release.timer

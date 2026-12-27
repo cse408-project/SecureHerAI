@@ -105,17 +105,38 @@ def healthy():
     return False
 
 
-def switch(target):
+def database_unavailable():
+    result = subprocess.check_output(
+        ["systemctl", "show", "secureher.service", "--property=Result", "--value"], text=True
+    )
+    return result.strip() == "exec-condition"
+
+
+def switch(target, initial=False):
     link = ROOT / ".next"
     link.unlink(missing_ok=True)
     link.symlink_to(target, target_is_directory=True)
     os.replace(link, CURRENT)
     subprocess.run(["systemctl", "restart", "secureher.service"], check=True)
+    if initial and database_unavailable():
+        (ROOT / "waiting-for-database").touch()
+        print("Website published. First API startup deferred until the database is reachable.")
+        return
     if not healthy():
         raise RuntimeError("API did not become healthy")
 
 
 def deploy():
+    pending = ROOT / "waiting-for-database"
+    if CURRENT.is_symlink() and (pending.exists() or database_unavailable()):
+        subprocess.run(["systemctl", "start", "secureher.service"], check=True)
+        if database_unavailable():
+            pending.touch()
+            print("Database connection not ready. Retrying in five minutes.")
+        else:
+            if not healthy():
+                raise RuntimeError("API start did not become healthy")
+            pending.unlink(missing_ok=True)
     run = candidate()
     if not run:
         print("No successful main release yet")
@@ -142,7 +163,7 @@ def deploy():
         path.chmod(0o755)
         path.rename(target)
     try:
-        switch(target)
+        switch(target, initial=previous is None or pending.exists())
     except Exception:
         if previous:
             switch(previous)

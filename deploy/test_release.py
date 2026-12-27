@@ -39,6 +39,24 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.configure_web(site, cfg)
 
+    def test_resume_after_database_restore(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = root / "current"
+            release_dir = root / "releases" / "pilot-1-1"
+            release_dir.mkdir(parents=True)
+            current.symlink_to(release_dir, target_is_directory=True)
+            pending = root / "waiting-for-database"
+            with (patch.multiple(release, ROOT=root, CURRENT=current),
+                  patch.object(release, "candidate", return_value={"id": 1, "run_attempt": 1}),
+                  patch.object(release, "database_unavailable", side_effect=[True, True, False]),
+                  patch.object(release.subprocess, "run"),
+                  patch.object(release, "healthy", return_value=True)):
+                release.deploy()
+                self.assertTrue(pending.exists())
+                release.deploy()
+                self.assertFalse(pending.exists())
+
     def test_failed_update_restores_prior_release(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -58,6 +76,7 @@ class PilotTests(unittest.TestCase):
             run = dict(id=2, run_attempt=1, head_sha="e" * 40)
             with (patch.multiple(release, ROOT=root, CURRENT=current, PUBLIC=cfg),
                   patch.object(release, "candidate", return_value=run),
+                  patch.object(release, "database_unavailable", return_value=False),
                   patch.object(release, "receipt", return_value="digest"),
                   patch.object(release, "download", side_effect=stage),
                   patch.object(release, "configure_web"),

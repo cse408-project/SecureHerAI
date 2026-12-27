@@ -15,7 +15,7 @@
 4. Keep release promotion, real-recipient checks, credential changes and database recovery under operator control. Automate repeatable builds and non-dispatch checks. Record the tested commit and app version with every pilot result.
 5. Restrict SSH to the operator and pilot HTTPS traffic to approved source addresses. Verify access from both allowed and excluded networks. Mobile carrier addresses can change or be shared. Add account-level admission before wider field trials. Before public launch, isolate synthetic accounts, reports and activity scores and verify that they cannot affect live warnings or dispatch.
 
-**Infrastructure check.** The Azure VM, static IP and nightly Logic App are provisioned. A manual start and a test run of the actual shutdown workflow reached `PowerState/deallocated`. Check the first unattended midnight run in Azure. Java and Caddy are installed. Finish Firebase domain setup, secure API configuration and release deployment before testing hosted sign-in or delivery. See [pilot commands](DEPLOYMENT.md#start-a-test-day).
+**Infrastructure check.** The Azure VM, static IP and nightly Logic App are provisioned. A manual start and a test run of the shutdown workflow reached `PowerState/deallocated`. Check the first unattended midnight run in Azure. GitHub Actions published a verified build, the VM installed it, HTTPS served the site, Firebase authorized the hostname and the private speech worker passed readiness. The first cutover encountered a paused Supabase project. Verify the API, hosted sign-in and private files after restoration before any delivery trials. See [pilot commands](DEPLOYMENT.md#start-a-test-day).
 
 ## Role consistency review · 21 December 2026
 
