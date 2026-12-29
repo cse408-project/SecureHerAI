@@ -1,6 +1,7 @@
 package com.secureherai.secureherai_api.controller;
 
 import com.secureherai.secureherai_api.dto.notification.*;
+import com.secureherai.secureherai_api.repository.NotificationRepository;
 import com.secureherai.secureherai_api.service.JwtService;
 import com.secureherai.secureherai_api.service.NotificationService;
 import jakarta.validation.Valid;
@@ -32,6 +33,14 @@ public class NotificationController {
     private final JwtService jwtService;
     private final com.secureherai.secureherai_api.service.SOSService sosService;
     private final com.secureherai.secureherai_api.service.NearbyNoticeService nearby;
+
+    @GetMapping("/{id}/trusted-sos")
+    public ResponseEntity<NotificationRepository.TrustedSos> trustedSos(@PathVariable long id,
+                                                                        java.security.Principal principal) {
+        return notificationService.trustedSos(id, UUID.fromString(principal.getName()))
+                .map(details -> ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(details))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
     
     /**
      * Get all notifications for the authenticated user

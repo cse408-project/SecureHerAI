@@ -1,3 +1,17 @@
+export type TrustedSos = {
+  name: string;
+  phone?: string;
+  triggerMethod: string;
+  triggeredAt: string;
+  generated: boolean;
+  status: "WAITING" | "ACTIVE" | "FINISHED";
+  latitude?: number;
+  longitude?: number;
+  live: boolean;
+  observedAt?: string;
+  reportId?: string;
+};
+
 export interface Notification {
   id: string;
   type: NotificationType;
@@ -28,6 +42,7 @@ export interface Notification {
 export enum NotificationType {
   GENERAL = "GENERAL",
   EMERGENCY_NEARBY = "EMERGENCY_NEARBY",
+  EMERGENCY_TRUSTED_CONTACT = "EMERGENCY_TRUSTED_CONTACT",
   EMERGENCY_REQUEST = "EMERGENCY_REQUEST",
   EMERGENCY_ACCEPTED = "EMERGENCY_ACCEPTED",
   EMERGENCY_EXPIRED = "EMERGENCY_EXPIRED",

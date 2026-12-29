@@ -274,34 +274,19 @@ public class SOSService {
         Map<String, Object> result = new HashMap<>();
 
         if (isUser) {
-            // User is requesting responder's location
-            // Find ANY responder for this alert
-            List<AlertResponder> alertResponders = alertResponderRepository.findByAlertId(alertId);
-            if (alertResponders.isEmpty()) {
-                throw new RuntimeException("No responder assigned to this alert yet");
-            }
-
-            // Get the first accepted responder
-            AlertResponder acceptedResponder = alertResponders.stream()
-                    .filter(ar -> AlertStatus.ACCEPTED.equals(ar.getStatus()) ||
-                            AlertStatus.EN_ROUTE.equals(ar.getStatus()) ||
-                            AlertStatus.ARRIVED.equals(ar.getStatus()))
-                    .findFirst()
-                    .orElseThrow(() -> new RuntimeException("No active responder found for this alert"));
-
-            Optional<Responder> responderOpt = responderRepository.findById(acceptedResponder.getResponderId());
-            if (!responderOpt.isPresent()) {
-                throw new RuntimeException("Responder not found");
-            }
-            Responder responder = responderOpt.get();
+            var shared = locations.currentResponder(alertId);
+            if (shared.isEmpty()) return Map.of("success", true, "participantLocation", Map.of("source", "PENDING"));
+            Responder responder = responderRepository.findById(shared.get().responderId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active responder."));
 
             result.put("success", true);
 
             Map<String, Object> participantLocation = new HashMap<>();
-            var point = locations.current(alertId, responder.getUserId()).orElse(null);
-            participantLocation.put("latitude", point == null ? null : point.latitude());
-            participantLocation.put("longitude", point == null ? null : point.longitude());
-            participantLocation.put("lastUpdate", point == null ? null : point.lastUpdate());
+            var point = shared.get().point();
+            participantLocation.put("source", "LIVE");
+            participantLocation.put("latitude", point.latitude());
+            participantLocation.put("longitude", point.longitude());
+            participantLocation.put("lastUpdate", point.lastUpdate());
             result.put("participantLocation", participantLocation);
 
             Map<String, Object> participantInfo = new HashMap<>();
@@ -322,6 +307,7 @@ public class SOSService {
 
             Map<String, Object> participantLocation = new HashMap<>();
             var point = locations.current(alertId, alertUser.getId()).orElse(null);
+            participantLocation.put("source", point != null ? "LIVE" : alert.getLatitude() != null ? "INITIAL" : "PENDING");
             participantLocation.put("latitude", point == null ? alert.getLatitude() : point.latitude());
             participantLocation.put("longitude", point == null ? alert.getLongitude() : point.longitude());
             participantLocation.put("lastUpdate", point != null ? point.lastUpdate()

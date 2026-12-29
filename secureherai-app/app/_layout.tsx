@@ -33,6 +33,7 @@ function Routes() {
         <Stack.Screen name="navigation" />
         <Stack.Screen name="responder-access" />
         <Stack.Screen name="sos-evidence" />
+        <Stack.Screen name="trusted-sos" />
         <Stack.Protected guard={user?.role === "RESPONDER"}>
           <Stack.Screen name="emergency-profile" />
         </Stack.Protected>

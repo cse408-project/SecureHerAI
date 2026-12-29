@@ -38,7 +38,7 @@ export default function LoginScreen() {
       const result = requested ? await verifyLoginCode(email.trim(), code) : await login(email.trim(), password, useEmailCode);
       if (!result.success) throw new Error(result.error ?? "Sign-in failed.");
       if (requested || result.signedIn) {
-        router.replace("/");
+        router.replace("/(tabs)");
       } else {
         setRequested(true);
         setPassword("");

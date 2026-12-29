@@ -25,7 +25,7 @@ export default function DemoPanel({ children }: React.PropsWithChildren) {
       if (!result.token) throw new Error();
       await setToken(result.token);
       setOpen(false);
-      router.replace("/");
+      router.replace("/(tabs)");
     } catch {
       setError("Could not open this scenario. Check that the demo server is running.");
     } finally { setBusy(false); }

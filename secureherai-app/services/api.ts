@@ -1,5 +1,5 @@
 import { demo, demoOrigin } from "./demo";
-import type { NotificationListResponse } from "../types/notification";
+import type { NotificationListResponse, TrustedSos } from "../types/notification";
 import type { NearbyNotice } from "./nearby";
 import { Platform } from "react-native";
 import { readBearer } from "./session";
@@ -312,6 +312,10 @@ class ApiService {
     });
 
     return response.json();
+  }
+
+  getTrustedSos(id: string, signal?: AbortSignal) {
+    return this.request<TrustedSos>("/notifications/" + encodeURIComponent(id) + "/trusted-sos", { signal });
   }
 
   async getAlertParticipantLocation(alertId: string) {

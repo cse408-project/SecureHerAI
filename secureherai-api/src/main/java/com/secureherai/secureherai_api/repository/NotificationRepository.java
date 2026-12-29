@@ -17,6 +17,53 @@ import java.util.UUID;
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
+        interface TrustedSos {
+                String getName();
+                String getPhone();
+                String getTriggerMethod();
+                String getStatus();
+                LocalDateTime getTriggeredAt();
+                boolean getGenerated();
+                UUID getReportId();
+                Double getLatitude();
+                Double getLongitude();
+                java.time.Instant getObservedAt();
+                boolean getLive();
+        }
+
+        // Recheck the contact on every open. The inbox and push payload never hold callback details.
+        @Query(value = """
+                select sender.full_name as name, a.status as status,
+                       case when a.status <> 'FINISHED' then sender.phone end as phone,
+                       a.trigger_method as "triggerMethod", a.triggered_at as "triggeredAt", a.generated as generated,
+                       report.id as "reportId", (l.updated_at is not null) as live,
+                       case when access.allowed and a.status <> 'FINISHED' then coalesce(l.latitude,a.latitude) end as latitude,
+                       case when access.allowed and a.status <> 'FINISHED' then coalesce(l.longitude,a.longitude) end as longitude,
+                       case when access.allowed and a.status <> 'FINISHED' then
+                           coalesce(l.updated_at,a.location_observed_at) end as "observedAt"
+                from notifications n
+                join users recipient on recipient.id = n.user_id
+                join alerts a on a.id = n.alert_id
+                join users sender on sender.id = a.user_id
+                join lateral (
+                    select bool_and(c.share_location) as allowed from trusted_contacts c
+                    where c.user_id=a.user_id and lower(trim(c.email))=lower(recipient.email)
+                    having min(c.created_at) <= n.created_at
+                ) access on true
+                left join alert_location l on access.allowed and l.alert_id=a.id and l.user_id=a.user_id
+                  and a.status in ('WAITING','ACTIVE') and l.updated_at > now() - interval '2 minutes'
+                left join incident_reports report on report.alert_id=a.id and report.user_id=a.user_id
+                  and access.allowed and report.visibility='public' and not report.anonymous
+                where n.id = :id and n.user_id = :recipientId
+                  and n.type = 'EMERGENCY_TRUSTED_CONTACT' and n.channel = 'IN_APP'
+                  and n.status in ('PENDING','SENT','READ') and n.expires_at > :now
+                  and recipient.is_verified and recipient.is_enabled and sender.is_enabled
+                  and (a.status in ('WAITING','ACTIVE') or (a.status='FINISHED' and report.id is not null))
+                  and a.user_id <> n.user_id
+                """, nativeQuery = true)
+        java.util.Optional<TrustedSos> trustedSos(@Param("id") long id, @Param("recipientId") UUID recipientId,
+                                                  @Param("now") LocalDateTime now);
+
         // Find notifications by user ID
         List<Notification> findByUserIdOrderByCreatedAtDesc(UUID userId);
 

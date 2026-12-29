@@ -90,7 +90,8 @@ public class EmergencyProfileController {
     private Map<String, Object> details(UUID owner) {
         return db.queryForMap("""
                 select u.full_name as "fullName", case when u.profile_picture like '/api/media/%'
-                        then u.profile_picture end as "profilePicture", u.phone, u.email, u.date_of_birth as "dateOfBirth",
+                        then u.profile_picture end as "profilePicture", u.phone, u.email,
+                        to_char(u.date_of_birth, 'YYYY-MM-DD') as "dateOfBirth",
                     p.blood_group as "bloodGroup", p.allergies, p.medical_notes as "medicalNotes",
                     p.nid_suffix as "nidSuffix", v.identity_verified as "identityVerified",
                     v.responder_verified as "responderVerified"

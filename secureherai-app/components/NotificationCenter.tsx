@@ -147,14 +147,17 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
   function open(row: Notification) {
     if (!row.isRead) void mark(row.id);
     const { reportId, screen } = row.payload ?? {};
-    if (reportId) {
+    if (row.type === "EMERGENCY_TRUSTED_CONTACT") {
+      onClose?.();
+      router.push({ pathname: "/trusted-sos", params: { id: String(row.id) } });
+    } else if (reportId) {
       onClose?.();
       router.push({ pathname: "/reports/details", params: { id: String(reportId) } });
     } else if (screen === "identity" || screen === "responder") {
       onClose?.();
       if (screen === "responder") router.push("/responder-access");
       else router.push({ pathname: "/(tabs)/settings", params: { edit: "profile" } });
-    } else if ((row.alertId || row.payload?.alertId) && String(row.type) !== "EMERGENCY_TRUSTED_CONTACT") {
+    } else if (row.alertId || row.payload?.alertId) {
       const response = user?.role === "RESPONDER" && ["EMERGENCY_NEARBY","EMERGENCY_REQUEST"].includes(row.type);
       onClose?.();
       router.push({ pathname: "/(tabs)/sos", params: { view: response ? "response" : "alerts" } });
@@ -206,7 +209,9 @@ export function NotificationFeed({ nearbyOnly, compact, onClose }: {
     {!onlyNearby && rows?.map(row => <Pressable key={row.id} accessibilityRole="button" onPress={() => open(row)}
       style={[local.item, !row.isRead && { backgroundColor: palette.pale }]}>
       <Text style={styles.label}>{!row.isRead ? "●  " : ""}{row.title}</Text>
-      <Text style={styles.body}>{row.message}</Text>
+      {row.type === "EMERGENCY_TRUSTED_CONTACT"
+        ? <Text copy style={[styles.label, { color: palette.accent }]}>View SOS details and call options</Text>
+        : <Text style={styles.body}>{row.message}</Text>}
       <Text style={{ color: palette.muted, fontSize: 13 }}>{new Date(row.createdAt).toLocaleString()}</Text>
     </Pressable>)}
     {inbox.syncFailed ? null : failed ? <Action title="Couldn't load notifications. Retry" onPress={refresh} />

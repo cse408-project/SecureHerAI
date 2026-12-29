@@ -1,4 +1,14 @@
 {
+  "Directions to responder": "সহায়তাকারীর কাছে যাওয়ার পথ",
+  "Back to notifications": "নোটিফিকেশনে ফিরুন",
+  "Call person": "কল করুন",
+  "View incident report": "ঘটনার রিপোর্ট দেখুন",
+  "Waiting for a responder": "সহায়তাকারীর সাড়ার অপেক্ষায়",
+  "View SOS details and call options": "এসওএসের বিস্তারিত ও কল করার অপশন দেখুন",
+  "This SOS ended or access expired.": "এসওএস শেষ হয়েছে বা দেখার সময় পেরিয়ে গেছে।",
+  "Could not load SOS details.": "এসওএসের বিস্তারিত দেখা যাচ্ছে না।",
+  "No callback number available.": "ফোন করার নম্বর পাওয়া যায়নি।",
+  "Open your phone to dial the number shown.": "ফোনের ডায়ালার থেকে দেখানো নম্বরে কল করুন।",
   "Allow future publication?": "পরে প্রকাশের অনুমতি দেবেন?",
   "This file stays private until the linked report is public. It will then be visible to everyone who can read that report.": "সংশ্লিষ্ট রিপোর্টটি প্রকাশ না করা পর্যন্ত ফাইলটি ব্যক্তিগত থাকবে। প্রকাশের পর রিপোর্টটি যাঁরা পড়তে পারবেন, তাঁরাও ফাইলটি দেখতে পারবেন।",
   "Open app settings": "অ্যাপের সেটিংস খুলুন",
@@ -866,5 +876,8 @@
   "No responders found.": "কোনো সহায়তাকারী পাওয়া যায়নি।",
   "Response withdrawn": "দায়িত্ব থেকে সরে দাঁড়িয়েছেন",
   "Response complete": "দায়িত্ব শেষ হয়েছে",
-  "A responder forwarded an SOS to you. Open Alerts to review it.": "একজন সহায়তাকারী আপনাকে SOS অনুরোধ পাঠিয়েছেন। দেখতে ‘সতর্কতা’ খুলুন।"
+  "A responder forwarded an SOS to you. Open Alerts to review it.": "একজন সহায়তাকারী আপনাকে SOS অনুরোধ পাঠিয়েছেন। দেখতে ‘সতর্কতা’ খুলুন।",
+  "Back to SOS": "SOS-এ ফিরুন",
+  "Location isn\u2019t shared for this SOS.": "এই SOS-এর অবস্থান শেয়ার করা হয়নি।",
+  "Directions from my location": "আমার অবস্থান থেকে পথ দেখুন"
 }

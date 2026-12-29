@@ -19,7 +19,7 @@ export default function VerifyLogin() {
     try {
       const response = await verifyLoginCode(email.trim(), code);
       if (!response.success) throw new Error(response.error ?? "Could not verify the code.");
-      router.replace("/");
+      router.replace("/(tabs)");
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "Could not verify the code.");
     } finally {

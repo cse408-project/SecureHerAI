@@ -1,4 +1,5 @@
 import CaseSummary from "../../components/CaseSummary";
+import SosPath from "../../components/SosPath";
 import { Pressable, Text, View, MaterialIcons } from "../../display/Primitives";
 import { useDisplay } from "../../display/Preferences";
 import { useReducedMotion } from "../../components/Motion";
@@ -255,6 +256,9 @@ export default function Home() {
           </Text>
           {active.status === "ACTIVE" && <AssignedTeam alertId={active.id} />}
           <LiveLocation key={"location-" + active.id} alertId={active.id} />
+          <SosPath key={"path-" + active.id} id={active.id} active />
+          {active.status === "ACTIVE" && <Action title="Directions to responder" icon="directions"
+            onPress={() => router.push({ pathname: "/navigation", params: { alertId: active.id } })} />}
           <View style={{ gap: 10, backgroundColor: palette.paper, padding: 14, borderRadius: 12 }}>
             <Text copy style={styles.label}>SOS evidence</Text>
             <EvidenceCapture key={active.id} target={{ alertId: active.id }} startAudio={autoRecord === active.id} disabled={evidenceFull} onSaved={evidence.load}

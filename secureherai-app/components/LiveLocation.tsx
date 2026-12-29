@@ -10,7 +10,7 @@ import { useTrip } from "../context/TripContext";
 import { useHandsFree } from "./HandsFree";
 import { styles } from "./SafetyUI";
 import api, { API_BASE_URL } from "../services/api";
-import { demo } from "../services/demo";
+import { demo, position, watchDemo } from "../services/demo";
 import { getDevicePosition, watchDeviceLocation } from "../services/deviceLocation";
 import { websocketService } from "../services/websocketService";
 
@@ -39,7 +39,7 @@ export function LiveLocationProvider({children}: PropsWithChildren) {
     setMessages({});
   }
   useEffect(() => {
-    if (!owner || demo) return;
+    if (!owner) return;
     let visible = AppState.currentState == null || AppState.currentState === "active";
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -77,7 +77,7 @@ export function LiveLocationProvider({children}: PropsWithChildren) {
           return;
         }
         for (const id of targets) {
-          if (busy.has(id) || timestamp - (sent.get(id) ?? 0) < 25000) continue;
+          if (busy.has(id) || (!demo && timestamp - (sent.get(id) ?? 0) < 25000)) continue;
           busy.add(id);
           void api.request<void>('/sos/alerts/'+id+'/location', {method:"PUT", body:JSON.stringify({
             latitude:coords.latitude, longitude:coords.longitude, accuracyMeters:coords.accuracy,
@@ -91,6 +91,10 @@ export function LiveLocationProvider({children}: PropsWithChildren) {
             if (current()) status(id,"Could not update live location. The last shared point expires soon.");
           }).finally(() => busy.delete(id));
         }
+      }
+      if (demo) {
+        watcher = watchDemo(() => update(position()));
+        return;
       }
       try {
         let permission = await Location.getForegroundPermissionsAsync();
@@ -130,7 +134,7 @@ export function LiveLocationProvider({children}: PropsWithChildren) {
           stop();
           targets = next;
           if (targets.size) void track();
-        } else if (targets.size && !heartbeat && (await Location.getForegroundPermissionsAsync()).granted
+        } else if (!demo && targets.size && !heartbeat && (await Location.getForegroundPermissionsAsync()).granted
                    && !disposed && version === generation) void track();
       } catch { /* The server rejects updates for ended alerts. */ }
       if (!disposed && version === generation) timer = setTimeout(refresh,targets.size ? 30000 : 90000);

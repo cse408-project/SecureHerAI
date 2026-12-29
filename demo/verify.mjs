@@ -167,6 +167,20 @@ assert.equal((await request("/sos/manual",student,body,"POST",201)).alertId,aler
 await request("/responder/accept-alert",neighbor,{alertId},"PUT",403);
 await wait(5200);
 assert.ok((await request("/notifications/count",contact)).unreadCount>before.unreadCount);
+const trustedNotice = (await request("/notifications",contact)).notifications.find(n=>n.alertId===alertId && n.type==="EMERGENCY_TRUSTED_CONTACT");
+assert.ok(trustedNotice);
+assert.ok(!trustedNotice.message.includes("Nila") && !trustedNotice.payload?.latitude);
+const trustedUrl = "/notifications/"+trustedNotice.id+"/trusted-sos";
+const trustedView = await request(trustedUrl,contact);
+assert.equal(trustedView.name,"Nila Rahman");
+assert.ok(trustedView.phone && !trustedView.live && !trustedView.reportId);
+assert.equal(trustedView.latitude,location.latitude);
+assert.ok(!("evidence" in trustedView) && !("email" in trustedView));
+for(const who of [neighbor,student,admin,police]) await request(trustedUrl,who,undefined,"GET",404);
+const noMapContact=(await request("/demo/login/8",null,{})).token;
+const withoutPin=(await request("/notifications",noMapContact)).notifications.find(n=>n.alertId===alertId);
+const limitedView=await request("/notifications/"+withoutPin.id+"/trusted-sos",noMapContact);
+assert.ok(limitedView.name && limitedView.latitude==null && limitedView.longitude==null && limitedView.observedAt==null);
 const notice=await request("/notifications/count",neighbor);
 assert.ok(notice.nearby.length>initialNearby.nearby.length);
 assert.ok(notice.nearby.every(n=>!n.userId&&!n.alertId&&!n.name));
@@ -188,7 +202,39 @@ const historyEntry = async () => (await request("/responder/my-alerts",police)).
 assert.equal((await historyEntry()).userFullName,assignment.victim.fullName);
 assert.equal((await request("/sos/alerts/"+alertId+"/details",police)).success,true);
 await request("/responder/alerts/"+alertId+"/emergency-profile",police);
+const participant="/sos/alerts/"+alertId+"/participant-location";
+assert.equal((await request(participant,student)).participantLocation.source,"PENDING");
+assert.equal((await request(participant,police)).participantLocation.source,"INITIAL");
+await request(participant,contact,undefined,"GET",404);
+const sharePoint=(token,latitude)=>request("/sos/alerts/"+alertId+"/location",token,
+  {...location,latitude,observedAt:new Date().toISOString()},"PUT",204);
+await sharePoint(police,23.765);
+await sharePoint(student,23.756);
+assert.equal((await request(participant,student)).participantLocation.latitude,23.765);
+assert.equal((await request(participant,police)).participantLocation.latitude,23.756);
+assert.equal((await request(trustedUrl,contact)).latitude,23.756);
+assert.equal((await request("/sos/alerts/"+alertId+"/location/path",police)).length,2);
+await request("/sos/alerts/"+alertId+"/location/path",contact,undefined,"GET",404);
 for(const status of ["EN_ROUTE","ARRIVED","RESOLVED"]) await request("/responder/update-status",police,{alertId,status},"PUT");
+await request(trustedUrl,contact,undefined,"GET",404);
+await request(participant,student,undefined,"GET",404);
+const linked=await request("/report/submit",student,{
+  alertId, incidentType:"other", description:"Fictional crossing with a broken light.",
+  incidentTime:new Date().toISOString(),visibility:"private",anonymous:false,evidence:[],
+  location:{latitude:String(location.latitude),longitude:String(location.longitude)}
+});
+assert.ok(linked.reportId);
+await request(trustedUrl,contact,undefined,"GET",404);
+for(const [visibility,anonymous] of [["officials_only",false],["public",true],["public",false],["private",false]]) {
+  assert.ok((await request("/report/update",student,{reportId:linked.reportId,visibility,anonymous},"PUT")).success);
+  if(visibility==="public" && !anonymous) {
+    const closedView=await request(trustedUrl,contact);
+    assert.equal(closedView.reportId,linked.reportId);
+    assert.ok(!closedView.phone && closedView.latitude==null && closedView.longitude==null);
+    await request(trustedUrl,neighbor,undefined,"GET",404);
+  } else await request(trustedUrl,contact,undefined,"GET",404);
+}
+console.log("Trusted SOS access, two-way directions, path and closure checks passed");
 const finished=(await request("/sos/alerts",student)).alerts.find(a=>a.id===alertId);
 assert.equal(finished.status,"FINISHED");
 const closed=await historyEntry();
@@ -200,6 +246,9 @@ const login=async id=>(await request("/demo/login/"+id,null,{})).token;
 const teamOwner=await login(24);
 const currentTeam=async ()=>(await request("/sos/alerts",teamOwner)).alerts;
 const teamId=(await currentTeam()).find(a=>a.status==="ACTIVE").id;
+await request("/sos/alerts/"+teamId+"/location",await login(164),
+  {...location,latitude:23.771,observedAt:new Date().toISOString()},"PUT",204);
+assert.equal((await request("/sos/alerts/"+teamId+"/participant-location",teamOwner)).participantLocation.latitude,23.771);
 for(const [id,expected] of [[171,"ACTIVE"],[164,"FINISHED"]]) {
   await request("/responder/update-status",await login(id),{alertId:teamId,status:"RESOLVED"},"PUT");
   assert.equal((await currentTeam()).find(a=>a.id===teamId).status,expected);

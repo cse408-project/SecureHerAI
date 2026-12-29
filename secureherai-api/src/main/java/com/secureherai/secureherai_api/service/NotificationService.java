@@ -60,6 +60,10 @@ public class NotificationService {
     private static final int BATCH_SIZE = 10;
     private static final int MAX_RESPONDERS = 10;
 
+    public Optional<NotificationRepository.TrustedSos> trustedSos(long id, UUID recipient) {
+        return notificationRepository.trustedSos(id, recipient, LocalDateTime.now());
+    }
+
     /**
      * Create a new notification
      */
@@ -125,7 +129,7 @@ public class NotificationService {
                     .ifPresent(user -> createNotificationWithTTL(user.getId(), type,
                             Notification.NotificationChannel.IN_APP,
                             alert.isGenerated() ? "Generated SOS" : "Trusted contact SOS",
-                            "Someone who listed you as a trusted contact sent an SOS.",
+                            "Open this SOS to see who needs help and call them.",
                             Map.of(), 15, alert.getId(), 0));
         }
     }
@@ -356,7 +360,7 @@ public class NotificationService {
         notification.setPriority(priority);
         notification.setAlertId(alertId);
         notification.setBatchNumber(batchNumber);
-        notification.setTTL(EMERGENCY_TTL); // Set 1 hour TTL
+        notification.setTTL(EMERGENCY_TTL);
         notification.setStatus(Notification.NotificationStatus.PENDING);
 
         notification = notificationRepository.save(notification);

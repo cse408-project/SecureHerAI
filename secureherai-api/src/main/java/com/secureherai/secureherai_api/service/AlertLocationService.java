@@ -99,6 +99,22 @@ public class AlertLocationService {
     }
 
     public record Point(java.math.BigDecimal latitude, java.math.BigDecimal longitude, java.sql.Timestamp lastUpdate) {}
+    public record ResponderPoint(UUID responderId, Point point) {}
+
+    java.util.Optional<ResponderPoint> currentResponder(UUID alertId) {
+        return db.query("""
+                select l.user_id, l.latitude, l.longitude, l.updated_at from alert_location l
+                join alert_responders ar on ar.alert_id=l.alert_id and ar.responder_id=l.user_id
+                join responders r on r.user_id=l.user_id and r.is_active
+                join users u on u.id=l.user_id and u.is_enabled and u.role='RESPONDER'
+                where l.alert_id=? and ar.status in ('ACCEPTED','EN_ROUTE','ARRIVED')
+                  and l.updated_at > now() - interval '2 minutes'
+                order by l.updated_at desc, l.user_id limit 1
+                """, (row, i) -> new ResponderPoint(row.getObject(1, UUID.class),
+                new Point(row.getBigDecimal(2), row.getBigDecimal(3), row.getTimestamp(4))), alertId)
+                .stream().findFirst();
+    }
+
     public java.util.Optional<Point> current(UUID alertId, UUID userId) {
         return db.query("""
                 select latitude, longitude, updated_at from alert_location
