@@ -1,6 +1,6 @@
 # Run from a fresh PowerShell process. Only the committed app subtree goes to Expo.
 [CmdletBinding()]
-param([switch]$PrepareOnly)
+param([switch]$PrepareOnly, [string]$EasCommand)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $revision = git -C $root rev-parse --verify HEAD
@@ -36,8 +36,11 @@ try {
     if ($PrepareOnly) { return }
     $env:EXPO_NO_DOTENV = '1'
     $env:EAS_SKIP_AUTO_FINGERPRINT = '1'
-    npx.cmd --yes eas-cli@28.5.0 build --platform android --profile preview --non-interactive --message "Preview of $revision"
+    $buildArgs = @('build','--platform','android','--profile','preview','--non-interactive','--message',"Preview of $revision")
+    if ($EasCommand) { & $EasCommand @buildArgs }
+    else { npx.cmd --yes eas-cli@28.5.0 @buildArgs }
     if ($LASTEXITCODE) { throw 'Expo preview build failed.' }
 } finally {
     Pop-Location
 }
+& (Join-Path $PSScriptRoot 'publish-links.ps1') -EasCommand $EasCommand

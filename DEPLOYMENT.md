@@ -1,5 +1,11 @@
 # Deploy SecureHerAI with Azure for Students
 
+## Stable links
+
+Expo Hosting serves three small redirect pages under the personal Expo project. [Web](https://secureherai-bd.expo.app/web) and the [root link](https://secureherai-bd.expo.app/) open the current Azure site while the VM is running. [Android](https://secureherai-bd.expo.app/android) opens the Expo install page for the most recent successful preview APK at publication time. The APK can expire even though the link stays the same.
+
+`deploy/android-preview.ps1` republishes the links after a successful preview build. If you build outside that script or need to retry publication, run `powershell.exe -NoProfile -File .\deploy\publish-links.ps1` from the repository root. Both scripts accept `-EasCommand` with an absolute path to a locally installed `eas.cmd` if npx is unavailable. Update the Azure target in the link script if the VM hostname changes. Publishing these links replaces the Expo Hosting production pages for this project.
+
 **One Azure VM runs the Spring Boot API and serves the Expo website.** Testers use an ordinary HTTPS link over Wi-Fi or mobile data. Expo EAS Build creates the installable Android APK. Keep Supabase and Firebase. The pilot needs no VPN client, separate web host or purchased domain.
 
 ## Start a test day
