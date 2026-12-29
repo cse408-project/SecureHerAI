@@ -2,7 +2,7 @@
 
 ## Stable links
 
-Expo Hosting serves three small redirect pages under the personal Expo project. [Web](https://secureherai-bd.expo.app/web) and the [root link](https://secureherai-bd.expo.app/) open the current Azure site while the VM is running. [Android](https://secureherai-bd.expo.app/android) opens the Expo install page for the most recent successful preview APK at publication time. The APK can expire even though the link stays the same.
+Expo Hosting serves the preview pages. The web links check `/preview-health` on Azure before opening the site. If the check fails or times out, visitors can retry or email the developer to request a manual start. [Web](https://secureherai-bd.expo.app/web) and the [root link](https://secureherai-bd.expo.app/) open the current Azure site while the VM is running. [Android](https://secureherai-bd.expo.app/android) opens the Expo install page for the most recent successful preview APK at publication time. The APK can expire even though the link stays the same.
 
 `deploy/android-preview.ps1` republishes the links after a successful preview build. If you build outside that script or need to retry publication, run `powershell.exe -NoProfile -File .\deploy\publish-links.ps1` from the repository root. Both scripts accept `-EasCommand` with an absolute path to a locally installed `eas.cmd` if npx is unavailable. Update the Azure target in the link script if the VM hostname changes. Publishing these links replaces the Expo Hosting production pages for this project.
 
@@ -10,17 +10,17 @@ Expo Hosting serves three small redirect pages under the personal Expo project. 
 
 ## Start a test day
 
-The existing VM is `secureher-pilot` in `rg-secureher-pilot`. Use PowerShell from the repository root with Azure for Students selected. The VM has no scheduled startup.
+The existing VM is `secureher-pilot` in `rg-secureher-pilot`. Use PowerShell from the repository root with Azure for Students selected. The Azure Logic App `secureher-evening-preview` starts the VM at 13:00 UTC and deallocates it at 14:00 UTC daily from December 30, 2026 through January 12, 2027 inclusive. This is 7–8 pm Bangladesh time. The 8 pm stop applies even if the VM started manually earlier that day. Its managed identity can start and deallocate only this VM. After the last evening, its date guard skips power actions and starts are manual.
 
 | Command | Effect |
 | --- | --- |
-| `.\pilot.cmd start` | Check the shutdown schedule and start the VM for the rest of today. |
+| `.\pilot.cmd start` | Check the shutdown schedule and start the VM until the next scheduled stop. |
 | `.\pilot.cmd status` | Check the VM power state and shutdown configuration. |
 | `.\pilot.cmd stop` | Deallocate early when everyone has finished testing. |
 
-**Testing ends at midnight Bangladesh time.** A start at 4 pm gives about eight hours. Azure runs the shutdown even when the laptop is off. Allow a few minutes for deallocation. The helper avoids new starts in the last 30 minutes of the day. Finish drills before the cutoff. The hosted site, API and online alert delivery are unavailable while the VM is off. A running VM alone does not establish app readiness. Check [HTTPS and API health](#5-enable-https-and-check-access) after deploying.
+**A separate midnight shutdown runs every day in Bangladesh.** Azure runs the shutdown even when the laptop is off. Allow a few minutes for deallocation. The helper avoids new starts in the last 30 minutes of the day. Finish drills before the cutoff. The hosted site, API and online alert delivery are unavailable while the VM is off. A running VM alone does not establish app readiness. Check [HTTPS and API health](#5-enable-https-and-check-access) after deploying.
 
-Alternatively use **Azure portal → Virtual machines → secureher-pilot → Start** or **Stop**. Look for **Stopped (deallocated)**. Disk and IPv4 charges continue. If your network changes, update the SSH and HTTPS source addresses in the NSG before connecting. Keep the operator key in `$HOME\.ssh\secureher-pilot.pem` private.
+Alternatively use **Azure portal → Virtual machines → secureher-pilot → Start** or **Stop**. Look for **Stopped (deallocated)**. Disk and IPv4 charges continue. If your network changes, update the operator SSH source address in the NSG before connecting. Keep the operator key in `$HOME\.ssh\secureher-pilot.pem` private.
 
 ### Check a release
 
@@ -115,9 +115,9 @@ Use the [Azure Linux VM quickstart](https://learn.microsoft.com/en-us/azure/virt
    | --- | --- | --- | --- |
    | 100 | 22 | Operator's public IPv4 address with `/32` | SSH and file transfer |
    | 110 | 80 | Internet | Caddy HTTP certificate validation and HTTPS redirects only |
-   | 120 | 443 | Operator and approved tester networks, including trusted-contact link recipients | HTTPS and secure WebSockets |
+   | 120 | 443 | Internet | HTTPS and secure WebSockets |
 
-   Keep 8080, 8090 and the database off public inbound rules. For the first test use a controlled Wi-Fi network. A phone's mobile data address can change after reconnecting and can be shared with unrelated subscribers. Update the approved source before the test if needed. IP rules limit network access and cannot identify a tester. For unrestricted roaming, enforce an invited-account policy on the API and review sign-up and trusted-link access before widening 443. A Firebase authorized domain alone does not restrict which people can register.
+   Keep 8080, 8090 and the database off public inbound rules. Public HTTPS exposes the site and login endpoints whenever the VM runs. Keep SSH restricted. Review port 443 access after the preview period.
 
 5. After creating the VM, open **Public IP address → Configuration → DNS name label**. Choose a unique label and save. Copy the exact [fully qualified Azure DNS name](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses#domain-name-label), including any generated hash. Keep that public IP resource while the pilot is running.
 6. In PowerShell at the repository root, set these variables. Replace the example hostname and key path. Keep this window open for the Windows steps. Confirm that DNS resolves to the VM IP and verify the SSH host fingerprint before accepting it.

@@ -1,10 +1,16 @@
 # SecureHerAI
 
+SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and safety maps.
+
+[Watch on YouTube](https://youtu.be/2weFTl33dqo) · [Open the web preview](https://secureherai-bd.expo.app/web) · [Install the Android preview](https://secureherai-bd.expo.app/android)
+
+**Preview hours** are 7–8 pm Bangladesh time (UTC+6) from December 30, 2026 through January 12, 2027. Allow a few minutes for startup. When the server is unavailable, choose **Email the developer** on the web preview page to request access. Android online features use the same server.
+
+This is a project preview. Do not rely on it for emergency assistance.
+
 The development database contains [generated Bangladesh data](demo/README.md). Open **All reports** or **Safety map** after signing in. Generated public reports affect density, activity zones and trip warnings. Use the isolated simulation to test all roles without contacting real recipients.
 
 [Web test guide](TEST_GUIDE.md#2-test-the-website) · [Android USB setup](TEST_GUIDE.md#3-test-on-an-android-phone) · [API testing](secureherai-api/TESTING_GUIDE.md) · [Original API list](secureherai-api/endpoints/docs/README.md)
-
-SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and maps. The repository contains an Expo client, a Spring Boot API, and an optional local speech worker.
 
 ## Features
 

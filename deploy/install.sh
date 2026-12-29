@@ -71,6 +71,16 @@ $host {
             disable_tlsalpn_challenge
         }
     }
+    handle /preview-health {
+        rewrite * /api/isOk
+        reverse_proxy 127.0.0.1:8080 {
+            header_up -Origin
+            header_up -Cookie
+            header_up -Authorization
+            header_down Access-Control-Allow-Origin https://secureherai-bd.expo.app
+            header_down Cache-Control no-store
+        }
+    }
     @backend path /api/* /ws/emergency
     handle @backend {
         reverse_proxy 127.0.0.1:8080

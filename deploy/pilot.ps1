@@ -46,7 +46,10 @@ if ($Action -eq 'stop') {
         $request.authentication.type -ne 'ManagedServiceIdentity') {
         throw "VM state is $state. Midnight shutdown is unconfirmed. Use pilot.cmd stop if needed."
     }
-    Write-Output 'Daily shutdown at midnight in Bangladesh. Manual startup only.'
+    Write-Output 'Daily shutdown at midnight in Bangladesh.'
+    if ([DateTime]::UtcNow -lt [DateTimeOffset]::Parse('2027-01-12T14:00:00Z').UtcDateTime) {
+        Write-Output 'Evening preview scheduled for 7-8 pm Bangladesh time through January 12, 2027.'
+    }
     if ($Action -eq 'start' -and $state -ne 'PowerState/running') {
         if ($state -notin 'PowerState/deallocated','PowerState/stopped') { throw "Wait for $state to finish." }
         $localTime = [DateTime]::UtcNow.AddHours(6)

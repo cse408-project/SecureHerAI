@@ -1,4 +1,4 @@
-# Only the generated redirect pages are uploaded to Expo Hosting.
+# Only the preview pages and project logo are uploaded to Expo Hosting.
 param([string]$EasCommand)
 $ErrorActionPreference = 'Stop'
 function Invoke-LinksEas {
@@ -27,6 +27,7 @@ try {
     $android = "$project/builds/$([guid]$latest.id)"
     $utf8 = [Text.UTF8Encoding]::new($false)
     $output = New-Item -ItemType Directory -Path $folder -Force
+    Copy-Item 'assets/images/secureherai_logo.png' (Join-Path $folder 'logo.png')
     foreach ($page in @('index', 'web', 'android')) {
         $target = if ($page -eq 'android') { $android } else { $web }
         $label = if ($page -eq 'android') { 'Install SecureHerAI for Android' } else { 'Open SecureHerAI' }
@@ -36,6 +37,9 @@ try {
 <meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=$target">
 <title>$label</title><a href="$target">$label</a></html>
 "@
+        if ($page -ne 'android') {
+            $html = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'preview.html')).Replace('__WEB__', $web)
+        }
         [IO.File]::WriteAllText((Join-Path $output.FullName "$page.html"), $html, $utf8)
     }
     Invoke-LinksEas deploy --prod --non-interactive --dev-domain $domain --export-dir $folder
@@ -44,7 +48,7 @@ try {
     Write-Output "https://$domain.expo.app/android -> $android"
 } finally {
     if ($output) {
-        foreach ($file in 'index.html','web.html','android.html') {
+        foreach ($file in 'index.html','web.html','android.html','logo.png') {
             Remove-Item -LiteralPath (Join-Path $output.FullName $file) -ErrorAction SilentlyContinue
         }
         [IO.Directory]::Delete($output.FullName)

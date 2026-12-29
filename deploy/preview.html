@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SecureHerAI | Web preview</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; padding:20px;
+    background:#f6f4fa; color:#281d40; font:16px/1.55 system-ui,sans-serif }
+  main { width:min(100%,510px); padding:clamp(24px,5vw,40px); background:white;
+    border:1px solid #e4ddef; border-radius:22px; box-shadow:0 14px 48px #3121550c }
+  header { display:flex; align-items:center; gap:10px; font-size:20px; font-weight:800 }
+  img { width:42px; height:42px; object-fit:contain }
+  h1 { margin:28px 0 10px; font-size:clamp(24px,5vw,32px); line-height:1.2; letter-spacing:-.03em }
+  p { color:#605772; margin:10px 0 20px }
+  aside { padding:14px 18px; background:#f4effd; border-radius:12px; margin:20px 0 }
+  a { color:#492785; overflow-wrap:anywhere }
+  button,.action { display:block; width:100%; padding:12px; border:1px solid #d9cfec;
+    background:white; border-radius:10px; text-align:center; text-decoration:none;
+    color:#492785; font:inherit; font-weight:650; cursor:pointer; margin:10px 0 }
+  .action { background:#492785; color:white }
+  footer { font-size:14px; color:#64597a; padding-top:10px }
+  [hidden] { display:none }
+</style>
+<main>
+  <header><img src="/logo.png" alt="">SecureHerAI</header>
+  <section role="status">
+    <h1 id="title">Checking the web preview…</h1>
+    <p id="detail">This usually takes a few seconds.</p>
+  </section>
+  <aside id="hours" hidden><strong>Evening preview</strong><br>7–8 pm Bangladesh time (UTC+6)<br>30 December 2026 – 12 January 2027</aside>
+  <section id="offline" hidden>
+    <a class="action" href="mailto:a.n.swapnil2003@gmail.com?subject=SecureHerAI%20preview%20request&amp;body=Hello%20Swapnil%2C%20could%20you%20start%20the%20Azure%20server%20for%20a%20SecureHerAI%20preview%3F">Email the developer</a>
+    <button type="button" id="retry">Try again</button>
+    <footer>Contact Ahmmad Nur Swapnil at <a href="mailto:a.n.swapnil2003@gmail.com">a.n.swapnil2003@gmail.com</a> for preview access. This inbox is for project enquiries only.</footer>
+  </section>
+  <noscript><a href="__WEB__">Open the website</a> or email a.n.swapnil2003@gmail.com to request a preview.</noscript>
+</main>
+<script>
+  const web = "__WEB__";
+  const el = id => document.getElementById(id);
+  async function check() {
+    el("offline").hidden = true;
+    el("title").textContent = "Checking the web preview…";
+    el("detail").textContent = "This usually takes a few seconds.";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    try {
+      const response = await fetch(web + "preview-health", {
+        cache:"no-store", credentials:"omit", signal:controller.signal
+      });
+      if (!response.ok || (await response.json()).status !== "healthy") throw Error();
+      location.replace(web);
+    } catch {
+      el("title").textContent = "The preview is unavailable";
+      el("detail").textContent = "We couldn’t reach the Azure server. It may be off or starting up. Try again in a few minutes, or email the developer to request a preview.";
+      el("hours").hidden = Date.now() >= Date.parse("2027-01-12T14:00:00Z");
+      el("offline").hidden = false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  el("retry").onclick = check;
+  check();
+</script>
+</html>
