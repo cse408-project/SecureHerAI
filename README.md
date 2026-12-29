@@ -2,7 +2,7 @@
 
 SecureHerAI is an Android and web app for manual and voice SOS, trusted contacts, responder coordination, incident reporting, and safety maps.
 
-[Watch on YouTube](https://youtu.be/2weFTl33dqo) · [Open the web preview](https://secureherai-bd.expo.app/web) · [Install the Android preview](https://secureherai-bd.expo.app/android)
+[Watch on YouTube](https://youtu.be/zx1G0i62_kU) · [Open the web preview](https://secureherai-bd.expo.app/web) · [Install the Android preview](https://secureherai-bd.expo.app/android)
 
 **Preview hours** are 7–8 pm Bangladesh time (UTC+6) from December 30, 2026 through January 12, 2027. Allow a few minutes for startup. When the server is unavailable, choose **Email the developer** on the web preview page to request access. Android online features use the same server.
 
