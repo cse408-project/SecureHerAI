@@ -2,7 +2,7 @@
 
 ## Stable links
 
-Expo Hosting serves the preview pages. The web links check `/preview-health` on Azure before opening the site. If the check fails or times out, visitors can retry or email the developer to request a manual start. [Web](https://secureherai-bd.expo.app/web) and the [root link](https://secureherai-bd.expo.app/) open the current Azure site while the VM is running. [Android](https://secureherai-bd.expo.app/android) opens the Expo install page for the most recent successful preview APK at publication time. The APK can expire even though the link stays the same.
+Expo Hosting serves the preview pages. The web links check `/preview-health` on Azure before opening the site. If the check fails or times out, visitors can watch the YouTube demo, open the GitHub repository for contact details or retry. [Web](https://secureherai-bd.expo.app/web) and the [root link](https://secureherai-bd.expo.app/) open the current Azure site while the VM is running. [Android](https://secureherai-bd.expo.app/android) opens the Expo install page for the most recent successful preview APK at publication time. The APK can expire even though the link stays the same.
 
 `deploy/android-preview.ps1` republishes the links after a successful preview build. If you build outside that script or need to retry publication, run `powershell.exe -NoProfile -File .\deploy\publish-links.ps1` from the repository root. Both scripts accept `-EasCommand` with an absolute path to a locally installed `eas.cmd` if npx is unavailable. Update the Azure target in the link script if the VM hostname changes. Publishing these links replaces the Expo Hosting production pages for this project.
 

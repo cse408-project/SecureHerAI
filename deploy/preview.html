@@ -20,7 +20,7 @@
     background:white; border-radius:10px; text-align:center; text-decoration:none;
     color:#492785; font:inherit; font-weight:650; cursor:pointer; margin:10px 0 }
   .action { background:#492785; color:white }
-  footer { font-size:14px; color:#64597a; padding-top:10px }
+  .secondary { background:#f4effd; color:#492785; border-color:#e4ddef }
   [hidden] { display:none }
 </style>
 <main>
@@ -31,11 +31,16 @@
   </section>
   <aside id="hours" hidden><strong>Evening preview</strong><br>7–8 pm Bangladesh time (UTC+6)<br>30 December 2026 – 12 January 2027</aside>
   <section id="offline" hidden>
-    <a class="action" href="mailto:a.n.swapnil2003@gmail.com?subject=SecureHerAI%20preview%20request&amp;body=Hello%20Swapnil%2C%20could%20you%20start%20the%20Azure%20server%20for%20a%20SecureHerAI%20preview%3F">Email the developer</a>
+    <a class="action" href="https://youtu.be/zx1G0i62_kU">Watch the demo on YouTube</a>
+    <a class="action secondary" href="https://github.com/cse408-project/SecureHerAI">View the project on GitHub</a>
     <button type="button" id="retry">Try again</button>
-    <footer>Contact Ahmmad Nur Swapnil at <a href="mailto:a.n.swapnil2003@gmail.com">a.n.swapnil2003@gmail.com</a> for preview access. This inbox is for project enquiries only.</footer>
   </section>
-  <noscript><a href="__WEB__">Open the website</a> or email a.n.swapnil2003@gmail.com to request a preview.</noscript>
+  <noscript>
+    <style>section[role="status"] { display:none }</style>
+    <a class="action" href="__WEB__">Open the website</a>
+    <a class="action secondary" href="https://youtu.be/zx1G0i62_kU">Watch the demo on YouTube</a>
+    <a class="action secondary" href="https://github.com/cse408-project/SecureHerAI">View the project on GitHub</a>
+  </noscript>
 </main>
 <script>
   const web = "__WEB__";
@@ -54,7 +59,7 @@
       location.replace(web);
     } catch {
       el("title").textContent = "The preview is unavailable";
-      el("detail").textContent = "We couldn’t reach the Azure server. It may be off or starting up. Try again in a few minutes, or email the developer to request a preview.";
+      el("detail").textContent = "The server may be off or starting up. You can watch the demo now or find the developer’s contact details on GitHub to request a preview.";
       el("hours").hidden = Date.now() >= Date.parse("2027-01-12T14:00:00Z");
       el("offline").hidden = false;
     } finally {
