@@ -1,6 +1,6 @@
 import LinkedEvidence from "../../components/LinkedEvidence";
 import { Text, View } from "../../display/Primitives";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Switch } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import DatePicker from "../../components/DatePicker";
@@ -13,15 +13,37 @@ import { reportTypes, reportVisibilities, type SubmitReportRequest } from "../..
 
 export default function SubmitReportScreen() {
   const desktop = useDesktopWeb();
-  const params = useLocalSearchParams<{ alertId?: string; responder?: string; location?: string; address?: string; details?: string; triggeredAt?: string }>();
+  const params = useLocalSearchParams<{ alertId?: string; responder?: string; details?: string; triggeredAt?: string }>();
   const responding = !!params.alertId && params.responder === "1";
-  const initialCoordinates = params.location?.split(",").map((value) => value.trim()) ?? [];
-  const [lat, lng] = initialCoordinates;
-  const fromAlert = Boolean(params.alertId && lat && lng && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180);
-  const [location, setLocation] = useState<SelectedLocation | undefined>(() => fromAlert ? {
-    latitude: Number(lat), longitude: Number(lng), address: params.address,
-  } : undefined);
-  const [address, setAddress] = useState(fromAlert ? params.address ?? "" : "");
+  const [location, setLocation] = useState<SelectedLocation>();
+  const [address, setAddress] = useState("");
+  const [fromAlert, setFromAlert] = useState(false);
+  const [loadingPoint, setLoadingPoint] = useState(!!params.alertId);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const alertId = params.alertId;
+    if (!alertId) return;
+    const controller = new AbortController();
+    async function loadPoint(id: string) {
+      try {
+        const { alert } = await api.request<{ alert?: SelectedLocation }>(
+          "/sos/alerts/" + encodeURIComponent(id) + "/details", { signal: controller.signal });
+        if (controller.signal.aborted || alert?.latitude == null || alert.longitude == null) return;
+        const latitude = Number(alert.latitude), longitude = Number(alert.longitude);
+        if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+          setLocation({ latitude, longitude, address: alert.address ?? undefined });
+          setAddress(alert.address ?? "");
+          setFromAlert(true);
+        }
+      } catch {
+        if (!controller.signal.aborted) setError("Could not load the SOS location. Choose a location or leave it blank.");
+      } finally {
+        if (!controller.signal.aborted) setLoadingPoint(false);
+      }
+    }
+    void loadPoint(alertId);
+    return () => controller.abort();
+  }, [params.alertId]);
   const [incidentType, setIncidentType] = useState<SubmitReportRequest["incidentType"]>(params.alertId ? "emergency" : "harassment");
   const [description, setDescription] = useState(params.details ?? "");
   const [date] = useState(() => {
@@ -35,7 +57,6 @@ export default function SubmitReportScreen() {
   const [involved, setInvolved] = useState("");
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const inFlight = useRef(false);
   const attachments = useReportAttachments(`new-report:${params.alertId ?? "standalone"}`);
 
@@ -47,7 +68,7 @@ export default function SubmitReportScreen() {
   }
 
   async function submit() {
-    if (inFlight.current || attachments.capturing || attachments.picking) return;
+    if (loadingPoint || inFlight.current || attachments.capturing || attachments.picking) return;
     const instant = new Date(`${day}T${time}`);
     if (description.trim().length < 10) { setError("Enter at least 10 characters describing the incident."); return; }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || Number.isNaN(instant.getTime()) || localDate(instant) !== day) {
@@ -97,12 +118,12 @@ export default function SubmitReportScreen() {
           <Text copy accessibilityRole="header" aria-level={2} style={styles.heading}>Location (optional)</Text>
           {location ? <Text style={styles.body}>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</Text> : null}
           <View style={styles.row}>
-            <Action title={location ? "Change location" : "Choose location"} icon="place" disabled={busy || fromAlert} onPress={() => setPicking(true)} />
-            {location && !fromAlert ? <Action title="Clear location" variant="quiet" disabled={busy}
-              onPress={() => { setLocation(undefined); setAddress(""); }} /> : null}
+            <Action title={location ? "Change location" : "Choose location"} icon="place" disabled={busy || loadingPoint} onPress={() => setPicking(true)} />
+            {location ? <Action title="Clear location" variant="quiet" disabled={busy}
+              onPress={() => { setLocation(undefined); setFromAlert(false); setAddress(""); }} /> : null}
           </View>
           {fromAlert ? <Text copy style={styles.body}>Location came from the SOS alert.</Text> : null}
-          <Field label="Address or landmark (optional)" value={address} onChangeText={setAddress} editable={!busy && !fromAlert} />
+          <Field label="Address or landmark (optional)" value={address} onChangeText={setAddress} editable={!busy && !loadingPoint} />
         </Panel>
       </View>
       <View style={{ flex: desktop ? 1 : undefined, minWidth: 0, gap: 16 }}>
@@ -122,11 +143,11 @@ export default function SubmitReportScreen() {
         {!!params.alertId && <LinkedEvidence key={params.alertId} id={params.alertId} />}
         <ReportAttachments attachments={attachments} disabled={busy} optional />
         {error ? <Text copy accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
-        <Action loading={Boolean(busy)} title={busy ? "Submitting report..." : "Submit report"} icon="send" primary disabled={busy || attachments.capturing || attachments.picking}
+        <Action loading={Boolean(busy)} title={busy ? "Submitting report..." : "Submit report"} icon="send" primary disabled={busy || loadingPoint || attachments.capturing || attachments.picking}
           onPress={() => { void submit(); }} />
       </View>
     </View>
     <LocationSelectionModal visible={picking} initialLocation={location} onClose={() => setPicking(false)}
-      onLocationSelect={(point) => { setLocation(point); setAddress(point.address ?? ""); }} />
+      onLocationSelect={(point) => { setLocation(point); setFromAlert(false); setAddress(point.address ?? ""); }} />
   </SafetyScreen>;
 }

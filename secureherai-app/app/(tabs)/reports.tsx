@@ -1,3 +1,4 @@
+import { incidentDate, localDate } from "../../components/dateFields";
 import { Text, View } from "../../display/Primitives";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
@@ -45,7 +46,7 @@ export default function IncidentReports() {
   const active = Object.values(filters).some(Boolean);
   const query = search.trim().toLowerCase();
   const visible = reports.filter((report) => {
-    const date = report.incidentTime.slice(0, 10);
+    const date = localDate(incidentDate(report.incidentTime));
     return (!filters.incidentType || filters.incidentType === report.incidentType.toLowerCase())
       && (!filters.visibility || filters.visibility === report.visibility.toLowerCase())
       && (!filters.status || filters.status === report.status.toLowerCase())
@@ -77,7 +78,7 @@ export default function IncidentReports() {
                 <IconTile icon="description" />
                 <View style={{ flexShrink: 1 }}>
                   <Text copy style={styles.heading}>{titleFor(reportTypes, report.incidentType)}</Text>
-                  <Text style={styles.body}>{new Date(report.incidentTime).toLocaleString()}</Text>
+                  <Text style={styles.body}>{incidentDate(report.incidentTime).toLocaleString()}</Text>
                 </View>
               </View>
               <View style={styles.row}>

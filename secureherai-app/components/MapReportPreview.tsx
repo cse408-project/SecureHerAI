@@ -1,3 +1,4 @@
+import { incidentDate } from "./dateFields";
 import { Reveal } from "./Motion";
 import { Text, View } from "../display/Primitives";
 import { useEffect, useState } from "react";
@@ -41,7 +42,7 @@ function ReportSummary({ reportId, type, generated, onZoom }: PreviewProps) {
       <IconTile icon={getIncidentTypeIcon(type)} danger />
       <View style={{ flexShrink: 1 }}>
         <Text accessibilityRole="header" style={styles.heading}>{incidentLabel(type)} report</Text>
-        {report ? <Text style={styles.body}>{new Date(report.incidentTime).toLocaleDateString()} · {incidentLabel(report.status)}</Text> : null}
+        {report ? <Text style={styles.body}>{incidentDate(report.incidentTime).toLocaleDateString()} · {incidentLabel(report.status)}</Text> : null}
       </View>
     </View>
     <Text copy style={styles.body} numberOfLines={3} accessibilityLiveRegion="polite">

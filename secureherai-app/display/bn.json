@@ -879,5 +879,8 @@
   "A responder forwarded an SOS to you. Open Alerts to review it.": "একজন সহায়তাকারী আপনাকে SOS অনুরোধ পাঠিয়েছেন। দেখতে ‘সতর্কতা’ খুলুন।",
   "Back to SOS": "SOS-এ ফিরুন",
   "Location isn\u2019t shared for this SOS.": "এই SOS-এর অবস্থান শেয়ার করা হয়নি।",
-  "Directions from my location": "আমার অবস্থান থেকে পথ দেখুন"
+  "Directions from my location": "আমার অবস্থান থেকে পথ দেখুন",
+  "Show on map": "মানচিত্রে দেখুন",
+  "Hide map": "মানচিত্র লুকান",
+  "Could not load the SOS location. Choose a location or leave it blank.": "SOS-এর অবস্থান পাওয়া যায়নি। চাইলে নিজে অবস্থান বেছে নিতে পারেন।"
 }

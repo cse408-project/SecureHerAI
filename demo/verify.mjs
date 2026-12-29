@@ -222,7 +222,7 @@ const linked=await request("/report/submit",student,{
   alertId, incidentType:"other", description:"Fictional crossing with a broken light.",
   incidentTime:new Date().toISOString(),visibility:"private",anonymous:false,evidence:[],
   location:{latitude:String(location.latitude),longitude:String(location.longitude)}
-});
+},"POST",201);
 assert.ok(linked.reportId);
 await request(trustedUrl,contact,undefined,"GET",404);
 for(const [visibility,anonymous] of [["officials_only",false],["public",true],["public",false],["private",false]]) {

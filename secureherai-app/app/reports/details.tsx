@@ -1,3 +1,6 @@
+import { incidentDate } from "../../components/dateFields";
+import SafetyMap from "../../components/SafetyMap";
+import { pin } from "../../components/SafetyMap.types";
 import { Text, View } from "../../display/Primitives";
 import GeneratedFlag from "../../components/GeneratedFlag";
 import { useCallback, useRef, useState } from "react";
@@ -23,6 +26,7 @@ export default function ReportDetailsScreen() {
   const [report, setReport] = useState<ReportDetails | null>(null);
   const [draft, setDraft] = useState<UpdateReportRequest | null>(null);
   const [location, setLocation] = useState<SelectedLocation>();
+  const [mapReport, setMapReport] = useState<string>();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -148,11 +152,19 @@ export default function ReportDetailsScreen() {
         {report.generated && <GeneratedFlag />}
         <Text style={styles.heading}>{reportTypes.find(([value]) => value === report.incidentType)?.[1] ?? report.incidentType}</Text>
         <Text style={styles.body}>{report.description}</Text>
-        <Text style={styles.body}>{new Date(report.incidentTime).toLocaleString()} · {reportVisibilities.find(([key]) => key === report.visibility)?.[1]}</Text>
+        <Text style={styles.body}>{incidentDate(report.incidentTime).toLocaleString()} · {reportVisibilities.find(([key]) => key === report.visibility)?.[1]}</Text>
         <Text style={[styles.label, { textTransform: "capitalize" }]}>{report.status.toLowerCase().replaceAll("_", " ")}</Text>
-        {report.location?.latitude != null && report.location?.longitude != null && <Text style={styles.body}>
-          {report.address || `${report.location.latitude}, ${report.location.longitude}`}
-        </Text>}
+        {report.location?.latitude != null && report.location?.longitude != null && <>
+          <View style={styles.row}>
+            <Text style={styles.body}>{report.address || [report.location.latitude, report.location.longitude].join(", ")}</Text>
+            <Action title={mapReport === id ? "Hide map" : "Show on map"} icon="map" variant="quiet"
+              onPress={() => setMapReport(mapReport === id ? undefined : id)} />
+          </View>
+          {mapReport === id && <View style={{ height: 270, borderRadius: 10, overflow: "hidden" }}>
+            <SafetyMap center={[report.location.longitude, report.location.latitude]} zoom={14}
+              points={{ type: "FeatureCollection", features: [pin([report.location.longitude, report.location.latitude], "destination")] }} />
+          </View>}
+        </>}
         {(report.canEdit || report.canAddEvidence || report.canManageReport) && <View style={styles.row}>
           {report.canManageReport && user?.userId === report.userId && <Action title="Link district history" icon="history"
             onPress={() => router.push({ pathname: "/archive", params: { report: report.reportId } })} />}
